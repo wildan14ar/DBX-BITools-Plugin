@@ -1,0 +1,210 @@
+import type { ChangeEvent } from "react";
+import Inspector from "./components/Inspector";
+import { BrandIcon, SidebarIcon } from "./components/icons";
+import PanelCard from "./components/PanelCard";
+import RefreshMenu from "./components/RefreshMenu";
+import Sidebar from "./components/Sidebar";
+import { useDashboardWorkspace } from "./hooks/useDashboardWorkspace";
+import "./styles.css";
+
+export default function App() {
+  const w = useDashboardWorkspace();
+
+  function downloadJson(json: string, name: string) {
+    const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function handleExportFull() {
+    downloadJson(w.exportData(), `dbx-bi-full-backup-${new Date().toISOString().slice(0, 10)}.json`);
+  }
+
+  function handleExportDashboard(id: string) {
+    const title = w.dashboards.find((dashboard) => dashboard.id === id)?.title ?? "dashboard";
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "dashboard";
+    downloadJson(w.exportData(id), `dbx-bi-${slug}-${new Date().toISOString().slice(0, 10)}.json`);
+  }
+
+  async function handleImport(file: File) {
+    await w.importData(await file.text());
+  }
+
+  return (
+    <div className="app">
+      <Sidebar
+        collapsed={!w.sidebarOpen}
+        autoRename={w.lastCreated}
+        onGoHome={w.goHome}
+        onExportFull={handleExportFull}
+        onExportDashboard={handleExportDashboard}
+        onImportBackup={handleImport}
+        folders={w.folders}
+        dashboards={w.dashboards}
+        activeDashboardId={w.activeDashboardId}
+        draggedFolderId={w.draggedFolderId}
+        draggedDashboardId={w.draggedDashboardId}
+        folderDropId={w.folderDropId}
+        dashboardDropId={w.dashboardDropId}
+        rootDrop={w.rootDrop}
+        collapsedFolderIds={w.collapsedFolderIds}
+        onSelectDashboard={w.focusDashboard}
+        onAddDashboard={w.addDashboard}
+        onAddFolder={w.addFolder}
+        onRenameDashboard={w.renameDashboard}
+        onDeleteDashboard={w.deleteDashboard}
+        onRenameFolder={w.renameFolder}
+        onDeleteFolder={w.deleteFolder}
+        onToggleFolder={w.toggleFolder}
+        onFolderDragStart={w.folderDragStart}
+        onFolderDragOver={w.folderDragOver}
+        onFolderDrop={w.folderDrop}
+        onDashboardDragStart={w.dashboardDragStart}
+        onDashboardDragOver={w.dashboardDragOver}
+        onDashboardDrop={w.dashboardDrop}
+        onRootDragOver={w.rootDragOver}
+        onRootDrop={w.dropOnRoot}
+      />
+
+      <div className="workspace">
+        <header className="topbar">
+          <button
+            type="button"
+            className="crumb home"
+            aria-label="Toggle sidebar"
+            title="Toggle sidebar"
+            onClick={w.toggleSidebar}
+          ><SidebarIcon /></button>
+          {w.activeDashboard ? (
+            w.editing ? (
+              <input
+                className="doc-title editing"
+                value={w.activeDashboard.title}
+                aria-label="Dashboard title"
+                onChange={(event: ChangeEvent<HTMLInputElement>) => w.patchActive({ title: event.currentTarget.value })}
+              />
+            ) : (
+              <span className="doc-title view">{w.activeDashboard.title}</span>
+            )
+          ) : null}
+          <div className="top-actions">
+            {w.activeDashboard && (
+              w.editing ? (
+                <>
+                  <button type="button" className="btn subtle" onClick={w.cancelEdit}>Cancel</button>
+                  <button type="button" className="btn primary" onClick={w.saveEdit}>Save</button>
+                  <RefreshMenu
+                    panels={w.activeDashboard.panels}
+                    selectedPanelId={w.selectedPanelId}
+                    disabled={!w.ready}
+                    intervalMs={w.refreshIntervalMs}
+                    onIntervalChange={w.setRefreshIntervalMs}
+                    onRefreshAll={w.runAll}
+                    onRefreshPanel={w.runPanel}
+                  />
+                </>
+              ) : (
+                <>
+                  <button type="button" className="btn subtle" onClick={w.startEdit} disabled={!w.ready}>Edit</button>
+                  <RefreshMenu
+                    panels={w.activeDashboard.panels}
+                    selectedPanelId={w.selectedPanelId}
+                    disabled={!w.ready}
+                    intervalMs={w.refreshIntervalMs}
+                    onIntervalChange={w.setRefreshIntervalMs}
+                    onRefreshAll={w.runAll}
+                    onRefreshPanel={w.runPanel}
+                  />
+                </>
+              )
+            )}
+          </div>
+        </header>
+
+        <div className="body">
+          <main className="content">
+            {!w.activeDashboard ? (
+              <section className="home">
+                <div className="home-card">
+                  <div className="home-mark"><BrandIcon size={22} /></div>
+                  <h1>Welcome to DBX BI</h1>
+                  <p>
+                    Build dashboards on top of your DBX connections. Select a dashboard from the
+                    sidebar, or create one to start adding charts and queries.
+                  </p>
+                  <button type="button" className="btn primary" onClick={() => w.addDashboard()}>
+                    + Create a dashboard
+                  </button>
+                </div>
+              </section>
+            ) : w.activeDashboard.panels.length === 0 ? (
+              <section className="home">
+                <div className="home-card">
+                  <div className="home-mark"><BrandIcon size={22} /></div>
+                  <h1>{w.activeDashboard.title}</h1>
+                  <p>
+                    {w.editing
+                      ? "Add a chart to connect a DBX query and start visualizing data."
+                      : "This dashboard is empty. Click Edit to add a chart."}
+                  </p>
+                  {w.editing ? (
+                    <button type="button" className="btn primary" onClick={() => w.add("bar")}>
+                      + Add chart
+                    </button>
+                  ) : (
+                    <button type="button" className="btn subtle" onClick={w.startEdit}>
+                      Edit dashboard
+                    </button>
+                  )}
+                </div>
+              </section>
+            ) : (
+              <>
+                {w.notice && <p className="notice">{w.notice}</p>}
+
+                <section className="grid">
+                  {(w.activeDashboard.panels ?? []).map((panel) => (
+                    <PanelCard
+                      key={panel.id}
+                      panel={panel}
+                      editable={w.editing}
+                      result={w.results[panel.id]}
+                      filterValues={w.filterValues}
+                      error={w.errors[panel.id]}
+                      busy={w.busy[panel.id]}
+                      selected={w.selectedPanelId === panel.id}
+                      dragging={w.draggedId === panel.id}
+                      dropTarget={w.dropTargetId === panel.id}
+                      onSelect={() => w.selectPanel(panel.id)}
+                      onRemove={() => w.removePanelById(panel)}
+                      onRun={() => w.runPanel(panel)}
+                      onFilterValueChange={w.setFilterValue}
+                      onDragStart={(event) => w.dragStart(event, panel.id)}
+                      onDragOver={(event) => w.dragOver(event, panel.id)}
+                      onDrop={(event) => w.drop(event, panel.id)}
+                      onDragEnd={w.endDrag}
+                    />
+                  ))}
+                </section>
+              </>
+            )}
+          </main>
+
+          {w.activeDashboard && w.editing && (
+            <Inspector
+              selectedPanel={w.selectedPanel}
+              connections={w.connections}
+              columns={w.selectedColumns}
+              onPatch={w.patchSelected}
+              onRun={() => { if (w.selectedPanel) void w.runPanel(w.selectedPanel); }}
+              onRemove={w.removeSelected}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

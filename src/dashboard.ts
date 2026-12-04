@@ -1,0 +1,288 @@
+import type {
+  Aggregation,
+  ChartType,
+  Dashboard,
+  Folder,
+  Panel,
+  PanelConfig,
+  PluginState,
+  QueryResult,
+} from "./types";
+
+export const CHART_TYPES: ChartType[] = [
+  "text",
+  "kpi",
+  "table",
+  "bar",
+  "line",
+  "area",
+  "pie",
+  "filter",
+];
+export const DEFAULT_TITLE = "Untitled dashboard";
+export const AGGREGATIONS: Aggregation[] = ["sum", "avg", "count", "min", "max"];
+
+const NUMERIC = /int|float|decimal|numeric|double|real|money|number/i;
+const SAMPLE_SQL: Record<ChartType, string> = {
+  text: "SELECT 1 AS value",
+  kpi: "SELECT 1204 AS value",
+  table: "SELECT 'paid' AS status, 1204 AS total UNION ALL SELECT 'refunded', 37",
+  bar: "SELECT 'paid' AS label, 1204 AS value UNION ALL SELECT 'refunded', 37",
+  line: "SELECT 'Jan' AS month, 12 AS value UNION ALL SELECT 'Feb', 19",
+  area: "SELECT 'Jan' AS month, 12 AS value UNION ALL SELECT 'Feb', 19",
+  pie: "SELECT 'paid' AS label, 1204 AS value UNION ALL SELECT 'refunded', 37",
+  filter: "SELECT 1 AS value",
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+
+let sequence = 0;
+function uid(prefix: string): string {
+  sequence += 1;
+  return `${prefix}-${Date.now().toString(36)}-${sequence.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
+export function defaultConfig(chartType: ChartType): PanelConfig {
+  switch (chartType) {
+    case "text":
+      return { content: "New text", level: "p", align: "left", valign: "top", titlePosition: "none" };
+    case "kpi":
+      return { column: 0, agg: "sum" };
+    case "table":
+      return { columns: [], tableMode: "normal", tableScroll: "vertical", pivotRowCol: 0, pivotColCol: 1, pivotValueCol: 2, pivotAgg: "sum" };
+    case "pie":
+      return { xColumn: 0, yColumn: 1, pieMode: "donut", donutThickness: 45 };
+    case "filter":
+      return { filters: [] };
+    default:
+      return { xColumn: 0, yColumn: 1, yAgg: "sum", barOrientation: "vertical" };
+  }
+}
+
+export function createPanel(chartType: ChartType = "bar", overrides: Partial<Panel> = {}): Panel {
+  const kind = CHART_TYPES.includes(chartType) ? chartType : "bar";
+  return {
+    id: overrides.id || uid("panel"),
+    chartType: kind,
+    title: overrides.title ?? "",
+    connectionId: overrides.connectionId ?? "",
+    sql: overrides.sql ?? SAMPLE_SQL[kind],
+    config: overrides.config ?? defaultConfig(kind),
+    labelColumn: overrides.labelColumn,
+    valueColumn: overrides.valueColumn,
+  };
+}
+
+export function createFolder(name = "New folder", parentId = "", order = 0): Folder {
+  return { id: uid("folder"), name, parentId, order };
+}
+
+export function isDescendant(folders: Folder[], folderId: string, ancestorId: string): boolean {
+  if (!folderId || !ancestorId) return false;
+  let cursor = folderId;
+  const seen = new Set<string>();
+  while (cursor && !seen.has(cursor)) {
+    if (cursor === ancestorId) return true;
+    seen.add(cursor);
+    cursor = folders.find((folder) => folder.id === cursor)?.parentId ?? "";
+  }
+  return false;
+}
+
+// Dropping a folder onto another folder nests it. Moving into its own
+// descendant is rejected to keep the tree acyclic.
+export function moveFolderInto(folders: Folder[], fromId: string, parentId: string): Folder[] {
+  if (fromId === parentId || isDescendant(folders, parentId, fromId)) return folders;
+  return folders.map((folder) => folder.id === fromId ? { ...folder, parentId } : folder);
+}
+
+export function createDashboard(title = DEFAULT_TITLE, folderId = "", order = 0): Dashboard {
+  return { id: uid("dashboard"), title, folderId, order, panels: [] };
+}
+
+export function addPanel(panels: Panel[], chartType: ChartType, connectionId = ""): Panel[] {
+  return [...panels, createPanel(chartType, { connectionId })];
+}
+
+export function updatePanel(panels: Panel[], id: string, patch: Partial<Panel>): Panel[] {
+  return panels.map((panel) => (panel.id === id ? { ...panel, ...patch } : panel));
+}
+
+export function removePanel(panels: Panel[], id: string): Panel[] {
+  return panels.filter((panel) => panel.id !== id);
+}
+
+export function movePanel(panels: Panel[], fromId: string, toId: string): Panel[] {
+  const from = panels.findIndex((panel) => panel.id === fromId);
+  const to = panels.findIndex((panel) => panel.id === toId);
+  if (from < 0 || to < 0 || from === to) return panels;
+  const next = [...panels];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  return next;
+}
+
+// A dashboard with folderId "" lives at the root. Dropping onto another
+// dashboard reorders before it and adopts that dashboard's folder.
+export function moveDashboard(
+  dashboards: Dashboard[],
+  id: string,
+  target: { folderId: string; beforeId?: string }
+): Dashboard[] {
+  const existing = dashboards.find((dashboard) => dashboard.id === id);
+  if (!existing) return dashboards;
+  const next = dashboards.filter((dashboard) => dashboard.id !== id);
+  const moved = { ...existing, folderId: target.folderId };
+  let index = target.beforeId ? next.findIndex((dashboard) => dashboard.id === target.beforeId) : -1;
+  if (index < 0) {
+    index = next.length;
+    for (let i = next.length - 1; i >= 0; i -= 1) {
+      if (next[i].folderId === target.folderId) { index = i + 1; break; }
+    }
+  }
+  next.splice(index, 0, moved);
+  return next;
+}
+
+function normalizePanel(item: Record<string, unknown>, used: Set<string>): Panel {
+  const wanted = typeof item.id === "string" && !used.has(item.id) ? item.id : undefined;
+  const rawType = typeof item.chartType === "string" ? item.chartType : item.type;
+  const chartType = CHART_TYPES.includes(rawType as ChartType) ? (rawType as ChartType) : "bar";
+  const panel = createPanel(chartType, {
+    id: wanted,
+    title: typeof item.title === "string" ? item.title : "",
+    connectionId: typeof item.connectionId === "string" ? item.connectionId : "",
+    sql: typeof item.sql === "string" ? item.sql : undefined,
+    config: isRecord(item.config) ? (item.config as PanelConfig) : undefined,
+    labelColumn: typeof item.labelColumn === "string" ? item.labelColumn : undefined,
+    valueColumn: typeof item.valueColumn === "string" ? item.valueColumn : undefined,
+  });
+  used.add(panel.id);
+  return panel;
+}
+
+// Accepts the current shape and the older v0.2–0.4 { title, panels } shape.
+export function normalizeState(value: unknown): PluginState {
+  const raw = isRecord(value) ? value : {};
+  const folders: Folder[] = [];
+  const seenFolders = new Set<string>();
+  const legacyGeneral = new Set<string>();
+  const parentById = new Map<string, string>();
+  const rawFolders = Array.isArray(raw.folders) ? raw.folders : [];
+
+  for (const [index, item] of rawFolders.slice(0, 50).entries()) {
+    if (!isRecord(item)) continue;
+    const id = typeof item.id === "string" ? item.id : uid("folder");
+    if (seenFolders.has(id)) continue;
+    seenFolders.add(id);
+    const name = typeof item.name === "string" && item.name.trim() ? item.name : "New folder";
+    // Older versions forced a "General" folder; its dashboards move to root.
+    if (name === "General") { legacyGeneral.add(id); continue; }
+    parentById.set(id, typeof item.parentId === "string" ? item.parentId : "");
+    folders.push({
+      id,
+      name,
+      parentId: "",
+      order: typeof item.order === "number" && Number.isFinite(item.order) ? item.order : index,
+    });
+  }
+  for (const folder of folders) {
+    const requested = parentById.get(folder.id) ?? "";
+    folder.parentId =
+      requested && requested !== folder.id && folders.some((item) => item.id === requested)
+        ? requested
+        : "";
+  }
+  // Break any cycles left in the saved tree.
+  for (const folder of folders) {
+    if (isDescendant(folders, folder.parentId, folder.id)) folder.parentId = "";
+  }
+
+  const newShape = Array.isArray(raw.dashboards);
+  let rawDashboards: unknown[] = newShape ? (raw.dashboards as unknown[]) : [];
+  if (!rawDashboards.length && (typeof raw.title === "string" || Array.isArray(raw.panels))) {
+    rawDashboards = [{ title: raw.title, folderId: "", panels: raw.panels }];
+  }
+
+  const dashboards: Dashboard[] = [];
+  const seenDashboards = new Set<string>();
+  for (const [index, item] of rawDashboards.slice(0, 100).entries()) {
+    if (!isRecord(item)) continue;
+    if (newShape && typeof item.id !== "string") continue;
+    const id = typeof item.id === "string" ? item.id : uid("dashboard");
+    if (seenDashboards.has(id)) continue;
+    seenDashboards.add(id);
+
+    const usedPanels = new Set<string>();
+    const rawPanels = Array.isArray(item.panels) ? item.panels : [];
+    const panels = rawPanels.filter(isRecord).slice(0, 50).map((panel) => normalizePanel(panel, usedPanels));
+
+    dashboards.push({
+      id,
+      title: typeof item.title === "string" && item.title.trim() ? item.title : DEFAULT_TITLE,
+      folderId:
+        typeof item.folderId === "string" &&
+        !legacyGeneral.has(item.folderId) &&
+        folders.some((folder) => folder.id === item.folderId)
+          ? item.folderId
+          : "",
+      order: typeof item.order === "number" && Number.isFinite(item.order) ? item.order : index,
+      panels,
+    });
+  }
+  // An empty workspace stays empty — the UI shows a home page instead of
+  // silently creating a default dashboard.
+
+  const active = raw.activeDashboardId;
+  const filterValues: Record<string, string> = {};
+  if (isRecord(raw.filterValues)) {
+    for (const [key, value] of Object.entries(raw.filterValues).slice(0, 100)) {
+      if (typeof value === "string") filterValues[key] = value;
+    }
+  }
+
+  const collapsedFolderIds = Array.isArray(raw.collapsedFolderIds)
+    ? [...new Set(raw.collapsedFolderIds.filter((id): id is string => typeof id === "string"))].slice(0, 50)
+    : [];
+
+  return {
+    folders,
+    dashboards,
+    activeDashboardId:
+      typeof active === "string" && dashboards.some((item) => item.id === active)
+        ? active
+        : (dashboards[0]?.id ?? ""),
+    filterValues,
+    collapsedFolderIds,
+    refreshIntervalMs:
+      typeof raw.refreshIntervalMs === "number" &&
+      Number.isFinite(raw.refreshIntervalMs) &&
+      raw.refreshIntervalMs > 0
+        ? raw.refreshIntervalMs
+        : 30000,
+  };
+}
+
+export function kpiFrom(result: QueryResult | undefined, valueKey = ""): number | null {
+  const columns = result?.columns ?? [];
+  const rows = result?.rows ?? [];
+  const index = valueKey
+    ? columns.findIndex((column) => column?.name === valueKey)
+    : columns.findIndex((column) => NUMERIC.test(column?.dataType ?? ""));
+  if (index < 0 || !Array.isArray(rows[0])) return null;
+  const value = Number(rows[0][index]);
+  return Number.isFinite(value) ? value : null;
+}
+
+export function tableFrom(
+  result: QueryResult | undefined,
+  limit = 20
+): { columns: string[]; rows: unknown[][] } {
+  const columns = result?.columns ?? [];
+  const rows = result?.rows ?? [];
+  return {
+    columns: columns.map((column) => column?.name ?? ""),
+    rows: rows.slice(0, limit),
+  };
+}

@@ -1,0 +1,102 @@
+import { expect, test } from "bun:test";
+import {
+  CHART_TYPES,
+  addPanel,
+  createDashboard,
+  createFolder,
+  createPanel,
+  isDescendant,
+  moveDashboard,
+  moveFolderInto,
+  movePanel,
+  normalizeState,
+  removePanel,
+  updatePanel,
+} from "../src/dashboard";
+import type { ChartType, QueryResult } from "../src/types";
+import { aggregate } from "../src/lib/chart";
+
+test("adds, updates, removes and reorders panels without mutating the input", () => {
+  const panels = addPanel(addPanel([], "bar", "conn-1"), "kpi", "conn-1");
+  const [first, second] = panels;
+  expect(updatePanel(panels, first.id, { title: "Revenue" })[0].title).toBe("Revenue");
+  expect(panels[0].title).toBe("");
+  expect(movePanel(panels, first.id, second.id)[0].id).toBe(second.id);
+  expect(removePanel(panels, first.id)).toHaveLength(1);
+});
+
+test("creates every ported chart type with default config", () => {
+  expect(CHART_TYPES).toHaveLength(8);
+  for (const type of CHART_TYPES) {
+    const panel = createPanel(type);
+    expect(panel.chartType).toBe(type);
+    expect(panel.config).toBeTruthy();
+  }
+  expect(createPanel("unknown" as ChartType).chartType).toBe("bar");
+});
+
+test("normalizes the new state and keeps folders, dashboards, filters and active id", () => {
+  const folder = createFolder("Sales");
+  const dashboard = createDashboard("Revenue", folder.id);
+  const state = normalizeState({
+    folders: [folder, { id: folder.id, name: "Duplicate" }],
+    dashboards: [dashboard, { type: "bad" }],
+    activeDashboardId: dashboard.id,
+    filterValues: { created_from: "2026-01-01", status: "paid" },
+    collapsedFolderIds: [folder.id, folder.id],
+  });
+  expect(state.folders).toHaveLength(1);
+  expect(state.folders[0].name).toBe("Sales");
+  expect(state.dashboards).toHaveLength(1);
+  expect(state.activeDashboardId).toBe(dashboard.id);
+  expect(state.filterValues.created_from).toBe("2026-01-01");
+  expect(state.collapsedFolderIds).toEqual([folder.id]);
+});
+
+test("migrates the old v0.4 panel shape", () => {
+  const state = normalizeState({
+    title: "Old board",
+    panels: [{ id: "p1", type: "bar", labelColumn: "status", valueColumn: "total", sql: "SELECT 1" }],
+  });
+  expect(state.folders).toHaveLength(0);
+  expect(state.dashboards[0].folderId).toBe("");
+  expect(state.dashboards[0].title).toBe("Old board");
+  expect(state.dashboards[0].panels[0].chartType).toBe("bar");
+  expect(normalizeState(null).dashboards).toHaveLength(0);
+  expect(normalizeState(null).activeDashboardId).toBe("");
+});
+
+test("nests folders and rejects cycles, and moves dashboards into folders", () => {
+  const a = createFolder("A");
+  const b = createFolder("B", a.id);
+  expect(b.parentId).toBe(a.id);
+  expect(isDescendant([a, b], b.id, a.id)).toBe(true);
+  expect(moveFolderInto([a, b], a.id, b.id)).toEqual([a, b]);
+  expect(moveFolderInto([a, b], b.id, "")[1].parentId).toBe("");
+  expect(moveFolderInto([a, b], b.id, a.id)[1].parentId).toBe(a.id);
+
+  const root = createDashboard("Root");
+  const inside = createDashboard("Inside", a.id);
+  const moved = moveDashboard([root, inside], root.id, { folderId: a.id, beforeId: inside.id });
+  expect(moved[0].folderId).toBe(a.id);
+  expect(moved[0].id).toBe(root.id);
+  expect(moveDashboard(moved, root.id, { folderId: "" })[1].folderId).toBe("");
+});
+
+test("migrates the old General folder to root", () => {
+  const state = normalizeState({
+    folders: [{ id: "general-1", name: "General" }],
+    dashboards: [{ id: "d1", title: "Old", folderId: "general-1", panels: [] }],
+  });
+  expect(state.folders).toHaveLength(0);
+  expect(state.dashboards[0].folderId).toBe("");
+});
+
+test("aggregates KPI values", () => {
+  const result: QueryResult = {
+    columns: [{ name: "status", dataType: "text" }, { name: "total", dataType: "int8" }],
+    rows: [["paid", 12], ["refunded", 3]],
+  };
+  expect(aggregate([result.rows[0][1], result.rows[1][1]], "sum")).toBe(15);
+  expect(aggregate([result.rows[0][1], result.rows[1][1]], "max")).toBe(12);
+});

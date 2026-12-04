@@ -1,0 +1,30 @@
+import { useEffect, useRef } from "react";
+import * as echarts from "echarts/core";
+import { BarChart as EBar, LineChart as ELine, PieChart as EPie } from "echarts/charts";
+import { GridComponent, TitleComponent, TooltipComponent } from "echarts/components";
+import { CanvasRenderer } from "echarts/renderers";
+
+echarts.use([EBar, ELine, EPie, GridComponent, TitleComponent, TooltipComponent, CanvasRenderer]);
+
+export default function EChart({ option }: { option: Record<string, unknown> }) {
+  const element = useRef<HTMLDivElement | null>(null);
+  const chart = useRef<echarts.EChartsType | null>(null);
+
+  useEffect(() => {
+    if (!element.current) return;
+    chart.current = echarts.init(element.current);
+    const resize = () => chart.current?.resize();
+    window.addEventListener("resize", resize);
+    return () => {
+      window.removeEventListener("resize", resize);
+      chart.current?.dispose();
+      chart.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    chart.current?.setOption(option as Parameters<echarts.EChartsType["setOption"]>[0], true);
+  }, [option]);
+
+  return <div className="bi-echart" ref={element} />;
+}

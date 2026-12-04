@@ -1,0 +1,34 @@
+{
+  "$schema": "https://raw.githubusercontent.com/t8y2/dbx/main/plugins/manifest.schema.json",
+  "manifest_version": 1,
+  "id": "io.github.wildan14ar.dbx-bi",
+  "name": "DBX BI",
+  "version": "0.13.0",
+  "publisher": "wildan14ar",
+  "description": "BI dashboards and charts for DBX using host connections and read-only queries",
+  "icon": "assets/plugin.svg",
+  "permissions": ["host.connections:read", "host.data:read", "host.storage"],
+  "engines": { "dbx": ">=0.6.0", "host_api": "1" },
+  "entrypoints": { "ui": { "root": "ui", "entry": "ui/index.html" } },
+  "contributions": [
+    {
+      "type": "workbench",
+      "id": "io.github.wildan14ar.dbx-bi.workbench",
+      "label": "DBX BI",
+      "description": "Build charts from read-only SQL queries on DBX connections.",
+      "icon": "assets/plugin.svg"
+    }
+  ],
+  "localizations": {
+    "zh-CN": {
+      "name": "DBX BI",
+      "description": "BI dashboards and charts for DBX using host connections and read-only queries",
+      "contributions": {
+        "io.github.wildan14ar.dbx-bi.workbench": {
+          "label": "DBX BI",
+          "description": "在 DBX 连接上用只读 SQL 生成图表。"
+        }
+      }
+    }
+  }
+}

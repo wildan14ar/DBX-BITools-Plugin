@@ -1,0 +1,137 @@
+export type ChartType =
+  | "text"
+  | "kpi"
+  | "table"
+  | "bar"
+  | "line"
+  | "area"
+  | "pie"
+  | "filter";
+
+export type Aggregation = "sum" | "avg" | "count" | "min" | "max";
+
+export interface PanelFilterDef {
+  column: string;
+  type: "date_range" | "enum";
+}
+
+export interface PanelConfig {
+  content?: string;
+  level?: string;
+  color?: string;
+  align?: string;
+  valign?: string;
+  padding?: number;
+  column?: number;
+  agg?: Aggregation;
+  columns?: number[];
+  tableScroll?: string;
+  tableMode?: string;
+  pivotRowCol?: number;
+  pivotColCol?: number;
+  pivotValueCol?: number;
+  pivotAgg?: Aggregation;
+  xColumn?: number;
+  yColumn?: number;
+  yAgg?: Aggregation;
+  pieMode?: string;
+  donutThickness?: number;
+  lineFill?: boolean;
+  barOrientation?: string;
+  filters?: PanelFilterDef[];
+  titlePosition?: string;
+  titleAlign?: string;
+  titleBold?: boolean;
+  titleItalic?: boolean;
+  titleStrikethrough?: boolean;
+  titleColor?: string;
+  titleSize?: number;
+}
+
+export interface Panel {
+  id: string;
+  chartType: ChartType;
+  title: string;
+  connectionId: string;
+  sql: string;
+  config: PanelConfig;
+  // Legacy v0.1–0.4 mapping, kept so old saved dashboards still render.
+  labelColumn?: string;
+  valueColumn?: string;
+}
+
+export interface Dashboard {
+  id: string;
+  title: string;
+  folderId: string;
+  order: number;
+  panels: Panel[];
+}
+
+export interface Folder {
+  id: string;
+  name: string;
+  parentId: string; // "" = root
+  order: number;
+}
+
+export interface PluginState {
+  folders: Folder[];
+  dashboards: Dashboard[];
+  activeDashboardId: string;
+  filterValues: Record<string, string>;
+  collapsedFolderIds: string[];
+  refreshIntervalMs: number;
+}
+
+export interface DbConnection {
+  id: string;
+  name: string;
+  dialect?: string;
+  dbType?: string;
+  connected?: boolean;
+}
+
+export interface ResultColumn {
+  name?: string;
+  dataType?: string;
+}
+
+export interface QueryResult {
+  columns: ResultColumn[];
+  rows: unknown[][];
+  truncated?: boolean;
+}
+
+export interface SeriesPoint {
+  label: string;
+  value: number;
+}
+
+export interface HostCapabilities {
+  connectionsApi?: boolean;
+  dataApi?: boolean;
+  storage?: boolean;
+}
+
+export interface DbxHost {
+  ready: Promise<unknown>;
+  context?: { connectionId?: string };
+  capabilities?: HostCapabilities;
+  getConnections?: () => Promise<DbConnection[]>;
+  queryData?: (args: {
+    connectionId: string;
+    sql: string;
+    maxRows: number;
+  }) => Promise<QueryResult>;
+  storage?: {
+    get: (key: string) => Promise<unknown>;
+    set: (key: string, value: unknown) => Promise<void>;
+  };
+}
+
+declare global {
+  interface Window {
+    dbxPlugin: DbxHost;
+  }
+}

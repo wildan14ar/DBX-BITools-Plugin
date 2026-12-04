@@ -1,0 +1,22 @@
+# Dependencies
+/node_modules/
+
+# Generated UI build output (Vite writes here; release workflow rebuilds it)
+/ui/
+
+# Plugin packaging output
+/dist/
+/.dbx-dev/
+/release-candidates.json
+
+# Local secrets / environment
+.env
+.env.*
+!.env.example
+.dbx-repository-signing-key.env
+
+# Tooling / OS
+*.log
+*.tsbuildinfo
+/coverage/
+.DS_Store
