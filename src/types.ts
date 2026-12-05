@@ -53,6 +53,7 @@ export interface Panel {
   chartType: ChartType;
   title: string;
   connectionId: string;
+  database?: string;
   sql: string;
   config: PanelConfig;
   x: number;
@@ -92,6 +93,8 @@ export interface PluginState {
 export interface DbConnection {
   id: string;
   name: string;
+  database?: string;
+  schema?: string;
   dialect?: string;
   dbType?: string;
   connected?: boolean;
@@ -127,6 +130,7 @@ export interface DbxHost {
   getConnections?: () => Promise<DbConnection[]>;
   queryData?: (args: {
     connectionId: string;
+    database?: string;
     sql: string;
     maxRows: number;
   }) => Promise<QueryResult>;

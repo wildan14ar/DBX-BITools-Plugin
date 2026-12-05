@@ -240,6 +240,7 @@ export default function App() {
               selectedPanel={w.selectedPanel}
               connections={w.connections}
               columns={w.selectedColumns}
+              databaseOptions={w.selectedPanel ? (w.databaseOptions[w.selectedPanel.connectionId] ?? []) : []}
               result={w.selectedPanel ? w.results[w.selectedPanel.id] : undefined}
               filterValues={w.filterValues}
               onFilterValueChange={w.setFilterValue}

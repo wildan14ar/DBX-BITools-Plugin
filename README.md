@@ -2,13 +2,17 @@
 
 BI dashboards and charts for DBX using host connections and read-only queries
 
-UI stack: **React 19 + TypeScript + Vite + Bun + Tailwind CSS v4** (universal, frontend-only). The repo was migrated from the generated Svelte template. Styling uses Tailwind utilities/`@apply` while reading DBX design tokens.
+UI stack: **React 19 + TypeScript + Vite + Bun + Tailwind CSS v4** with a **Rust sidecar** for MCP tools. The repo was migrated from the generated Svelte template. Styling uses Tailwind utilities/`@apply` while reading DBX design tokens.
 
 With no dashboard selected the workbench shows a home page with a create button; it no longer auto-creates a default dashboard. The header's `home` button returns to that page. Once a dashboard is selected, dashboards can live at the root or inside folders. Folders form a tree: the `⋯` menu on a folder creates a dashboard inside it or a subfolder, and folders can be dragged into other folders (or onto the root zone to unnest). Dropping onto a descendant is rejected to avoid cycles. Deleting a folder moves its dashboards and child folders up to its parent instead of deleting them. Panels can be reordered by dragging their header. All chart types from Dashboard-BITools are ported: Text, KPI, Table, Pivot, Bar, Line, Area, Pie and Filter. The right inspector mirrors the BI editor (chart type grid, axis/aggregation, style, text/table/pivot/filter config). Sources and the query engine are the host's: `host.connections:read` lists connections and `queryData()` executes the SQL. Filter panels write values into `{{column}}`, `{{column_from}}` and `{{column_to}}` placeholders with escaped SQL literals. Dashboards, folders, layouts, SQL and filter values are kept in `host.storage`; no credentials or result data are stored.
 
 Styling consumes DBX design tokens (`--color-*`, `--radius-*`, `--font-*`), so light/dark and custom palettes follow the host. Fallbacks keep the UI readable in the CLI dev host, which does not inject the full token set.
 
-`engines.host_api` is `1` so the CLI dev host (Host API 1.0.0) can open the workbench. Query and storage features are gated at runtime on `capabilities.dataApi` and `capabilities.storage`; real DBX 0.6+ hosts advertise them, the dev host does not, so the UI shows an explanatory message there instead of calling a missing method.
+`engines.host_api` is `1` so the CLI dev host (Host API 1.0.0) can open the workbench. Query and storage features are gated at runtime on `capabilities.dataApi` and `capabilities.storage`; real DBX 0.6+ hosts advertise them, the dev host does not, so the UI shows a toast there instead of calling a missing method.
+
+## MCP tools
+
+The Rust sidecar exposes read-only tools to the DBX AI assistant: `dbx_bi_ping`, `dbx_bi_connection_info`, and `dbx_bi_list_dashboards`. Tools appear only after the user enables **Plugin Center → Installed → Built-in AI tools** and attaches a **DBX BI** connection to the conversation.
 
 For manifest fields, Host API, debugging, packaging, and marketplace publishing, see the [plugin development guide](https://dbxio.com/en/docs/plugin-development).
 
@@ -27,6 +31,7 @@ src/lib/chart.ts                  # ECharts option builder + aggregation
 src/lib/sql.ts                    # safe filter placeholder rendering
 src/dashboard.ts                  # pure panel/dashboard model logic
 src/types.ts                      # shared types
+backend/src/main.rs               # Rust sidecar: MCP read-only tools
 ```
 
 ## Develop

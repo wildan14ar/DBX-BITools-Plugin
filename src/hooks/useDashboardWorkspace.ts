@@ -34,6 +34,8 @@ export function useDashboardWorkspace() {
   const [filterValues, setFilterValues] = useState<Record<string, string>>({});
   const [collapsedFolderIds, setCollapsedFolderIds] = useState<string[]>([]);
   const [refreshIntervalMs, setRefreshIntervalMs] = useState(30000);
+  const [databaseOptions, setDatabaseOptions] = useState<Record<string, string[]>>({});
+  const databaseCache = useRef<Record<string, string[]>>({});
   const runAllRef = useRef<() => void>(() => {});
   const panelSnapshot = useRef<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -73,7 +75,7 @@ export function useDashboardWorkspace() {
 
       let list: DbConnection[] = [];
       if (host.capabilities?.connectionsApi && host.getConnections) {
-        list = (await host.getConnections()).filter((conn) => conn.connected);
+        list = await host.getConnections();
       }
       const fromContext = host.context?.connectionId;
       const first =
@@ -502,6 +504,7 @@ export function useDashboardWorkspace() {
     try {
       const result = await host.queryData({
         connectionId: panel.connectionId,
+        database: panel.database || undefined,
         sql: renderSql(panel.sql, filterValues),
         maxRows: 200,
       });
@@ -519,6 +522,40 @@ export function useDashboardWorkspace() {
     if (!activeDashboard) return;
     for (const panel of activeDashboard.panels) await runPanel(panel);
   }
+
+  async function loadDatabases(connectionId: string) {
+    if (!connectionId || databaseCache.current[connectionId]) return;
+    const host = window.dbxPlugin;
+    const conn = connections.find((item) => item.id === connectionId);
+    if (!conn || !host.capabilities?.dataApi || !host.queryData) return;
+
+    const dialect = (conn.dialect ?? conn.dbType ?? "").toLowerCase();
+    const sql = dialect.includes("postgres")
+      ? "SELECT datname FROM pg_database"
+      : dialect.includes("mysql") || dialect.includes("mariadb") || dialect.includes("clickhouse")
+        ? "SHOW DATABASES"
+        : dialect.includes("mssql") || dialect.includes("sqlserver")
+          ? "SELECT name FROM sys.databases"
+          : dialect.includes("sqlite")
+            ? "PRAGMA database_list"
+            : "";
+
+    let names = conn.database ? [conn.database] : [];
+    if (sql) {
+      try {
+        const result = await host.queryData({ connectionId, sql, maxRows: 100 });
+        names = [...new Set([...names, ...result.rows.map((row) => String(row[0] ?? "")).filter(Boolean)])];
+      } catch {
+        // Closed/unsupported connection: keep the default database only.
+      }
+    }
+    databaseCache.current[connectionId] = names;
+    setDatabaseOptions((prev) => ({ ...prev, [connectionId]: names }));
+  }
+
+  useEffect(() => {
+    if (ready && selectedPanel?.connectionId) void loadDatabases(selectedPanel.connectionId);
+  }, [ready, selectedPanel?.connectionId]);
 
   useEffect(() => {
     runAllRef.current = () => { void runAll(); };
@@ -571,6 +608,7 @@ export function useDashboardWorkspace() {
     selectedPanelId, selectedPanel, selectedColumns, connections, results, errors, busy,
     sidebarOpen, toggleSidebar, lastCreated,
     editing, filterValues, collapsedFolderIds, refreshIntervalMs, setRefreshIntervalMs,
+    databaseOptions, loadDatabases,
     notice, draggedId, dropTargetId,
     draggedFolderId, draggedDashboardId, folderDropId, dashboardDropId, rootDrop,
     selectPanel, editPanel, focusDashboard, goHome, startEdit, cancelEdit, saveEdit,

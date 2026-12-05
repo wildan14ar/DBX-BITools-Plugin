@@ -3,20 +3,59 @@
   "manifest_version": 1,
   "id": "io.github.wildan14ar.dbx-bi",
   "name": "DBX BI",
-  "version": "0.17.3",
+  "version": "0.19.0",
   "publisher": "wildan14ar",
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
-  "permissions": ["host.connections:read", "host.data:read", "host.storage"],
+  "permissions": ["host.connections:read", "host.data:read", "host.storage", "host.ai"],
   "engines": { "dbx": ">=0.6.0", "host_api": "1" },
-  "entrypoints": { "ui": { "root": "ui", "entry": "ui/index.html" } },
+  "entrypoints": {
+    "backend": { "executable": "bin/dbx-bi-plugin-backend" },
+    "ui": { "root": "ui", "entry": "ui/index.html" }
+  },
   "contributions": [
+    {
+      "type": "connection-provider",
+      "id": "io.github.wildan14ar.dbx-bi.connection",
+      "label": "DBX BI connection",
+      "icon": "assets/plugin.svg",
+      "database_type": "dbx-bi",
+      "description": "Connection used by the DBX BI AI tools.",
+      "fields": [
+        {
+          "key": "display_name",
+          "label": "Name",
+          "type": "text",
+          "binding": "name",
+          "default": "DBX BI",
+          "required": true
+        },
+        {
+          "key": "database",
+          "label": "Default database",
+          "type": "text",
+          "binding": "database"
+        }
+      ],
+      "workbench": "io.github.wildan14ar.dbx-bi.workbench",
+      "capabilities": ["test", "connect", "disconnect"]
+    },
     {
       "type": "workbench",
       "id": "io.github.wildan14ar.dbx-bi.workbench",
       "label": "DBX BI",
       "description": "Build charts from read-only SQL queries on DBX connections.",
       "icon": "assets/plugin.svg"
+    },
+    {
+      "type": "mcp",
+      "id": "io.github.wildan14ar.dbx-bi.mcp",
+      "description": "Read-only DBX BI dashboard tools for the AI assistant.",
+      "ai_tools": true,
+      "external_tools": false,
+      "toolsets": [
+        { "id": "bi", "title": "DBX BI", "description": "Read-only dashboard tools" }
+      ]
     }
   ],
   "localizations": {

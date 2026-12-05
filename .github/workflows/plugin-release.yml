@@ -17,5 +17,4 @@ jobs:
       metadata-path: dist/*.artifact.json
       plugin-cli-version: 0.1.11
       go-version: ""
-      rust-toolchain: ""
-      build-matrix: '{"include":[{"runner":"ubuntu-24.04","target":"universal"}]}'
+      rust-toolchain: "stable"

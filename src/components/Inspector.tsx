@@ -31,6 +31,7 @@ interface InspectorProps {
   selectedPanel: Panel | null;
   connections: DbConnection[];
   columns: string[];
+  databaseOptions: string[];
   result?: QueryResult;
   filterValues: Record<string, string>;
   onFilterValueChange: (key: string, value: string) => void;
@@ -68,6 +69,7 @@ export default function Inspector({
   selectedPanel,
   connections,
   columns,
+  databaseOptions,
   result,
   filterValues,
   onFilterValueChange,
@@ -103,6 +105,7 @@ export default function Inspector({
         panel={current}
         connections={connections}
         columns={columns}
+        databaseOptions={databaseOptions}
         onPatch={applyPatch}
       />
 
@@ -121,14 +124,18 @@ function ConfigFields({
   panel,
   connections,
   columns,
+  databaseOptions,
   onPatch,
 }: {
   panel: Panel;
   connections: DbConnection[];
   columns: string[];
+  databaseOptions: string[];
   onPatch: (patch: Partial<Panel>) => void;
 }) {
   const config = panel.config;
+  const selectedConnection = connections.find((conn) => conn.id === panel.connectionId);
+  const databases = [...new Set([...databaseOptions, ...(selectedConnection?.database ? [selectedConnection.database] : [])])].filter(Boolean);
   const chartType = panel.chartType;
   const patchConfig = (patch: Partial<PanelConfig>) => onPatch({ config: { ...config, ...patch } });
 
@@ -307,9 +314,27 @@ function ConfigFields({
       <div className="inspector-divider" />
 
       <Field label="DBX connection">
-        <select value={panel.connectionId} onChange={(e: ChangeEvent<HTMLSelectElement>) => onPatch({ connectionId: e.currentTarget.value })}>
-          <option value="">Select an open connection</option>
-          {connections.map((conn) => <option key={conn.id} value={conn.id}>{conn.name} ({conn.dialect ?? conn.dbType})</option>)}
+        <select
+          value={panel.connectionId}
+          onChange={(e: ChangeEvent<HTMLSelectElement>) => onPatch({ connectionId: e.currentTarget.value, database: "" })}
+        >
+          <option value="">Select a connection</option>
+          {connections.map((conn) => (
+            <option key={conn.id} value={conn.id}>
+              {conn.name} ({conn.dialect ?? conn.dbType}){conn.connected === false ? " · offline" : ""}
+            </option>
+          ))}
+        </select>
+      </Field>
+
+      <Field label="Database">
+        <select
+          value={panel.database ?? ""}
+          disabled={!panel.connectionId}
+          onChange={(e: ChangeEvent<HTMLSelectElement>) => onPatch({ database: e.currentTarget.value })}
+        >
+          <option value="">Default database</option>
+          {databases.map((name) => <option key={name} value={name}>{name}</option>)}
         </select>
       </Field>
 
