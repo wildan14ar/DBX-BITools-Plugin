@@ -12,7 +12,12 @@ Styling consumes DBX design tokens (`--color-*`, `--radius-*`, `--font-*`), so l
 
 ## MCP tools
 
-The Rust sidecar exposes read-only tools to the DBX AI assistant: `dbx_bi_ping`, `dbx_bi_connection_info`, and `dbx_bi_list_dashboards`. Tools appear only after the user enables **Plugin Center → Installed → Built-in AI tools** and attaches a **DBX BI** connection to the conversation.
+The Rust sidecar exposes 20 tools:
+
+- Read: `dbx_bi_ping`, `dbx_bi_connection_info`, `dbx_bi_list_dashboards`, `dbx_bi_get_dashboard`, `dbx_bi_list_folders`, `dbx_bi_get_settings`
+- Write (approval required): `dbx_bi_create_dashboard`, `dbx_bi_rename_dashboard`, `dbx_bi_delete_dashboard`, `dbx_bi_add_panel`, `dbx_bi_update_panel`, `dbx_bi_delete_panel`, `dbx_bi_set_panel_layout`, `dbx_bi_reorder_panels`, `dbx_bi_create_folder`, `dbx_bi_rename_folder`, `dbx_bi_delete_folder`, `dbx_bi_move_dashboard`, `dbx_bi_set_filter_value`, `dbx_bi_set_refresh_interval`, `dbx_bi_set_folder_collapsed`
+
+They are available to the built-in AI assistant after the user enables **Plugin Center → Installed → Built-in AI tools** and attaches a **DBX BI** connection. They are also declared on the external `dbx-mcp` server via `external_tools: true` with `read`/`write` access levels (subject to MCP capability enablement and a saved connection).
 
 For manifest fields, Host API, debugging, packaging, and marketplace publishing, see the [plugin development guide](https://dbxio.com/en/docs/plugin-development).
 

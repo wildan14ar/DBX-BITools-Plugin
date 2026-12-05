@@ -3,7 +3,7 @@
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "Added a Rust sidecar exposing read-only MCP tools (ping, connection info, dashboard list).",
+  "releaseNotes": "Added MCP tools for panel layout/reorder, folders, dashboard moves and dashboard settings.",
   "localizations": {
     "zh-CN": {
       "name": "DBX BI",

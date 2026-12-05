@@ -3,7 +3,7 @@
   "manifest_version": 1,
   "id": "io.github.wildan14ar.dbx-bi",
   "name": "DBX BI",
-  "version": "0.19.0",
+  "version": "0.19.3",
   "publisher": "wildan14ar",
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
@@ -50,12 +50,35 @@
     {
       "type": "mcp",
       "id": "io.github.wildan14ar.dbx-bi.mcp",
-      "description": "Read-only DBX BI dashboard tools for the AI assistant.",
+      "description": "DBX BI dashboard and chart tools for the AI assistant.",
       "ai_tools": true,
-      "external_tools": false,
+      "external_tools": true,
       "toolsets": [
-        { "id": "bi", "title": "DBX BI", "description": "Read-only dashboard tools" }
-      ]
+        { "id": "bi", "title": "DBX BI", "description": "Dashboard and chart tools" }
+      ],
+      "tools": {
+        "dbx_bi_ping": { "toolset": "bi", "access": "read" },
+        "dbx_bi_connection_info": { "toolset": "bi", "access": "read" },
+        "dbx_bi_list_dashboards": { "toolset": "bi", "access": "read" },
+        "dbx_bi_get_dashboard": { "toolset": "bi", "access": "read" },
+        "dbx_bi_create_dashboard": { "toolset": "bi", "access": "write" },
+        "dbx_bi_rename_dashboard": { "toolset": "bi", "access": "write" },
+        "dbx_bi_delete_dashboard": { "toolset": "bi", "access": "write" },
+        "dbx_bi_add_panel": { "toolset": "bi", "access": "write" },
+        "dbx_bi_update_panel": { "toolset": "bi", "access": "write" },
+        "dbx_bi_delete_panel": { "toolset": "bi", "access": "write" },
+        "dbx_bi_set_panel_layout": { "toolset": "bi", "access": "write" },
+        "dbx_bi_reorder_panels": { "toolset": "bi", "access": "write" },
+        "dbx_bi_list_folders": { "toolset": "bi", "access": "read" },
+        "dbx_bi_create_folder": { "toolset": "bi", "access": "write" },
+        "dbx_bi_rename_folder": { "toolset": "bi", "access": "write" },
+        "dbx_bi_delete_folder": { "toolset": "bi", "access": "write" },
+        "dbx_bi_move_dashboard": { "toolset": "bi", "access": "write" },
+        "dbx_bi_get_settings": { "toolset": "bi", "access": "read" },
+        "dbx_bi_set_filter_value": { "toolset": "bi", "access": "write" },
+        "dbx_bi_set_refresh_interval": { "toolset": "bi", "access": "write" },
+        "dbx_bi_set_folder_collapsed": { "toolset": "bi", "access": "write" }
+      }
     }
   ],
   "localizations": {
