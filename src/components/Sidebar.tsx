@@ -209,7 +209,7 @@ export default function Sidebar(props: SidebarProps) {
             ) : (
               <>
                 <button type="button" onClick={() => startRename(key, dashboard.title)}><PencilIcon /> Rename</button>
-                <button type="button" onClick={() => { props.onExportDashboard(dashboard.id); setMenuId(null); }}><ExportIcon /> Export dashboard</button>
+                <button type="button" onClick={() => { props.onExportDashboard(dashboard.id); setMenuId(null); }}><ExportIcon /> Export</button>
                 <button type="button" onClick={() => setConfirmId(key)}><TrashIcon /> Delete</button>
               </>
             )}
@@ -350,7 +350,7 @@ export default function Sidebar(props: SidebarProps) {
           <div className="tools-menu">
             <button type="button" onClick={() => { props.onAddDashboard(); setToolsOpen(false); }}><DashboardPlusIcon /> New dashboard</button>
             <button type="button" onClick={() => { props.onAddFolder(); setToolsOpen(false); }}><FolderPlusIcon /> New folder</button>
-            <button type="button" onClick={() => { fileRef.current?.click(); setToolsOpen(false); }}><ImportIcon /> Import backup</button>
+            <button type="button" onClick={() => { fileRef.current?.click(); setToolsOpen(false); }}><ImportIcon /> Import Dashboard</button>
           </div>
         )}
       </div>
