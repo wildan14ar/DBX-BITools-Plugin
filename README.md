@@ -1,50 +1,51 @@
-# DBX BI
+<div align="center">
+  <img src="assets/plugin.svg" width="96" alt="DBX BI logo" />
+  <h1>DBX BI</h1>
+  <p><strong>Business Intelligence dashboards built inside DBX — powered by your existing connections.</strong></p>
+  <p>
+    <img src="https://img.shields.io/badge/version-0.19.4-blue.svg" alt="version" />
+    <img src="https://img.shields.io/badge/license-Apache--2.0-green.svg" alt="license" />
+    <img src="https://img.shields.io/badge/DBX-%3E%3D0.6-orange.svg" alt="DBX version" />
+    <img src="https://img.shields.io/badge/stack-React%20%7C%20Rust-575fc9.svg" alt="stack" />
+  </p>
+  <p>
+    <a href="#-features">Features</a> ·
+    <a href="#-quick-start">Quick Start</a> ·
+    <a href="#-mcp-tools">MCP Tools</a> ·
+    <a href="#-contributing">Contributing</a> ·
+    <a href="#-license">License</a>
+  </p>
+</div>
 
-BI dashboards and charts for DBX using host connections and read-only queries
+---
 
-UI stack: **React 19 + TypeScript + Vite + Bun + Tailwind CSS v4** with a **Rust sidecar** for MCP tools. The repo was migrated from the generated Svelte template. Styling uses Tailwind utilities/`@apply` while reading DBX design tokens.
+DBX BI is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds dashboards on top of connections and read-only query execution that the host already provides — no own driver, Prisma schema, or Python engine.
 
-With no dashboard selected the workbench shows a home page with a create button; it no longer auto-creates a default dashboard. The header's `home` button returns to that page. Once a dashboard is selected, dashboards can live at the root or inside folders. Folders form a tree: the `⋯` menu on a folder creates a dashboard inside it or a subfolder, and folders can be dragged into other folders (or onto the root zone to unnest). Dropping onto a descendant is rejected to avoid cycles. Deleting a folder moves its dashboards and child folders up to its parent instead of deleting them. Panels can be reordered by dragging their header. All chart types from Dashboard-BITools are ported: Text, KPI, Table, Pivot, Bar, Line, Area, Pie and Filter. The right inspector mirrors the BI editor (chart type grid, axis/aggregation, style, text/table/pivot/filter config). Sources and the query engine are the host's: `host.connections:read` lists connections and `queryData()` executes the SQL. Filter panels write values into `{{column}}`, `{{column_from}}` and `{{column_to}}` placeholders with escaped SQL literals. Dashboards, folders, layouts, SQL and filter values are kept in `host.storage`; no credentials or result data are stored.
+## ✨ Features
 
-Styling consumes DBX design tokens (`--color-*`, `--radius-*`, `--font-*`), so light/dark and custom palettes follow the host. Fallbacks keep the UI readable in the CLI dev host, which does not inject the full token set.
+- 📊 **Multiple dashboards** at the root or inside a folder tree. Folders support rename, delete, subfolders, and drag-to-nest with cycle protection.
+- 📈 **9 chart types** ported from Dashboard-BITools: Text, KPI, Table, Pivot, Bar, Line, Area, Pie, and Filter.
+- 🧱 **12-column canvas** with `react-grid-layout` — drag and resize panels in edit mode; view mode keeps the same static layout.
+- ⚙️ **Inspector** with chart type, axes, aggregation, styles, title styling, padding, pivot settings, connection and database pickers, and read-only SQL.
+- 🔌 **Host-powered data**: `host.connections:read` lists connections; `queryData()` runs SQL. Filter values are escaped into `{{column}}` placeholders.
+- 🎨 **Theme-aware**: consumes DBX `--color-*`, `--radius-*`, and `--font-*` tokens, with fallbacks for the CLI dev host.
+- ⏱️ **Auto-refresh** every 5s / 10s / 30s / 60s, scoped to the selected dashboard.
+- 💾 **Portable backup**: export one dashboard from a card menu, import via the sidebar `+` menu.
+- 🤖 **20 MCP tools** for dashboards, panels, folders and settings via a Rust sidecar.
 
-`engines.host_api` is `1` so the CLI dev host (Host API 1.0.0) can open the workbench. Query and storage features are gated at runtime on `capabilities.dataApi` and `capabilities.storage`; real DBX 0.6+ hosts advertise them, the dev host does not, so the UI shows a toast there instead of calling a missing method.
+## 🧰 Stack
 
-## MCP tools
+| Layer | Technology |
+| --- | --- |
+| UI | React 19, TypeScript, Vite 8, Bun, Tailwind CSS v4 |
+| Canvas | react-grid-layout v2 |
+| Charts | ECharts 6 (bundled locally), html-to-image |
+| Sidecar | Rust, `dbx-plugin-sdk` v0.1 |
+| Packaging | `@dbx-app/plugin-cli` |
 
-The Rust sidecar exposes 20 tools:
+## 🚀 Quick Start
 
-- Read: `dbx_bi_ping`, `dbx_bi_connection_info`, `dbx_bi_list_dashboards`, `dbx_bi_get_dashboard`, `dbx_bi_list_folders`, `dbx_bi_get_settings`
-- Write (approval required): `dbx_bi_create_dashboard`, `dbx_bi_rename_dashboard`, `dbx_bi_delete_dashboard`, `dbx_bi_add_panel`, `dbx_bi_update_panel`, `dbx_bi_delete_panel`, `dbx_bi_set_panel_layout`, `dbx_bi_reorder_panels`, `dbx_bi_create_folder`, `dbx_bi_rename_folder`, `dbx_bi_delete_folder`, `dbx_bi_move_dashboard`, `dbx_bi_set_filter_value`, `dbx_bi_set_refresh_interval`, `dbx_bi_set_folder_collapsed`
-
-They are available to the built-in AI assistant after the user enables **Plugin Center → Installed → Built-in AI tools** and attaches a **DBX BI** connection. They are also declared on the external `dbx-mcp` server via `external_tools: true` with `read`/`write` access levels (subject to MCP capability enablement and a saved connection).
-
-For manifest fields, Host API, debugging, packaging, and marketplace publishing, see the [plugin development guide](https://dbxio.com/en/docs/plugin-development).
-
-## Structure
-
-```text
-src/App.tsx                       # layout composition only
-src/hooks/useDashboardWorkspace.ts# host init, state, storage, CRUD, DnD, queries
-src/components/Sidebar.tsx        # folders + dashboard list
-src/components/PanelCard.tsx      # panel shell, drag handle, visual dispatch
-src/components/Inspector.tsx      # editor-style chart config (right side)
-src/components/charts/            # ported visuals: text, KPI, table, pivot,
-                                  # ECharts (bar/line/area/pie), filter, heading
-src/components/editor/controls.tsx# segmented/range/color controls
-src/lib/chart.ts                  # ECharts option builder + aggregation
-src/lib/sql.ts                    # safe filter placeholder rendering
-src/dashboard.ts                  # pure panel/dashboard model logic
-src/types.ts                      # shared types
-engine/src/main.rs                # Rust sidecar server
-engine/src/core/                  # storage.rs, util.rs
-engine/src/tools/                 # mod.rs (MCP catalog/dispatch), dashboard.rs,
-                                  # panel.rs, folder.rs, settings.rs
-```
-
-## Develop
-
-Install dependencies and run the browser development host:
+Requirements: Node.js 22+, Bun, Rust stable, DBX desktop ≥ 0.6.
 
 ```bash
 bun install
@@ -53,18 +54,64 @@ bun run typecheck
 npx @dbx-app/plugin-cli dev --path . --port 5190
 ```
 
-Commit `bun.lock`. Release CI installs with `bun install --frozen-lockfile`; Node.js 22+ is still required because the DBX CLI dev host and packaging tool run on Node.
+Open **http://127.0.0.1:5190** exactly — the dev host rejects requests with a different `Host` header. The dev host is Host API 1.0.0, so query/storage features are unavailable there and surface as a toast instead.
 
-The UI is compiled from `src/` into `ui/`. The generated `window.dbxPlugin` bridge exposes DBX context, locale, theme and backend methods to the React workbench. Use the real DBX host for final integration testing.
+## 📦 Build & Install
 
-Build an unsigned universal candidate with `bun run build && npx @dbx-app/plugin-cli package .`.
+```bash
+bun run build
+npx @dbx-app/plugin-cli package .
+```
 
-DBX renders plugin UIs in a sandboxed iframe. `window.alert`, `window.confirm` and `window.prompt` never open a dialog there — they return `undefined`, `false` and `null` without raising an error — so use an in-page dialog instead. `dbx-plugin dev` reports such calls in the debug panel and `dbx-plugin package` warns about them.
+Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.dbx-bi-0.19.4-linux-x64.dbxp`.
 
-## Release
+To install locally:
 
-Publish the unsigned candidate for review. If this repository is registered with `autoUpdate: true`, DBX Store automatically creates or updates a candidate PR; otherwise, submit one candidate PR to `t8y2/dbx-store:main` with the release and artifact metadata. A submission Issue is not required. DBX Store signs approved official releases and updates the same PR with the installable package.
+1. Enable **Plugin Center → Settings → developer options → allow unsigned development packages**.
+2. Click **Install .dbxp** in that settings page and select the package.
+3. Restart DBX if the **DBX BI** workbench does not appear.
 
-`.dbx-store.json` holds the listing text DBX Store shows for this plugin (name, description, icon, license, release notes). Update `releaseNotes` for every release: the store copies it into the listing as-is and only falls back to the GitHub Release body when it is missing or unchanged from the previous release.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development conventions.
 
-Do not submit ordinary plugin source to `t8y2/dbx`; that repository accepts plugin host, SDK, CLI, schema, documentation, and official-example changes.
+## 🗂️ Project Layout
+
+```text
+src/App.tsx                    # layout composition
+src/hooks/                     # state, host init, queries, storage
+src/components/Sidebar.tsx     # folder tree, search, action menu
+src/components/PanelCard.tsx   # panel shell, card menu, layout handle
+src/components/Inspector.tsx   # chart config + live preview
+src/components/charts/         # chart visuals
+src/components/editor/         # shared config controls
+src/lib/                       # chart options, SQL templates, backup
+src/dashboard.ts               # model + normalization
+engine/src/main.rs             # Rust sidecar server
+engine/src/core/               # storage.rs, util.rs
+engine/src/tools/              # MCP catalog and tool modules
+```
+
+## 💾 Data & Backup
+
+State lives in `host.storage` under key `dashboard`, at `plugin-data/io.github.wildan14ar.dbx-bi/ui-storage.json`. It stores folders, dashboards, panel configs, SQL, filter values, collapsed folders and refresh interval — never credentials or query results.
+
+- **Export:** card `⋮` → *Export dashboard*
+- **Import:** sidebar `+` → *Import backup* (full backups replace the workspace; dashboard backups merge)
+
+## 🤖 MCP Tools
+
+| Access | Tools |
+| --- | --- |
+| Read-only | `dbx_bi_ping`, `dbx_bi_connection_info`, `dbx_bi_list_dashboards`, `dbx_bi_get_dashboard`, `dbx_bi_list_folders`, `dbx_bi_get_settings` |
+| Needs approval | `dbx_bi_create_dashboard`, `dbx_bi_rename_dashboard`, `dbx_bi_delete_dashboard`, `dbx_bi_add_panel`, `dbx_bi_update_panel`, `dbx_bi_delete_panel`, `dbx_bi_set_panel_layout`, `dbx_bi_reorder_panels`, `dbx_bi_create_folder`, `dbx_bi_rename_folder`, `dbx_bi_delete_folder`, `dbx_bi_move_dashboard`, `dbx_bi_set_filter_value`, `dbx_bi_set_refresh_interval`, `dbx_bi_set_folder_collapsed` |
+
+Enable **Plugin Center → Installed → Built-in AI tools**, create and open a **DBX BI** connection, attach it to the conversation, and enable the plugin toolset in **Settings → MCP → Capabilities**. Tools are also declared on the external `dbx-mcp` server via `external_tools: true`.
+
+Tool writes change `ui-storage.json` directly, so reload the workbench to sync React state.
+
+## 🤝 Contributing
+
+Contributions are welcome — bug reports, docs, chart improvements, and new MCP tools. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Do not submit ordinary plugin source to `t8y2/dbx`; that repo is for the plugin host, SDK, CLI, schemas, docs, and official examples.
+
+## 📄 License
+
+Licensed under the [Apache License 2.0](LICENSE).
