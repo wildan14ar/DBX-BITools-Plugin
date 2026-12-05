@@ -10,7 +10,6 @@ export default function PanelTitle({ title, config }: { title: string; config: P
     textDecoration: config.titleStrikethrough ? "line-through" : "none",
     color: config.titleColor || undefined,
     fontSize: config.titleSize || 12,
-    padding: config.padding ?? 8,
   };
   return <div className="bi-panel-title" style={style}>{title}</div>;
 }

@@ -23,6 +23,9 @@ test("adds, updates, removes and reorders panels without mutating the input", ()
   expect(panels[0].title).toBe("");
   expect(movePanel(panels, first.id, second.id)[0].id).toBe(second.id);
   expect(removePanel(panels, first.id)).toHaveLength(1);
+  expect(panels[0].w).toBe(6);
+  expect(panels[0].h).toBe(4);
+  expect(panels[1].y).toBe(4);
 });
 
 test("creates every ported chart type with default config", () => {

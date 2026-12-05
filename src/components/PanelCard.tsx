@@ -5,12 +5,14 @@ import EChart from "./charts/echart";
 import FilterChart from "./charts/filter-chart";
 import KpiChart from "./charts/kpi-chart";
 import PanelTitle from "./charts/panel-title";
+import RunMeta from "./charts/run-meta";
 import TableChart from "./charts/table-chart";
 import TextChart from "./charts/text-chart";
 
 interface PanelCardProps {
   panel: Panel;
   editable: boolean;
+  canvasGrid?: boolean;
   result?: QueryResult;
   filterValues: Record<string, string>;
   error?: string;
@@ -19,8 +21,6 @@ interface PanelCardProps {
   dragging: boolean;
   dropTarget: boolean;
   onSelect: () => void;
-  onRemove: () => void;
-  onRun: () => void;
   onFilterValueChange: (key: string, value: string) => void;
   onDragStart: (event: DragEvent<HTMLDivElement>) => void;
   onDragOver: (event: DragEvent<HTMLElement>) => void;
@@ -33,6 +33,7 @@ const CHART_TYPES_WITH_DATA = ["bar", "line", "area", "pie"];
 export default function PanelCard({
   panel,
   editable,
+  canvasGrid,
   result,
   filterValues,
   error,
@@ -41,8 +42,6 @@ export default function PanelCard({
   dragging,
   dropTarget,
   onSelect,
-  onRemove,
-  onRun,
   onFilterValueChange,
   onDragStart,
   onDragOver,
@@ -82,49 +81,46 @@ export default function PanelCard({
     }
   }
 
+  const selectable = editable && !canvasGrid;
+  const titlePosition = panel.config.titlePosition ?? "top";
+  const titleEl = <PanelTitle title={panel.title} config={panel.config} />;
+  const metaEl = <><RunMeta result={result} />{busy && <span className="card-busy">…</span>}</>;
+
+  function header(withTitle: boolean) {
+    return (
+      <div
+        className="card-head"
+        draggable={selectable}
+        role={selectable ? "button" : undefined}
+        tabIndex={selectable ? 0 : undefined}
+        aria-label={selectable ? `Configure panel ${panel.title || "Untitled panel"}` : undefined}
+        onDragStart={selectable ? onDragStart : undefined}
+        onClick={selectable ? onSelect : undefined}
+        onKeyDown={selectable ? onHeaderKey : undefined}
+      >
+        {selectable && <span className="grip" title="Drag to reorder">⋮⋮</span>}
+        {withTitle && titleEl}
+        {withTitle && metaEl}
+      </div>
+    );
+  }
+
   return (
     <article
       className={classes}
-      onDragOver={editable ? onDragOver : undefined}
-      onDrop={editable ? onDrop : undefined}
-      onDragEnd={editable ? onDragEnd : undefined}
+      onDragOver={selectable ? onDragOver : undefined}
+      onDrop={selectable ? onDrop : undefined}
+      onDragEnd={selectable ? onDragEnd : undefined}
     >
-      <div
-        className="card-head"
-        draggable={editable}
-        role={editable ? "button" : undefined}
-        tabIndex={editable ? 0 : undefined}
-        aria-label={editable ? `Configure panel ${panel.title || "Untitled panel"}` : undefined}
-        onDragStart={editable ? onDragStart : undefined}
-        onClick={editable ? onSelect : undefined}
-        onKeyDown={editable ? onHeaderKey : undefined}
-      >
-        {editable && <span className="grip" title="Drag to reorder">⋮⋮</span>}
-        <span className="card-title">{panel.title || "Untitled panel"}</span>
-        <span className="badge">{panel.chartType}</span>
-        {editable && (
-          <button
-            type="button"
-            className="icon-btn"
-            aria-label="Remove panel"
-            onClick={(event) => { event.stopPropagation(); onRemove(); }}
-          >×</button>
-        )}
-      </div>
+      {titlePosition === "top" ? header(true) : (editable && titlePosition === "none" ? header(false) : null)}
 
       {error && <p className="error" role="alert">{error}</p>}
 
-      <div className="visual">
-        {panel.chartType !== "filter" && <PanelTitle title={panel.title} config={panel.config} />}
+      <div className="visual" style={{ padding: panel.config.padding ?? 4 }}>
         {renderVisual()}
       </div>
 
-      <div className="card-foot">
-        {editable && <button type="button" className="btn subtle small" onClick={onSelect}>Config</button>}
-        <button type="button" className="btn primary small" onClick={onRun} disabled={busy}>
-          {busy ? "Running…" : "Run"}
-        </button>
-      </div>
+      {titlePosition === "bottom" && header(true)}
     </article>
   );
 }

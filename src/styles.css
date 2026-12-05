@@ -23,7 +23,13 @@ body {
   .sidebar-header { @apply flex h-16 w-full shrink-0 items-center px-4 text-left; border: 0; border-bottom: 1px solid var(--color-border, #e4e8ee); background: var(--color-card, #fff); cursor: pointer; }
   .sidebar-header .mark { transition: transform 150ms ease; }
   .sidebar-header:hover .mark { transform: scale(1.1) rotate(-6deg); }
-  .sidebar-actions { @apply flex shrink-0 flex-col gap-1 px-3 pb-3; }
+  .sidebar-tools { @apply relative flex shrink-0 items-center gap-1.5 px-2 pb-2 pt-2; }
+  .search-box { @apply flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded border px-2; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-muted-foreground); }
+  .search-box input { @apply min-w-0 flex-1 border-0 bg-transparent p-0 text-[11px]; outline: none; color: var(--color-foreground); }
+  .tools-plus { @apply grid size-7 shrink-0 place-items-center rounded border-0; background: var(--color-primary, #2b6ef2); color: var(--color-primary-foreground, #fff); cursor: pointer; }
+  .tools-menu { @apply absolute right-2 z-20 flex min-w-[160px] flex-col gap-0.5 rounded border p-1 shadow-lg; top: calc(100% - 2px); background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
+  .tools-menu button { @apply flex items-center gap-2 rounded px-2 py-1.5 text-left text-[11px]; border: 0; background: transparent; color: var(--color-foreground); cursor: pointer; }
+  .tools-menu button:hover { background: var(--dbx-bi-hover); }
   .brand { @apply flex items-center gap-2 text-base font-bold; color: var(--color-primary, #2b6ef2); }
   .mark { @apply grid size-6 place-items-center rounded text-sm; border-radius: var(--radius-sm, 4px); background: var(--color-primary, #2b6ef2); color: var(--color-primary-foreground, #fff); }
   .root-zone { @apply flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-2 pt-3; }
@@ -43,7 +49,6 @@ body {
   .side-menu button svg { color: var(--color-muted-foreground); }
   .side-menu-text { @apply px-2 py-1 text-[10px]; color: var(--color-muted-foreground); }
   .side-rename { @apply min-w-0 flex-1 rounded border px-1 py-0.5 text-xs; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
-  .side-action { @apply mt-1 flex w-full items-center gap-2 rounded border border-dashed px-2 py-1.5 text-left text-[11px]; border-color: var(--color-input, #d9dee8); color: var(--color-muted-foreground); background: transparent; cursor: pointer; }
 
   /* Active markers */
   .dash-item.active .dash-icon { color: var(--color-primary, #2b6ef2); }
@@ -100,27 +105,38 @@ body {
   .home-card h1 { @apply mb-2 text-xl font-bold; }
   .home-card p { @apply mb-5 text-[13px] leading-relaxed; color: var(--color-muted-foreground); }
 
-  .grid { @apply grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] items-start gap-3.5; }
+  .rgl-wrap { @apply w-full; min-height: 300px; }
+  .rgl-panel { @apply h-full w-full; }
+  .rgl-panel .card { @apply h-full min-h-0; }
+  .rgl-wrap .react-grid-item.react-grid-placeholder { @apply rounded-md; background: var(--color-primary, #2b6ef2); opacity: 0.15; }
+  .rgl-wrap .react-resizable-handle { opacity: 0.45; }
+  .rgl-wrap .react-grid-item:hover .react-resizable-handle { opacity: 1; }
 
   /* Panels */
-  .card { @apply flex min-h-[210px] flex-col rounded-md border shadow-sm; background: var(--color-card, #fff); color: var(--color-card-foreground, var(--color-foreground)); border-color: var(--color-border, #e4e8ee); border-radius: var(--radius-md, 6px); }
+  .card { @apply flex min-h-0 flex-col rounded-md border shadow-sm; background: var(--color-card, #fff); color: var(--color-card-foreground, var(--color-foreground)); border-color: var(--color-border, #e4e8ee); border-radius: var(--radius-md, 6px); }
   .card.selected { border-color: var(--color-primary, #2b6ef2); }
   .card.dragging { @apply opacity-40; }
   .card.drop-target { @apply bg-[var(--color-accent,transparent)]; border-color: var(--color-info, var(--color-primary)); }
-  .card-head { @apply flex cursor-grab items-center gap-2 px-3.5 pb-2 pt-3; }
+  .card-head { @apply flex h-7 shrink-0 items-center gap-2 px-2; }
+  .rgl-wrap .card-head { @apply cursor-grab; }
+  .card-head .bi-panel-title { @apply min-w-0 flex-1 truncate; }
+  .card-head .run-meta { @apply ml-auto shrink-0; }
   .grip { @apply text-[11px] tracking-tighter; color: var(--color-muted-foreground); }
-  .card-title { @apply min-w-0 flex-1 truncate text-sm font-semibold; }
-  .badge { @apply rounded px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider; background: var(--color-muted, #f0f3f8); color: var(--color-muted-foreground); }
   .icon-btn { @apply size-6 rounded border-0 bg-transparent text-base leading-none; color: var(--color-muted-foreground); cursor: pointer; }
   .error { @apply mx-3.5 mb-2 text-[11px]; color: var(--color-destructive, #e7000b); }
-  .visual { @apply min-h-[100px] flex-1 px-3.5 pb-2.5 pt-1; }
-  .card-foot { @apply flex justify-end gap-2 border-t px-3.5 py-2.5; border-color: var(--color-border, #eef1f5); }
+  .visual { @apply flex min-h-0 flex-1 items-center justify-center overflow-hidden; }
+  .visual > * { @apply w-full min-w-0; }
+  .run-meta { @apply inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[9px]; background: var(--color-muted, #f0f3f8); color: var(--color-muted-foreground); }
+  .run-meta-dot { @apply size-1.5 rounded-full; background: var(--color-success, #16a34a); }
+  .card-busy { @apply text-xs; color: var(--color-muted-foreground); }
 
   /* Inspector & editor controls */
   .inspector { @apply flex w-72 shrink-0 flex-col gap-3.5 overflow-y-auto border-l px-4 py-4; background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
   .inspector-head { @apply text-xs font-bold uppercase tracking-wider; }
   .inspector-empty { @apply text-xs leading-relaxed; color: var(--color-muted-foreground); }
   .inspector-divider { @apply my-1 h-px; background: var(--color-border, #e4e8ee); }
+  .config-fields { @apply flex flex-col gap-3.5; border: 0; margin: 0; padding: 0; min-width: 0; }
+  .config-fields:disabled { @apply opacity-60; }
   .inspector-actions { @apply mt-auto flex gap-2; }
   .field, .ed-field { @apply grid gap-1.5; }
   .ed-label, .bi-field-label { @apply text-[10px]; color: var(--color-muted-foreground); }
@@ -143,6 +159,9 @@ body {
   .ed-style-row .ed-color { @apply min-w-0 flex-1; }
   .ed-style-row input[type="number"] { @apply w-11; }
   .ed-filter { @apply grid grid-cols-[1fr_80px_22px] items-center gap-1; }
+  .column-list { @apply grid gap-1; }
+  .column-list .ed-filter { grid-template-columns: 1fr 22px 22px 22px; }
+  .column-name { @apply min-w-0 truncate text-[11px]; }
   .ed-filter button { @apply border-0 bg-transparent text-base; color: var(--color-muted-foreground); cursor: pointer; }
   .bi-hint { @apply mt-1.5 text-[10px] leading-relaxed; color: var(--color-muted-foreground); }
   .bi-hint code { font-family: var(--font-mono, monospace); }
@@ -150,9 +169,9 @@ body {
   /* Ported chart visuals */
   .bi-empty { @apply text-xs; color: var(--color-muted-foreground); }
   .bi-panel-title { @apply mb-2; }
-  .bi-echart { @apply h-[150px] min-h-[120px] w-full; }
+  .bi-echart { @apply h-full min-h-0 w-full; }
   .bi-text { @apply flex h-full min-h-full w-full flex-col leading-relaxed; }
-  .bi-kpi { @apply flex h-full min-h-[100px] flex-col items-center justify-center; }
+  .bi-kpi { @apply flex h-full min-h-0 flex-col items-center justify-center; }
   .bi-kpi-label { @apply text-[10px] font-bold uppercase tracking-widest; color: var(--color-muted-foreground); }
   .bi-kpi-value { @apply mt-2 text-[34px] font-bold tabular-nums; color: var(--color-info, var(--color-primary)); }
   .bi-table-wrap { @apply max-h-[190px] overflow-auto; }

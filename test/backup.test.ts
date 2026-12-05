@@ -17,19 +17,19 @@ const source = normalizeState({
   refreshIntervalMs: 10000,
 });
 
-test("exports and restores a full workspace", () => {
-  const parsed = parseBackup(createBackup(source));
-  expect(parsed?.kind).toBe("full");
-  expect(parsed?.state.dashboards).toHaveLength(2);
-  expect(parsed?.state.filterValues.status).toBe("paid");
-  expect(parsed?.state.refreshIntervalMs).toBe(10000);
-});
-
 test("exports only the selected dashboard", () => {
   const parsed = parseBackup(createBackup(source, "d2"));
   expect(parsed?.kind).toBe("dashboard");
   expect(parsed?.state.dashboards).toHaveLength(1);
   expect(parsed?.state.dashboards[0].title).toBe("Cost");
+  expect(parsed?.state.filterValues.status).toBe("paid");
+  expect(parsed?.state.refreshIntervalMs).toBe(10000);
+});
+
+test("still reads an older full backup on import", () => {
+  const parsed = parseBackup(createBackup(source));
+  expect(parsed?.kind).toBe("full");
+  expect(parsed?.state.dashboards).toHaveLength(2);
 });
 
 test("rejects invalid or foreign backup text", () => {

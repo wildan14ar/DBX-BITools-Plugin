@@ -14,8 +14,11 @@ export default function EChart({ option }: { option: Record<string, unknown> }) 
     if (!element.current) return;
     chart.current = echarts.init(element.current);
     const resize = () => chart.current?.resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(element.current);
     window.addEventListener("resize", resize);
     return () => {
+      observer.disconnect();
       window.removeEventListener("resize", resize);
       chart.current?.dispose();
       chart.current = null;

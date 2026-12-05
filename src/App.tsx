@@ -1,14 +1,55 @@
+import { useMemo } from "react";
 import type { ChangeEvent } from "react";
+import { GridLayout, useContainerWidth } from "react-grid-layout";
+import { Toaster } from "sonner";
+import "react-grid-layout/css/styles.css";
+import "react-resizable/css/styles.css";
 import Inspector from "./components/Inspector";
 import { BrandIcon, SidebarIcon } from "./components/icons";
 import PanelCard from "./components/PanelCard";
 import RefreshMenu from "./components/RefreshMenu";
 import Sidebar from "./components/Sidebar";
 import { useDashboardWorkspace } from "./hooks/useDashboardWorkspace";
+import type { Panel } from "./types";
 import "./styles.css";
 
 export default function App() {
   const w = useDashboardWorkspace();
+  const { width, containerRef, mounted } = useContainerWidth();
+  const gridLayout = useMemo(
+    () => (w.activeDashboard?.panels ?? []).map((panel) => ({
+      i: panel.id,
+      x: panel.x,
+      y: panel.y,
+      w: panel.w,
+      h: panel.h,
+      static: !w.editing,
+    })),
+    [w.activeDashboard?.panels, w.editing]
+  );
+
+  function renderPanel(panel: Panel) {
+    return (
+      <PanelCard
+        panel={panel}
+        editable={w.editing}
+        canvasGrid={w.editing}
+        result={w.results[panel.id]}
+        filterValues={w.filterValues}
+        error={w.errors[panel.id]}
+        busy={w.busy[panel.id]}
+        selected={w.selectedPanelId === panel.id}
+        dragging={w.draggedId === panel.id}
+        dropTarget={w.dropTargetId === panel.id}
+        onSelect={() => w.selectPanel(panel.id)}
+        onFilterValueChange={w.setFilterValue}
+        onDragStart={(event) => w.dragStart(event, panel.id)}
+        onDragOver={(event) => w.dragOver(event, panel.id)}
+        onDrop={(event) => w.drop(event, panel.id)}
+        onDragEnd={w.endDrag}
+      />
+    );
+  }
 
   function downloadJson(json: string, name: string) {
     const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
@@ -17,10 +58,6 @@ export default function App() {
     link.download = name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
-  function handleExportFull() {
-    downloadJson(w.exportData(), `dbx-bi-full-backup-${new Date().toISOString().slice(0, 10)}.json`);
   }
 
   function handleExportDashboard(id: string) {
@@ -35,11 +72,11 @@ export default function App() {
 
   return (
     <div className="app">
+      <Toaster position="bottom-right" theme="system" />
       <Sidebar
         collapsed={!w.sidebarOpen}
         autoRename={w.lastCreated}
         onGoHome={w.goHome}
-        onExportFull={handleExportFull}
         onExportDashboard={handleExportDashboard}
         onImportBackup={handleImport}
         folders={w.folders}
@@ -140,55 +177,33 @@ export default function App() {
                   </button>
                 </div>
               </section>
-            ) : w.activeDashboard.panels.length === 0 ? (
-              <section className="home">
-                <div className="home-card">
-                  <div className="home-mark"><BrandIcon size={22} /></div>
-                  <h1>{w.activeDashboard.title}</h1>
-                  <p>
-                    {w.editing
-                      ? "Add a chart to connect a DBX query and start visualizing data."
-                      : "This dashboard is empty. Click Edit to add a chart."}
-                  </p>
-                  {w.editing ? (
-                    <button type="button" className="btn primary" onClick={() => w.add("bar")}>
-                      + Add chart
-                    </button>
-                  ) : (
-                    <button type="button" className="btn subtle" onClick={w.startEdit}>
-                      Edit dashboard
-                    </button>
-                  )}
-                </div>
-              </section>
             ) : (
               <>
                 {w.notice && <p className="notice">{w.notice}</p>}
 
-                <section className="grid">
-                  {(w.activeDashboard.panels ?? []).map((panel) => (
-                    <PanelCard
-                      key={panel.id}
-                      panel={panel}
-                      editable={w.editing}
-                      result={w.results[panel.id]}
-                      filterValues={w.filterValues}
-                      error={w.errors[panel.id]}
-                      busy={w.busy[panel.id]}
-                      selected={w.selectedPanelId === panel.id}
-                      dragging={w.draggedId === panel.id}
-                      dropTarget={w.dropTargetId === panel.id}
-                      onSelect={() => w.selectPanel(panel.id)}
-                      onRemove={() => w.removePanelById(panel)}
-                      onRun={() => w.runPanel(panel)}
-                      onFilterValueChange={w.setFilterValue}
-                      onDragStart={(event) => w.dragStart(event, panel.id)}
-                      onDragOver={(event) => w.dragOver(event, panel.id)}
-                      onDrop={(event) => w.drop(event, panel.id)}
-                      onDragEnd={w.endDrag}
-                    />
-                  ))}
-                </section>
+                <div ref={containerRef} className="rgl-wrap">
+                  {mounted && (
+                    <GridLayout
+                      className="layout"
+                      layout={gridLayout}
+                      gridConfig={{ cols: 12, rowHeight: 56, margin: [12, 12] }}
+                      width={width}
+                      dragConfig={{
+                        enabled: w.editing,
+                        bounded: false,
+                        threshold: 3,
+                        handle: ".card-head",
+                        cancel: "button, input, select, textarea",
+                      }}
+                      resizeConfig={{ enabled: w.editing, handles: ["se"] }}
+                      onLayoutChange={(layout) => { if (w.editing) w.updateLayout(layout); }}
+                    >
+                      {w.activeDashboard.panels.map((panel) => (
+                        <div key={panel.id} className="rgl-panel">{renderPanel(panel)}</div>
+                      ))}
+                    </GridLayout>
+                  )}
+                </div>
               </>
             )}
           </main>
@@ -198,8 +213,12 @@ export default function App() {
               selectedPanel={w.selectedPanel}
               connections={w.connections}
               columns={w.selectedColumns}
+              editable={w.editing}
               onPatch={w.patchSelected}
-              onRun={() => { if (w.selectedPanel) void w.runPanel(w.selectedPanel); }}
+              onStartEdit={w.startEdit}
+              onSavePanel={() => void w.savePanelEdit()}
+              onCancelPanelEdit={w.cancelPanelEdit}
+              onCreatePanel={w.createPanelFrom}
               onRemove={w.removeSelected}
             />
           )}

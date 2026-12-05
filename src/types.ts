@@ -55,6 +55,10 @@ export interface Panel {
   connectionId: string;
   sql: string;
   config: PanelConfig;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
   // Legacy v0.1–0.4 mapping, kept so old saved dashboards still render.
   labelColumn?: string;
   valueColumn?: string;
@@ -66,6 +70,7 @@ export interface Dashboard {
   folderId: string;
   order: number;
   panels: Panel[];
+
 }
 
 export interface Folder {
@@ -101,6 +106,7 @@ export interface QueryResult {
   columns: ResultColumn[];
   rows: unknown[][];
   truncated?: boolean;
+  elapsedMs?: number;
 }
 
 export interface SeriesPoint {

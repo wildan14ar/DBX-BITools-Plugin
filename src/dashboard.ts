@@ -48,15 +48,15 @@ export function defaultConfig(chartType: ChartType): PanelConfig {
     case "text":
       return { content: "New text", level: "p", align: "left", valign: "top", titlePosition: "none" };
     case "kpi":
-      return { column: 0, agg: "sum" };
+      return { column: 0, agg: "sum", padding: 4 };
     case "table":
-      return { columns: [], tableMode: "normal", tableScroll: "vertical", pivotRowCol: 0, pivotColCol: 1, pivotValueCol: 2, pivotAgg: "sum" };
+      return { columns: [], tableMode: "normal", tableScroll: "vertical", pivotRowCol: 0, pivotColCol: 1, pivotValueCol: 2, pivotAgg: "sum", padding: 4 };
     case "pie":
-      return { xColumn: 0, yColumn: 1, pieMode: "donut", donutThickness: 45 };
+      return { xColumn: 0, yColumn: 1, pieMode: "donut", donutThickness: 45, padding: 4 };
     case "filter":
-      return { filters: [] };
+      return { filters: [], padding: 4 };
     default:
-      return { xColumn: 0, yColumn: 1, yAgg: "sum", barOrientation: "vertical" };
+      return { xColumn: 0, yColumn: 1, yAgg: "sum", barOrientation: "vertical", padding: 4 };
   }
 }
 
@@ -69,6 +69,10 @@ export function createPanel(chartType: ChartType = "bar", overrides: Partial<Pan
     connectionId: overrides.connectionId ?? "",
     sql: overrides.sql ?? SAMPLE_SQL[kind],
     config: overrides.config ?? defaultConfig(kind),
+    x: overrides.x ?? 0,
+    y: overrides.y ?? 0,
+    w: overrides.w ?? 6,
+    h: overrides.h ?? 4,
     labelColumn: overrides.labelColumn,
     valueColumn: overrides.valueColumn,
   };
@@ -102,7 +106,10 @@ export function createDashboard(title = DEFAULT_TITLE, folderId = "", order = 0)
 }
 
 export function addPanel(panels: Panel[], chartType: ChartType, connectionId = ""): Panel[] {
-  return [...panels, createPanel(chartType, { connectionId })];
+  return [
+    ...panels,
+    createPanel(chartType, { connectionId, x: 0, y: panels.length * 4, w: 6, h: 4 }),
+  ];
 }
 
 export function updatePanel(panels: Panel[], id: string, patch: Partial<Panel>): Panel[] {
@@ -145,7 +152,7 @@ export function moveDashboard(
   return next;
 }
 
-function normalizePanel(item: Record<string, unknown>, used: Set<string>): Panel {
+function normalizePanel(item: Record<string, unknown>, used: Set<string>, index: number): Panel {
   const wanted = typeof item.id === "string" && !used.has(item.id) ? item.id : undefined;
   const rawType = typeof item.chartType === "string" ? item.chartType : item.type;
   const chartType = CHART_TYPES.includes(rawType as ChartType) ? (rawType as ChartType) : "bar";
@@ -155,6 +162,10 @@ function normalizePanel(item: Record<string, unknown>, used: Set<string>): Panel
     connectionId: typeof item.connectionId === "string" ? item.connectionId : "",
     sql: typeof item.sql === "string" ? item.sql : undefined,
     config: isRecord(item.config) ? (item.config as PanelConfig) : undefined,
+    x: typeof item.x === "number" && Number.isFinite(item.x) ? item.x : 0,
+    y: typeof item.y === "number" && Number.isFinite(item.y) ? item.y : index * 4,
+    w: typeof item.w === "number" && Number.isFinite(item.w) ? item.w : 6,
+    h: typeof item.h === "number" && Number.isFinite(item.h) ? item.h : 4,
     labelColumn: typeof item.labelColumn === "string" ? item.labelColumn : undefined,
     valueColumn: typeof item.valueColumn === "string" ? item.valueColumn : undefined,
   });
@@ -216,7 +227,10 @@ export function normalizeState(value: unknown): PluginState {
 
     const usedPanels = new Set<string>();
     const rawPanels = Array.isArray(item.panels) ? item.panels : [];
-    const panels = rawPanels.filter(isRecord).slice(0, 50).map((panel) => normalizePanel(panel, usedPanels));
+    const panels = rawPanels
+      .filter(isRecord)
+      .slice(0, 50)
+      .map((panel, index) => normalizePanel(panel, usedPanels, index));
 
     dashboards.push({
       id,

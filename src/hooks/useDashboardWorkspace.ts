@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
+import { toast } from "sonner";
 import {
   DEFAULT_TITLE,
   addPanel,
@@ -34,6 +35,7 @@ export function useDashboardWorkspace() {
   const [collapsedFolderIds, setCollapsedFolderIds] = useState<string[]>([]);
   const [refreshIntervalMs, setRefreshIntervalMs] = useState(30000);
   const runAllRef = useRef<() => void>(() => {});
+  const panelSnapshot = useRef<string | null>(null);
   const [notice, setNotice] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [lastCreated, setLastCreated] = useState<{
@@ -111,6 +113,20 @@ export function useDashboardWorkspace() {
     ));
   }
 
+  function updateLayout(layout: ReadonlyArray<{ i: string; x: number; y: number; w: number; h: number }>) {
+    if (!editing || !activeDashboard) return;
+    const byId = new Map(layout.map((item) => [item.i, item]));
+    const panels = activeDashboard.panels.map((panel) => {
+      const item = byId.get(panel.id);
+      if (!item || (panel.x === item.x && panel.y === item.y && panel.w === item.w && panel.h === item.h)) {
+        return panel;
+      }
+      return { ...panel, x: item.x, y: item.y, w: item.w, h: item.h };
+    });
+    if (panels.every((panel, index) => panel === activeDashboard.panels[index])) return;
+    patchActive({ panels });
+  }
+
   function patchSelected(patch: Partial<Panel>) {
     if (!editing || !selectedPanel || !activeDashboard) return;
     patchActive({ panels: updatePanel(activeDashboard.panels, selectedPanel.id, patch) });
@@ -118,7 +134,11 @@ export function useDashboardWorkspace() {
 
   function toggleSidebar() { setSidebarOpen((value) => !value); }
 
-  function selectPanel(id: string) { setSelectedPanelId(id); }
+  function selectPanel(id: string) {
+    setSelectedPanelId(id);
+    const panel = activeDashboard?.panels.find((item) => item.id === id);
+    panelSnapshot.current = editing && panel ? JSON.stringify(panel) : null;
+  }
 
   function goHome() {
     setEditing(false);
@@ -136,6 +156,7 @@ export function useDashboardWorkspace() {
       collapsedFolderIds,
       refreshIntervalMs,
     });
+    panelSnapshot.current = selectedPanel ? JSON.stringify(selectedPanel) : null;
     setEditing(true);
     setNotice("");
   }
@@ -165,10 +186,26 @@ export function useDashboardWorkspace() {
   async function saveEdit() {
     await save();
     editSnapshot.current = null;
+    panelSnapshot.current = null;
     setEditing(false);
   }
 
-  function exportData(dashboardId?: string) {
+  function cancelPanelEdit() {
+    if (!panelSnapshot.current || !activeDashboard || !selectedPanel) return;
+    const original = JSON.parse(panelSnapshot.current) as Panel;
+    setDashboards((prev) => prev.map((dashboard) => dashboard.id === activeDashboard.id
+      ? { ...dashboard, panels: dashboard.panels.map((panel) => panel.id === original.id ? original : panel) }
+      : dashboard));
+    panelSnapshot.current = null;
+    setNotice("Panel changes discarded.");
+  }
+
+  async function savePanelEdit() {
+    await save();
+    panelSnapshot.current = selectedPanel ? JSON.stringify(selectedPanel) : null;
+  }
+
+  function exportData(dashboardId: string) {
     return createBackup({
       folders,
       dashboards,
@@ -296,6 +333,17 @@ export function useDashboardWorkspace() {
     const panels = addPanel(activeDashboard.panels, chartType, defaultConnection);
     patchActive({ panels });
     setSelectedPanelId(panels[panels.length - 1].id);
+  }
+
+  function createPanelFrom(panel: Panel) {
+    if (!editing || !activeDashboard) return;
+    const panels = [
+      ...activeDashboard.panels,
+      { ...panel, x: 0, y: activeDashboard.panels.length * 4, w: 6, h: 4 },
+    ];
+    patchActive({ panels });
+    setSelectedPanelId(panel.id);
+    setNotice("Panel added to dashboard.");
   }
 
   function removeSelected() {
@@ -428,7 +476,7 @@ export function useDashboardWorkspace() {
     setErrors((prev) => { const next = { ...prev }; delete next[panel.id]; return next; });
     setNotice("");
     if (!host.capabilities?.dataApi || !host.queryData) {
-      setErrors((prev) => ({ ...prev, [panel.id]: "Read-only queries need DBX Host API 1.4 or newer." }));
+      toast("Read-only queries need DBX 0.6+ (Host API 1.4).", { id: "dbx-data-api" });
       return;
     }
     if (!panel.connectionId) {
@@ -460,6 +508,24 @@ export function useDashboardWorkspace() {
   useEffect(() => {
     runAllRef.current = () => { void runAll(); };
   });
+
+  const panelsKey = activeDashboard
+    ? JSON.stringify(activeDashboard.panels.map((panel) => ({
+        id: panel.id,
+        sql: panel.sql,
+        connectionId: panel.connectionId,
+        chartType: panel.chartType,
+        config: panel.config,
+      })))
+    : "";
+  const filtersKey = JSON.stringify(filterValues);
+
+  // Like Dashboard-BITools' usePanelData: load every panel automatically when
+  // the selected dashboard, its SQL or its filter values change.
+  useEffect(() => {
+    if (!ready || !activeDashboardId) return;
+    void runAllRef.current();
+  }, [ready, activeDashboardId, panelsKey, filtersKey]);
 
   // Auto-refresh is scoped to the selected dashboard only.
   useEffect(() => {
@@ -493,11 +559,12 @@ export function useDashboardWorkspace() {
     notice, draggedId, dropTargetId,
     draggedFolderId, draggedDashboardId, folderDropId, dashboardDropId, rootDrop,
     selectPanel, focusDashboard, goHome, startEdit, cancelEdit, saveEdit,
+    cancelPanelEdit, savePanelEdit,
     exportData, importData, addDashboard,
     addFolder, renameDashboard, deleteDashboard,
     renameFolder, deleteFolder, toggleFolder,
-    add, removeSelected, removePanelById, setFilterValue, patchActive,
-    patchSelected, dragStart, dragOver, drop, endDrag,
+    add, createPanelFrom, removeSelected, removePanelById, setFilterValue, patchActive,
+    patchSelected, updateLayout, dragStart, dragOver, drop, endDrag,
     folderDragStart, folderDragOver, folderDrop,
     dashboardDragStart, dashboardDragOver, dashboardDrop, rootDragOver, dropOnRoot,
     runPanel, runAll, save,

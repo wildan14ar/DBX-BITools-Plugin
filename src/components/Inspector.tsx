@@ -1,5 +1,6 @@
+import { useState } from "react";
 import type { ChangeEvent } from "react";
-import { AGGREGATIONS, CHART_TYPES } from "../dashboard";
+import { AGGREGATIONS, CHART_TYPES, createPanel } from "../dashboard";
 import type { Aggregation, ChartType, DbConnection, Panel, PanelConfig, PanelFilterDef } from "../types";
 import { ColorField, Field, RangeField, Segmented } from "./editor/controls";
 
@@ -20,8 +21,12 @@ interface InspectorProps {
   selectedPanel: Panel | null;
   connections: DbConnection[];
   columns: string[];
+  editable: boolean;
   onPatch: (patch: Partial<Panel>) => void;
-  onRun: () => void;
+  onStartEdit: () => void;
+  onSavePanel: () => void;
+  onCancelPanelEdit: () => void;
+  onCreatePanel: (panel: Panel) => void;
   onRemove: () => void;
 }
 
@@ -51,19 +56,29 @@ function AggSelect({ value, onChange }: { value: Aggregation; onChange: (value: 
   );
 }
 
-export default function Inspector({ selectedPanel, connections, columns, onPatch, onRun, onRemove }: InspectorProps) {
-  if (!selectedPanel) {
-    return (
-      <aside className="inspector">
-        <div className="inspector-head">Chart Config</div>
-        <p className="inspector-empty">Select a panel to configure its chart and DBX connection.</p>
-      </aside>
-    );
-  }
+export default function Inspector({
+  selectedPanel,
+  connections,
+  columns,
+  editable,
+  onPatch,
+  onStartEdit,
+  onSavePanel,
+  onCancelPanelEdit,
+  onCreatePanel,
+  onRemove,
+}: InspectorProps) {
+  const [draft, setDraft] = useState<Panel | null>(null);
 
-  const config = selectedPanel.config;
-  const patchConfig = (patch: Partial<PanelConfig>) => onPatch({ config: { ...config, ...patch } });
-  const chartType = selectedPanel.chartType;
+  const current = selectedPanel ?? draft ?? createPanel("bar", { connectionId: connections[0]?.id ?? "" });
+  const config = current.config;
+  const chartType = current.chartType;
+
+  function applyPatch(patch: Partial<Panel>) {
+    if (selectedPanel) onPatch(patch);
+    else setDraft({ ...current, ...patch });
+  }
+  const patchConfig = (patch: Partial<PanelConfig>) => applyPatch({ config: { ...config, ...patch } });
 
   function updateFilter(index: number, patch: Partial<PanelFilterDef>) {
     const filters = [...(config.filters ?? [])];
@@ -71,10 +86,19 @@ export default function Inspector({ selectedPanel, connections, columns, onPatch
     patchConfig({ filters });
   }
 
+  function moveColumn(from: number, to: number) {
+    const next = [...(config.columns ?? [])];
+    if (from < 0 || to < 0 || from >= next.length || to >= next.length || from === to) return;
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    patchConfig({ columns: next });
+  }
+
   return (
     <aside className="inspector">
       <div className="inspector-head">Chart Config</div>
 
+      <fieldset className="config-fields" disabled={!editable}>
       <Field label="Chart type">
         <div className="ed-segment" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
           {CHART_TYPES.map((type) => (
@@ -82,7 +106,7 @@ export default function Inspector({ selectedPanel, connections, columns, onPatch
               type="button"
               key={type}
               className={`ed-option${chartType === type ? " active" : ""}`}
-              onClick={() => onPatch({ chartType: type })}
+              onClick={() => applyPatch({ chartType: type })}
             >{CHART_LABELS[type]}</button>
           ))}
         </div>
@@ -92,10 +116,21 @@ export default function Inspector({ selectedPanel, connections, columns, onPatch
         <>
           <Field label="Title">
             <input
-              value={selectedPanel.title}
+              value={current.title}
               placeholder="Panel title"
               aria-label="Panel title"
-              onChange={(event: ChangeEvent<HTMLInputElement>) => onPatch({ title: event.currentTarget.value })}
+              onChange={(event: ChangeEvent<HTMLInputElement>) => applyPatch({ title: event.currentTarget.value })}
+            />
+          </Field>
+
+          <Field label="Padding">
+            <RangeField
+              value={config.padding ?? 4}
+              onChange={(value) => patchConfig({ padding: value })}
+              min={0}
+              max={32}
+              step={2}
+              suffix="px"
             />
           </Field>
 
@@ -223,12 +258,27 @@ export default function Inspector({ selectedPanel, connections, columns, onPatch
             </>
           ) : (
             <Field label="Visible columns">
+              <div className="column-list">
+                {(config.columns ?? []).map((index, position) => (
+                  <div className="ed-filter" key={`${index}-${position}`}>
+                    <span className="column-name">{columns[index] || `Column ${index + 1}`}</span>
+                    <button type="button" aria-label="Move column left" onClick={() => moveColumn(position, position - 1)}>↑</button>
+                    <button type="button" aria-label="Move column right" onClick={() => moveColumn(position, position + 1)}>↓</button>
+                    <button type="button" aria-label="Remove column" onClick={() => patchConfig({ columns: (config.columns ?? []).filter((_, i) => i !== position) })}>×</button>
+                  </div>
+                ))}
+              </div>
               <select
-                multiple
-                value={(config.columns ?? []).map(String)}
-                onChange={(event: ChangeEvent<HTMLSelectElement>) => patchConfig({ columns: [...event.currentTarget.selectedOptions].map((option) => Number(option.value)) })}
+                value=""
+                onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                  const index = Number(event.currentTarget.value);
+                  if (!Number.isNaN(index)) patchConfig({ columns: [...(config.columns ?? []), index] });
+                }}
               >
-                {columns.map((name, index) => <option key={`${name}-${index}`} value={index}>{name || `Column ${index + 1}`}</option>)}
+                <option value="">+ Add column</option>
+                {columns.map((name, index) => (
+                  <option key={`${name}-${index}`} value={index}>{name || `Column ${index + 1}`}</option>
+                ))}
               </select>
             </Field>
           )}
@@ -254,20 +304,34 @@ export default function Inspector({ selectedPanel, connections, columns, onPatch
       <div className="inspector-divider" />
 
       <Field label="DBX connection">
-        <select value={selectedPanel.connectionId} onChange={(event: ChangeEvent<HTMLSelectElement>) => onPatch({ connectionId: event.currentTarget.value })}>
+        <select value={current.connectionId} onChange={(event: ChangeEvent<HTMLSelectElement>) => applyPatch({ connectionId: event.currentTarget.value })}>
           <option value="">Select an open connection</option>
           {connections.map((conn) => <option key={conn.id} value={conn.id}>{conn.name} ({conn.dialect ?? conn.dbType})</option>)}
         </select>
       </Field>
 
       <Field label="Read-only SQL">
-        <textarea rows={5} spellCheck={false} value={selectedPanel.sql} onChange={(event: ChangeEvent<HTMLTextAreaElement>) => onPatch({ sql: event.currentTarget.value })} />
+        <textarea rows={5} spellCheck={false} value={current.sql} onChange={(event: ChangeEvent<HTMLTextAreaElement>) => applyPatch({ sql: event.currentTarget.value })} />
       </Field>
       <p className="bi-hint">Use <code>{'{{column}}'}</code>, <code>{'{{column_from}}'}</code> and <code>{'{{column_to}}'}</code> for filter values.</p>
+      </fieldset>
 
       <div className="inspector-actions">
-        <button type="button" className="btn primary" onClick={onRun}>Run panel</button>
-        <button type="button" className="btn subtle" onClick={onRemove}>Remove</button>
+        {editable ? (
+          selectedPanel ? (
+            <>
+              <button type="button" className="btn primary" onClick={onSavePanel}>Update Panel</button>
+              <button type="button" className="btn subtle" onClick={onCancelPanelEdit}>Cancel Edit</button>
+              <button type="button" className="btn subtle" onClick={onRemove}>Remove</button>
+            </>
+          ) : (
+            <button type="button" className="btn primary" onClick={() => onCreatePanel(current)}>
+              Add to Dashboard
+            </button>
+          )
+        ) : (
+          <button type="button" className="btn subtle" onClick={onStartEdit}>Edit</button>
+        )}
       </div>
     </aside>
   );

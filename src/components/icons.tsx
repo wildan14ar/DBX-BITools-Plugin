@@ -18,6 +18,23 @@ function Icon({ children, size = 14 }: { children: ReactNode; size?: number }) {
   );
 }
 
+export function PlusIcon() {
+  return (
+    <Icon size={14}>
+      <path d="M12 5v14M5 12h14" />
+    </Icon>
+  );
+}
+
+export function SearchIcon() {
+  return (
+    <Icon size={14}>
+      <circle cx="11" cy="11" r="7" />
+      <path d="m20 20-4-4" />
+    </Icon>
+  );
+}
+
 export function ExportIcon() {
   return (
     <Icon size={14}>

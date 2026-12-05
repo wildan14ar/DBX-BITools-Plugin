@@ -12,6 +12,8 @@ import {
   ImportIcon,
   MoreVertical,
   PencilIcon,
+  PlusIcon,
+  SearchIcon,
   TrashIcon,
 } from "./icons";
 
@@ -28,7 +30,6 @@ interface SidebarProps {
   rootDrop: boolean;
   collapsedFolderIds: string[];
   onGoHome: () => void;
-  onExportFull: () => void;
   onExportDashboard: (dashboardId: string) => void;
   onImportBackup: (file: File) => Promise<void>;
   onSelectDashboard: (id: string) => void;
@@ -56,6 +57,8 @@ export default function Sidebar(props: SidebarProps) {
   const [renameId, setRenameId] = useState<MenuKey | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [confirmId, setConfirmId] = useState<MenuKey | null>(null);
+  const [query, setQuery] = useState("");
+  const [toolsOpen, setToolsOpen] = useState(false);
   const rootRef = useRef<HTMLElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
@@ -63,14 +66,16 @@ export default function Sidebar(props: SidebarProps) {
     function closeOnOutsideClick(event: PointerEvent) {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      if (target.closest(".side-menu") || target.closest(".side-more")) return;
+      if (target.closest(".side-menu") || target.closest(".side-more") || target.closest(".tools-menu") || target.closest(".tools-plus")) return;
       setMenuId(null);
       setConfirmId(null);
+      setToolsOpen(false);
     }
     function closeOnEscape(event: globalThis.KeyboardEvent) {
       if (event.key === "Escape") {
         setMenuId(null);
         setConfirmId(null);
+        setToolsOpen(false);
       }
     }
     document.addEventListener("pointerdown", closeOnOutsideClick);
@@ -104,6 +109,23 @@ export default function Sidebar(props: SidebarProps) {
     }
     setRenameId(null);
     setRenameValue("");
+  }
+
+  const q = query.trim().toLowerCase();
+  function matches(text: string) {
+    return !q || text.toLowerCase().includes(q);
+  }
+  function dashboardsFor(folderId: string, folderMatched: boolean) {
+    return props.dashboards.filter((dashboard) =>
+      dashboard.folderId === folderId && (folderMatched || matches(dashboard.title))
+    );
+  }
+  function foldersFor(parentId: string, depth = 0): Folder[] {
+    if (depth > 20) return [];
+    return props.folders.filter((folder) =>
+      folder.parentId === parentId &&
+      (matches(folder.name) || foldersFor(folder.id, depth + 1).length > 0 || dashboardsFor(folder.id, false).length > 0)
+    );
   }
 
   function isFolderActive(folderId: string): boolean {
@@ -200,8 +222,11 @@ export default function Sidebar(props: SidebarProps) {
   function renderFolder(folder: Folder, depth: number): ReactNode {
     const key: MenuKey = `folder:${folder.id}`;
     const collapsed = props.collapsedFolderIds.includes(folder.id);
-    const items = props.dashboards.filter((dashboard: Dashboard) => dashboard.folderId === folder.id);
-    const children = props.folders.filter((child: Folder) => child.parentId === folder.id);
+    const folderMatched = matches(folder.name);
+    const items = dashboardsFor(folder.id, folderMatched);
+    const children = foldersFor(folder.id);
+    const visible = folderMatched || items.length > 0 || children.length > 0;
+    if (!visible) return null;
 
     return (
       <div
@@ -288,8 +313,8 @@ export default function Sidebar(props: SidebarProps) {
     | { kind: "folder"; order: number; folder: Folder }
     | { kind: "dashboard"; order: number; dashboard: Dashboard };
   const rootNodes: RootNode[] = [
-    ...props.folders.filter((folder: Folder) => !folder.parentId).map((folder) => ({ kind: "folder" as const, order: folder.order, folder })),
-    ...props.dashboards.filter((dashboard: Dashboard) => !dashboard.folderId).map((dashboard) => ({ kind: "dashboard" as const, order: dashboard.order, dashboard })),
+    ...foldersFor("").map((folder) => ({ kind: "folder" as const, order: folder.order, folder })),
+    ...dashboardsFor("", false).map((dashboard) => ({ kind: "dashboard" as const, order: dashboard.order, dashboard })),
   ].sort((a, b) => a.order - b.order);
 
   return (
@@ -304,6 +329,32 @@ export default function Sidebar(props: SidebarProps) {
         <span className="brand"><span className="mark"><BrandIcon size={14} /></span><span>DBX BI</span></span>
       </button>
 
+      <div className="sidebar-tools">
+        <div className="search-box">
+          <SearchIcon />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.currentTarget.value)}
+            placeholder="Search dashboards"
+            aria-label="Search dashboards"
+          />
+        </div>
+        <button
+          type="button"
+          className="tools-plus"
+          aria-label="Sidebar actions"
+          aria-expanded={toolsOpen}
+          onClick={() => setToolsOpen((value) => !value)}
+        ><PlusIcon /></button>
+        {toolsOpen && (
+          <div className="tools-menu">
+            <button type="button" onClick={() => { props.onAddDashboard(); setToolsOpen(false); }}><DashboardPlusIcon /> New dashboard</button>
+            <button type="button" onClick={() => { props.onAddFolder(); setToolsOpen(false); }}><FolderPlusIcon /> New folder</button>
+            <button type="button" onClick={() => { fileRef.current?.click(); setToolsOpen(false); }}><ImportIcon /> Import backup</button>
+          </div>
+        )}
+      </div>
+
       <div
         className={["root-zone", props.rootDrop && "drop"].filter(Boolean).join(" ")}
         onDragOver={props.onRootDragOver}
@@ -312,13 +363,6 @@ export default function Sidebar(props: SidebarProps) {
         {rootNodes.map((node) => node.kind === "folder"
           ? renderFolder(node.folder, 0)
           : renderMenuItem(node.dashboard, 0))}
-      </div>
-
-      <div className="sidebar-actions">
-        <button type="button" className="side-action" onClick={() => props.onAddDashboard()}>+ New dashboard</button>
-        <button type="button" className="side-action" onClick={() => props.onAddFolder()}>+ New folder</button>
-        <button type="button" className="side-action" onClick={props.onExportFull}><ExportIcon /> Export full backup</button>
-        <button type="button" className="side-action" onClick={() => fileRef.current?.click()}><ImportIcon /> Import backup</button>
       </div>
 
       <input
