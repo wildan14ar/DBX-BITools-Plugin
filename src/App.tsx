@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { ChangeEvent } from "react";
+import { toPng } from "html-to-image";
 import { GridLayout, useContainerWidth } from "react-grid-layout";
 import { Toaster } from "sonner";
 import "react-grid-layout/css/styles.css";
@@ -43,6 +44,9 @@ export default function App() {
         dropTarget={w.dropTargetId === panel.id}
         onSelect={() => w.selectPanel(panel.id)}
         onFilterValueChange={w.setFilterValue}
+        onEdit={() => w.editPanel(panel.id)}
+        onDelete={() => w.removePanelById(panel)}
+        onDownload={() => void handleDownloadPanel(panel)}
         onDragStart={(event) => w.dragStart(event, panel.id)}
         onDragOver={(event) => w.dragOver(event, panel.id)}
         onDrop={(event) => w.drop(event, panel.id)}
@@ -70,6 +74,28 @@ export default function App() {
     await w.importData(await file.text());
   }
 
+  async function handleDownloadPanel(panel: Panel) {
+    const node = document.querySelector<HTMLElement>(`[data-panel-id="${panel.id}"]`);
+    if (!node) return;
+    for (const options of [{ pixelRatio: 2 }, { pixelRatio: 2, skipFonts: true }]) {
+      try {
+        const url = await toPng(node, options);
+        const slug = panel.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "panel";
+        downloadJsonFileUrl(url, `${slug}.png`);
+        return;
+      } catch {
+        // try the next capture strategy
+      }
+    }
+  }
+
+  function downloadJsonFileUrl(url: string, name: string) {
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    link.click();
+  }
+
   return (
     <div className="app">
       <Toaster position="bottom-right" theme="system" />
@@ -78,6 +104,7 @@ export default function App() {
         autoRename={w.lastCreated}
         onGoHome={w.goHome}
         onExportDashboard={handleExportDashboard}
+        onAddPanel={w.addPanelFromMenu}
         onImportBackup={handleImport}
         folders={w.folders}
         dashboards={w.dashboards}
@@ -213,13 +240,11 @@ export default function App() {
               selectedPanel={w.selectedPanel}
               connections={w.connections}
               columns={w.selectedColumns}
-              editable={w.editing}
-              onPatch={w.patchSelected}
-              onStartEdit={w.startEdit}
-              onSavePanel={() => void w.savePanelEdit()}
-              onCancelPanelEdit={w.cancelPanelEdit}
+              result={w.selectedPanel ? w.results[w.selectedPanel.id] : undefined}
+              filterValues={w.filterValues}
+              onFilterValueChange={w.setFilterValue}
               onCreatePanel={w.createPanelFrom}
-              onRemove={w.removeSelected}
+              onPatch={w.patchSelected}
             />
           )}
         </div>

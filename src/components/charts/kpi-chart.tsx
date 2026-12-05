@@ -1,19 +1,41 @@
+import { useEffect, useRef, useState } from "react";
 import { aggregate, resultColumns, resultRows } from "../../lib/chart";
 import type { PanelConfig, QueryResult } from "../../types";
 
 export default function KpiChart({ config, result }: { config: PanelConfig; result?: QueryResult }) {
   const rows = resultRows(result);
-  if (!rows.length) return <p className="bi-empty">No data</p>;
-
   const column = Number(config.column) || 0;
   const values = rows.map((row) => row[column]).filter((v) => v !== null && v !== undefined && v !== "");
-  const value = aggregate(values, config.agg ?? "sum");
+  const value = rows.length ? aggregate(values, config.agg ?? "sum") : null;
   const label = resultColumns(result)[column] ?? "KPI";
+
+  const [shown, setShown] = useState(0);
+  const raf = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (value === null) {
+      setShown(0);
+      return;
+    }
+    const started = performance.now();
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - started) / 600);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setShown(value * eased);
+      if (progress < 1) raf.current = requestAnimationFrame(tick);
+    };
+    raf.current = requestAnimationFrame(tick);
+    return () => {
+      if (raf.current !== null) cancelAnimationFrame(raf.current);
+    };
+  }, [value]);
+
+  if (value === null) return <p className="bi-empty">No data</p>;
 
   return (
     <div className="bi-kpi">
       <span className="bi-kpi-label">{label}</span>
-      <span className="bi-kpi-value">{value.toLocaleString()}</span>
+      <span className="bi-kpi-value">{Math.round(shown).toLocaleString()}</span>
     </div>
   );
 }

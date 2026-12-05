@@ -19,7 +19,7 @@ export default function TableChart({ config, result }: { config: PanelConfig; re
         </thead>
         <tbody>
           {rows.map((row, i) => (
-            <tr key={i}>
+            <tr key={i} style={{ animationDelay: `${Math.min(i * 20, 400)}ms` }}>
               {indices.map((j) => (
                 <td key={j}>{row[j] === null || row[j] === undefined ? "—" : String(row[j])}</td>
               ))}

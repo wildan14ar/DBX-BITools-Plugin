@@ -41,12 +41,19 @@ export function buildChartOption(
     const thickness = Number(config.donutThickness) || 45;
     const radius = pieMode === "pie" ? ["0%", `${thickness}%`] : [`${100 - thickness}%`, "80%"];
     return {
+      animation: true,
+      animationDuration: 700,
+      animationEasing: "cubicOut",
+      animationDurationUpdate: 400,
+      animationEasingUpdate: "cubicOut",
       color: CHART_COLORS,
       title: { show: false },
       tooltip: { trigger: "item" },
       series: [{
         type: "pie",
         radius,
+        animationDelay: (idx: number) => idx * 30,
+        animationDelayUpdate: (idx: number) => idx * 10,
         label: { fontSize: 9 },
         data: rows.map((row) => ({ name: String(row[xIdx] ?? ""), value: parseFloat(String(row[yIdx])) || 0 })),
       }],
@@ -59,6 +66,11 @@ export function buildChartOption(
   const categories = rows.map((row) => String(row[xIdx] ?? ""));
 
   return {
+    animation: true,
+    animationDuration: 700,
+    animationEasing: "cubicOut",
+    animationDurationUpdate: 400,
+    animationEasingUpdate: "cubicOut",
     color: CHART_COLORS,
     title: { show: false },
     tooltip: { trigger: "axis" },
@@ -74,6 +86,8 @@ export function buildChartOption(
     series: [{
       type,
       data: rows.map((row) => parseFloat(String(row[yIdx])) || 0),
+      animationDelay: (idx: number) => idx * 30,
+      animationDelayUpdate: (idx: number) => idx * 10,
       smooth: true,
       areaStyle: isArea ? { opacity: 0.3 } : undefined,
       ...(type === "bar" ? { itemStyle: { borderRadius: [4, 4, 0, 0] } } : {}),

@@ -3,7 +3,7 @@
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "Host API capability message now appears as a deduplicated Sonner toast instead of an inline notice.",
+  "releaseNotes": "Added enter/update animations to all chart types including KPI count-up and staggered table rows.",
   "localizations": {
     "zh-CN": {
       "name": "DBX BI",

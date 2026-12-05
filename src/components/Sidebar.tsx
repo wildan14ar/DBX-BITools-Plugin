@@ -31,6 +31,7 @@ interface SidebarProps {
   collapsedFolderIds: string[];
   onGoHome: () => void;
   onExportDashboard: (dashboardId: string) => void;
+  onAddPanel: () => void;
   onImportBackup: (file: File) => Promise<void>;
   onSelectDashboard: (id: string) => void;
   onAddDashboard: (folderId?: string) => void;
@@ -348,6 +349,7 @@ export default function Sidebar(props: SidebarProps) {
         ><PlusIcon /></button>
         {toolsOpen && (
           <div className="tools-menu">
+            <button type="button" onClick={() => { props.onAddPanel(); setToolsOpen(false); }}><PlusIcon /> New panel</button>
             <button type="button" onClick={() => { props.onAddDashboard(); setToolsOpen(false); }}><DashboardPlusIcon /> New dashboard</button>
             <button type="button" onClick={() => { props.onAddFolder(); setToolsOpen(false); }}><FolderPlusIcon /> New folder</button>
             <button type="button" onClick={() => { fileRef.current?.click(); setToolsOpen(false); }}><ImportIcon /> Import Dashboard</button>

@@ -1,13 +1,10 @@
+import { useEffect, useRef, useState } from "react";
 import type { DragEvent, KeyboardEvent } from "react";
-import { buildChartOption, resultColumns, resultRows } from "../lib/chart";
 import type { Panel, QueryResult } from "../types";
-import EChart from "./charts/echart";
-import FilterChart from "./charts/filter-chart";
-import KpiChart from "./charts/kpi-chart";
+import ChartVisual from "./charts/chart-visual";
 import PanelTitle from "./charts/panel-title";
 import RunMeta from "./charts/run-meta";
-import TableChart from "./charts/table-chart";
-import TextChart from "./charts/text-chart";
+import { ImageDownIcon, MoreVertical, PencilIcon, TrashIcon } from "./icons";
 
 interface PanelCardProps {
   panel: Panel;
@@ -22,13 +19,14 @@ interface PanelCardProps {
   dropTarget: boolean;
   onSelect: () => void;
   onFilterValueChange: (key: string, value: string) => void;
+  onEdit: () => void;
+  onDelete: () => void;
+  onDownload: () => void;
   onDragStart: (event: DragEvent<HTMLDivElement>) => void;
   onDragOver: (event: DragEvent<HTMLElement>) => void;
   onDrop: (event: DragEvent<HTMLElement>) => void;
   onDragEnd: () => void;
 }
-
-const CHART_TYPES_WITH_DATA = ["bar", "line", "area", "pie"];
 
 export default function PanelCard({
   panel,
@@ -43,36 +41,37 @@ export default function PanelCard({
   dropTarget,
   onSelect,
   onFilterValueChange,
+  onEdit,
+  onDelete,
+  onDownload,
   onDragStart,
   onDragOver,
   onDrop,
   onDragEnd,
 }: PanelCardProps) {
-  const option = CHART_TYPES_WITH_DATA.includes(panel.chartType)
-    ? buildChartOption(panel.config, panel.chartType, result)
-    : null;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onOutside = (event: MouseEvent) => {
+      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setMenuOpen(false);
+    };
+    const onEscape = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") setMenuOpen(false); };
+    document.addEventListener("mousedown", onOutside);
+    document.addEventListener("keydown", onEscape);
+    return () => {
+      document.removeEventListener("mousedown", onOutside);
+      document.removeEventListener("keydown", onEscape);
+    };
+  }, [menuOpen]);
+
   const classes = ["card", selected && "selected", dragging && "dragging", dropTarget && "drop-target"]
     .filter(Boolean).join(" ");
-
-  function renderVisual() {
-    switch (panel.chartType) {
-      case "text": return <TextChart config={panel.config} />;
-      case "kpi": return <KpiChart config={panel.config} result={result} />;
-      case "table": return <TableChart config={panel.config} result={result} />;
-      case "filter":
-        return (
-          <FilterChart
-            filters={panel.config.filters ?? []}
-            values={filterValues}
-            columns={resultColumns(result)}
-            rows={resultRows(result)}
-            onChange={onFilterValueChange}
-          />
-        );
-      default:
-        return option ? <EChart option={option} /> : <p className="bi-empty">No data</p>;
-    }
-  }
+  const titlePosition = panel.config.titlePosition ?? "top";
+  const titleEl = panel.chartType === "text" ? null : <PanelTitle title={panel.title} config={panel.config} />;
+  const metaEl = <><RunMeta result={result} />{busy && <span className="card-busy">…</span>}</>;
+  const selectable = editable && !canvasGrid;
 
   function onHeaderKey(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === "Enter" || event.key === " ") {
@@ -81,15 +80,10 @@ export default function PanelCard({
     }
   }
 
-  const selectable = editable && !canvasGrid;
-  const titlePosition = panel.config.titlePosition ?? "top";
-  const titleEl = <PanelTitle title={panel.title} config={panel.config} />;
-  const metaEl = <><RunMeta result={result} />{busy && <span className="card-busy">…</span>}</>;
-
   function header(withTitle: boolean) {
     return (
       <div
-        className="card-head"
+        className={`card-head has-menu${selectable ? " selectable" : ""}`}
         draggable={selectable}
         role={selectable ? "button" : undefined}
         tabIndex={selectable ? 0 : undefined}
@@ -108,16 +102,38 @@ export default function PanelCard({
   return (
     <article
       className={classes}
+      data-panel-id={panel.id}
       onDragOver={selectable ? onDragOver : undefined}
       onDrop={selectable ? onDrop : undefined}
       onDragEnd={selectable ? onDragEnd : undefined}
     >
+      <div className="card-menu" ref={menuRef}>
+        <button
+          type="button"
+          className="card-menu-trigger"
+          aria-label="Panel options"
+          onClick={() => setMenuOpen((value) => !value)}
+        ><MoreVertical /></button>
+        {menuOpen && (
+          <div className="card-menu-list">
+            <button type="button" onClick={() => { setMenuOpen(false); onEdit(); }}><PencilIcon /> Edit</button>
+            <button type="button" onClick={() => { setMenuOpen(false); onDownload(); }}><ImageDownIcon /> Download Image</button>
+            <button type="button" onClick={() => { setMenuOpen(false); onDelete(); }}><TrashIcon /> Delete</button>
+          </div>
+        )}
+      </div>
+
       {titlePosition === "top" ? header(true) : (editable && titlePosition === "none" ? header(false) : null)}
 
       {error && <p className="error" role="alert">{error}</p>}
 
       <div className="visual" style={{ padding: panel.config.padding ?? 4 }}>
-        {renderVisual()}
+        <ChartVisual
+          panel={panel}
+          result={result}
+          filterValues={filterValues}
+          onFilterValueChange={onFilterValueChange}
+        />
       </div>
 
       {titlePosition === "bottom" && header(true)}

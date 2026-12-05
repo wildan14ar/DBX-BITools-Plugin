@@ -35,6 +35,17 @@ export function SearchIcon() {
   );
 }
 
+export function ImageDownIcon() {
+  return (
+    <Icon size={14}>
+      <rect x="3" y="3" width="18" height="18" rx="2" />
+      <circle cx="8.5" cy="8.5" r="1.5" />
+      <path d="m21 15-5-5L5 21" />
+      <path d="M12 3v5M9.5 5.5 12 8l2.5-2.5" />
+    </Icon>
+  );
+}
+
 export function ExportIcon() {
   return (
     <Icon size={14}>

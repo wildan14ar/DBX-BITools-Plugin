@@ -1,7 +1,17 @@
 import { useState } from "react";
 import type { ChangeEvent } from "react";
 import { AGGREGATIONS, CHART_TYPES, createPanel } from "../dashboard";
-import type { Aggregation, ChartType, DbConnection, Panel, PanelConfig, PanelFilterDef } from "../types";
+import type {
+  Aggregation,
+  ChartType,
+  DbConnection,
+  Panel,
+  PanelConfig,
+  PanelFilterDef,
+  QueryResult,
+} from "../types";
+import ChartVisual from "./charts/chart-visual";
+import PanelTitle from "./charts/panel-title";
 import { ColorField, Field, RangeField, Segmented } from "./editor/controls";
 
 const CHART_LABELS: Record<ChartType, string> = {
@@ -21,13 +31,11 @@ interface InspectorProps {
   selectedPanel: Panel | null;
   connections: DbConnection[];
   columns: string[];
-  editable: boolean;
-  onPatch: (patch: Partial<Panel>) => void;
-  onStartEdit: () => void;
-  onSavePanel: () => void;
-  onCancelPanelEdit: () => void;
+  result?: QueryResult;
+  filterValues: Record<string, string>;
+  onFilterValueChange: (key: string, value: string) => void;
   onCreatePanel: (panel: Panel) => void;
-  onRemove: () => void;
+  onPatch: (patch: Partial<Panel>) => void;
 }
 
 function ColumnSelect({
@@ -60,25 +68,69 @@ export default function Inspector({
   selectedPanel,
   connections,
   columns,
-  editable,
-  onPatch,
-  onStartEdit,
-  onSavePanel,
-  onCancelPanelEdit,
+  result,
+  filterValues,
+  onFilterValueChange,
   onCreatePanel,
-  onRemove,
+  onPatch,
 }: InspectorProps) {
   const [draft, setDraft] = useState<Panel | null>(null);
-
+  const isDraft = !selectedPanel;
   const current = selectedPanel ?? draft ?? createPanel("bar", { connectionId: connections[0]?.id ?? "" });
-  const config = current.config;
-  const chartType = current.chartType;
 
   function applyPatch(patch: Partial<Panel>) {
     if (selectedPanel) onPatch(patch);
     else setDraft({ ...current, ...patch });
   }
-  const patchConfig = (patch: Partial<PanelConfig>) => applyPatch({ config: { ...config, ...patch } });
+
+  return (
+    <aside className="inspector">
+      <div className="inspector-head">Chart Config</div>
+
+      <div className="config-preview">
+        {current.chartType !== "text" && <PanelTitle title={current.title} config={current.config} />}
+        <div style={{ padding: current.config.padding ?? 4 }}>
+          <ChartVisual
+            panel={current}
+            result={result}
+            filterValues={filterValues}
+            onFilterValueChange={onFilterValueChange}
+          />
+        </div>
+      </div>
+
+      <ConfigFields
+        panel={current}
+        connections={connections}
+        columns={columns}
+        onPatch={applyPatch}
+      />
+
+      {isDraft && (
+        <div className="inspector-actions">
+          <button type="button" className="btn primary w-full" onClick={() => onCreatePanel(current)}>
+            Add to Dashboard
+          </button>
+        </div>
+      )}
+    </aside>
+  );
+}
+
+function ConfigFields({
+  panel,
+  connections,
+  columns,
+  onPatch,
+}: {
+  panel: Panel;
+  connections: DbConnection[];
+  columns: string[];
+  onPatch: (patch: Partial<Panel>) => void;
+}) {
+  const config = panel.config;
+  const chartType = panel.chartType;
+  const patchConfig = (patch: Partial<PanelConfig>) => onPatch({ config: { ...config, ...patch } });
 
   function updateFilter(index: number, patch: Partial<PanelFilterDef>) {
     const filters = [...(config.filters ?? [])];
@@ -95,10 +147,7 @@ export default function Inspector({
   }
 
   return (
-    <aside className="inspector">
-      <div className="inspector-head">Chart Config</div>
-
-      <fieldset className="config-fields" disabled={!editable}>
+    <>
       <Field label="Chart type">
         <div className="ed-segment" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
           {CHART_TYPES.map((type) => (
@@ -106,7 +155,15 @@ export default function Inspector({
               type="button"
               key={type}
               className={`ed-option${chartType === type ? " active" : ""}`}
-              onClick={() => applyPatch({ chartType: type })}
+              onClick={() => onPatch({
+                chartType: type,
+                config: {
+                  ...config,
+                  titlePosition: type === "text"
+                    ? "none"
+                    : (config.titlePosition === "none" ? "top" : config.titlePosition),
+                },
+              })}
             >{CHART_LABELS[type]}</button>
           ))}
         </div>
@@ -115,25 +172,11 @@ export default function Inspector({
       {chartType !== "text" && (
         <>
           <Field label="Title">
-            <input
-              value={current.title}
-              placeholder="Panel title"
-              aria-label="Panel title"
-              onChange={(event: ChangeEvent<HTMLInputElement>) => applyPatch({ title: event.currentTarget.value })}
-            />
+            <input value={panel.title} placeholder="Panel title" aria-label="Panel title" onChange={(e: ChangeEvent<HTMLInputElement>) => onPatch({ title: e.currentTarget.value })} />
           </Field>
-
           <Field label="Padding">
-            <RangeField
-              value={config.padding ?? 4}
-              onChange={(value) => patchConfig({ padding: value })}
-              min={0}
-              max={32}
-              step={2}
-              suffix="px"
-            />
+            <RangeField value={config.padding ?? 4} onChange={(value) => patchConfig({ padding: value })} min={0} max={32} step={2} suffix="px" />
           </Field>
-
           <Field label="Title position">
             <Segmented
               value={config.titlePosition ?? "top"}
@@ -143,23 +186,13 @@ export default function Inspector({
           </Field>
           {config.titlePosition !== "none" && (
             <>
-              <Segmented
-                value={config.titleAlign ?? "left"}
-                onChange={(value) => patchConfig({ titleAlign: value })}
-                options={ALIGNMENTS}
-              />
+              <Segmented value={config.titleAlign ?? "left"} onChange={(value) => patchConfig({ titleAlign: value })} options={ALIGNMENTS} />
               <div className="ed-style-row">
                 <button type="button" className={`ed-option${config.titleBold ? " active" : ""}`} onClick={() => patchConfig({ titleBold: !config.titleBold })}>B</button>
                 <button type="button" className={`ed-option${config.titleItalic ? " active" : ""}`} onClick={() => patchConfig({ titleItalic: !config.titleItalic })}>I</button>
                 <button type="button" className={`ed-option${config.titleStrikethrough ? " active" : ""}`} onClick={() => patchConfig({ titleStrikethrough: !config.titleStrikethrough })}>S</button>
                 <ColorField value={config.titleColor ?? ""} onChange={(value) => patchConfig({ titleColor: value })} />
-                <input
-                  type="number"
-                  min={8}
-                  max={32}
-                  value={config.titleSize ?? 12}
-                  onChange={(event: ChangeEvent<HTMLInputElement>) => patchConfig({ titleSize: Number(event.currentTarget.value) })}
-                />
+                <input type="number" min={8} max={32} value={config.titleSize ?? 12} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ titleSize: Number(e.currentTarget.value) })} />
               </div>
             </>
           )}
@@ -169,15 +202,10 @@ export default function Inspector({
       {chartType === "text" && (
         <>
           <Field label="Content">
-            <textarea rows={4} value={config.content ?? ""} onChange={(event: ChangeEvent<HTMLTextAreaElement>) => patchConfig({ content: event.currentTarget.value })} />
+            <textarea rows={4} value={config.content ?? ""} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => patchConfig({ content: e.currentTarget.value })} />
           </Field>
           <Field label="Heading level">
-            <Segmented
-              value={config.level ?? "p"}
-              onChange={(value) => patchConfig({ level: value })}
-              options={LEVELS.map((level) => ({ value: level, label: level === "p" ? "T" : level.toUpperCase() }))}
-              columns={7}
-            />
+            <Segmented value={config.level ?? "p"} onChange={(value) => patchConfig({ level: value })} options={LEVELS.map((level) => ({ value: level, label: level === "p" ? "T" : level.toUpperCase() }))} columns={7} />
           </Field>
           <Field label="Text color"><ColorField value={config.color ?? ""} onChange={(value) => patchConfig({ color: value })} /></Field>
           <Field label="Alignment"><Segmented value={config.align ?? "left"} onChange={(value) => patchConfig({ align: value })} options={ALIGNMENTS} /></Field>
@@ -199,20 +227,12 @@ export default function Inspector({
           <AggSelect value={config.yAgg ?? "sum"} onChange={(value) => patchConfig({ yAgg: value })} />
           {chartType === "bar" && (
             <Field label="Style">
-              <Segmented
-                value={config.barOrientation ?? "vertical"}
-                onChange={(value) => patchConfig({ barOrientation: value })}
-                options={[{ value: "vertical", label: "Vertical" }, { value: "horizontal", label: "Horizontal" }]}
-              />
+              <Segmented value={config.barOrientation ?? "vertical"} onChange={(value) => patchConfig({ barOrientation: value })} options={[{ value: "vertical", label: "Vertical" }, { value: "horizontal", label: "Horizontal" }]} />
             </Field>
           )}
           {(chartType === "line" || chartType === "area") && (
             <Field label="Style">
-              <Segmented
-                value={config.lineFill ? "area" : "line"}
-                onChange={(value) => patchConfig({ lineFill: value === "area" })}
-                options={[{ value: "line", label: "Line" }, { value: "area", label: "Area" }]}
-              />
+              <Segmented value={config.lineFill ? "area" : "line"} onChange={(value) => patchConfig({ lineFill: value === "area" })} options={[{ value: "line", label: "Line" }, { value: "area", label: "Area" }]} />
             </Field>
           )}
         </>
@@ -223,11 +243,7 @@ export default function Inspector({
           <ColumnSelect columns={columns} value={config.xColumn ?? 0} onChange={(value) => patchConfig({ xColumn: value })} label="Name" />
           <ColumnSelect columns={columns} value={config.yColumn ?? 1} onChange={(value) => patchConfig({ yColumn: value })} label="Value" />
           <Field label="Style">
-            <Segmented
-              value={config.pieMode ?? "donut"}
-              onChange={(value) => patchConfig({ pieMode: value })}
-              options={[{ value: "donut", label: "Donut" }, { value: "pie", label: "Full Pie" }]}
-            />
+            <Segmented value={config.pieMode ?? "donut"} onChange={(value) => patchConfig({ pieMode: value })} options={[{ value: "donut", label: "Donut" }, { value: "pie", label: "Full Pie" }]} />
             <RangeField value={config.donutThickness ?? 45} onChange={(value) => patchConfig({ donutThickness: value })} min={10} max={80} step={1} suffix="%" />
           </Field>
         </>
@@ -236,18 +252,10 @@ export default function Inspector({
       {chartType === "table" && (
         <>
           <Field label="Mode">
-            <Segmented
-              value={config.tableMode ?? "plain"}
-              onChange={(value) => patchConfig({ tableMode: value })}
-              options={[{ value: "plain", label: "Plain" }, { value: "pivot", label: "Pivot" }]}
-            />
+            <Segmented value={config.tableMode ?? "plain"} onChange={(value) => patchConfig({ tableMode: value })} options={[{ value: "plain", label: "Plain" }, { value: "pivot", label: "Pivot" }]} />
           </Field>
           <Field label="Scroll">
-            <Segmented
-              value={config.tableScroll ?? "vertical"}
-              onChange={(value) => patchConfig({ tableScroll: value })}
-              options={[{ value: "vertical", label: "Vertical" }, { value: "horizontal", label: "Horizontal" }]}
-            />
+            <Segmented value={config.tableScroll ?? "vertical"} onChange={(value) => patchConfig({ tableScroll: value })} options={[{ value: "vertical", label: "Vertical" }, { value: "horizontal", label: "Horizontal" }]} />
           </Field>
           {config.tableMode === "pivot" ? (
             <>
@@ -268,17 +276,12 @@ export default function Inspector({
                   </div>
                 ))}
               </div>
-              <select
-                value=""
-                onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-                  const index = Number(event.currentTarget.value);
-                  if (!Number.isNaN(index)) patchConfig({ columns: [...(config.columns ?? []), index] });
-                }}
-              >
+              <select value="" onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+                const index = Number(event.currentTarget.value);
+                if (!Number.isNaN(index)) patchConfig({ columns: [...(config.columns ?? []), index] });
+              }}>
                 <option value="">+ Add column</option>
-                {columns.map((name, index) => (
-                  <option key={`${name}-${index}`} value={index}>{name || `Column ${index + 1}`}</option>
-                ))}
+                {columns.map((name, index) => <option key={`${name}-${index}`} value={index}>{name || `Column ${index + 1}`}</option>)}
               </select>
             </Field>
           )}
@@ -289,8 +292,8 @@ export default function Inspector({
         <Field label="Filters">
           {(config.filters ?? []).map((filter, index) => (
             <div className="ed-filter" key={index}>
-              <input value={filter.column} placeholder="column" onChange={(event: ChangeEvent<HTMLInputElement>) => updateFilter(index, { column: event.currentTarget.value })} />
-              <select value={filter.type} onChange={(event: ChangeEvent<HTMLSelectElement>) => updateFilter(index, { type: event.currentTarget.value as PanelFilterDef["type"] })}>
+              <input value={filter.column} placeholder="column" onChange={(e: ChangeEvent<HTMLInputElement>) => updateFilter(index, { column: e.currentTarget.value })} />
+              <select value={filter.type} onChange={(e: ChangeEvent<HTMLSelectElement>) => updateFilter(index, { type: e.currentTarget.value as PanelFilterDef["type"] })}>
                 <option value="date_range">Date range</option>
                 <option value="enum">Enum</option>
               </select>
@@ -304,35 +307,16 @@ export default function Inspector({
       <div className="inspector-divider" />
 
       <Field label="DBX connection">
-        <select value={current.connectionId} onChange={(event: ChangeEvent<HTMLSelectElement>) => applyPatch({ connectionId: event.currentTarget.value })}>
+        <select value={panel.connectionId} onChange={(e: ChangeEvent<HTMLSelectElement>) => onPatch({ connectionId: e.currentTarget.value })}>
           <option value="">Select an open connection</option>
           {connections.map((conn) => <option key={conn.id} value={conn.id}>{conn.name} ({conn.dialect ?? conn.dbType})</option>)}
         </select>
       </Field>
 
       <Field label="Read-only SQL">
-        <textarea rows={5} spellCheck={false} value={current.sql} onChange={(event: ChangeEvent<HTMLTextAreaElement>) => applyPatch({ sql: event.currentTarget.value })} />
+        <textarea rows={5} spellCheck={false} value={panel.sql} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => onPatch({ sql: e.currentTarget.value })} />
       </Field>
       <p className="bi-hint">Use <code>{'{{column}}'}</code>, <code>{'{{column_from}}'}</code> and <code>{'{{column_to}}'}</code> for filter values.</p>
-      </fieldset>
-
-      <div className="inspector-actions">
-        {editable ? (
-          selectedPanel ? (
-            <>
-              <button type="button" className="btn primary" onClick={onSavePanel}>Update Panel</button>
-              <button type="button" className="btn subtle" onClick={onCancelPanelEdit}>Cancel Edit</button>
-              <button type="button" className="btn subtle" onClick={onRemove}>Remove</button>
-            </>
-          ) : (
-            <button type="button" className="btn primary" onClick={() => onCreatePanel(current)}>
-              Add to Dashboard
-            </button>
-          )
-        ) : (
-          <button type="button" className="btn subtle" onClick={onStartEdit}>Edit</button>
-        )}
-      </div>
-    </aside>
+    </>
   );
 }

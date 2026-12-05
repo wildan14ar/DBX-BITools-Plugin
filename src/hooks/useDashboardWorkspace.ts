@@ -261,6 +261,11 @@ export function useDashboardWorkspace() {
     return true;
   }
 
+  function editPanel(id: string) {
+    if (!editing) startEdit();
+    selectPanel(id);
+  }
+
   function focusDashboard(id: string, panelId?: string) {
     if (id !== activeDashboardId) {
       setEditing(false);
@@ -333,6 +338,16 @@ export function useDashboardWorkspace() {
     const panels = addPanel(activeDashboard.panels, chartType, defaultConnection);
     patchActive({ panels });
     setSelectedPanelId(panels[panels.length - 1].id);
+  }
+
+  function addPanelFromMenu() {
+    if (!activeDashboard) return;
+    const panels = addPanel(activeDashboard.panels, "bar", defaultConnection);
+    setDashboards((prev) => prev.map((dashboard) =>
+      dashboard.id === activeDashboard.id ? { ...dashboard, panels } : dashboard
+    ));
+    setSelectedPanelId(panels[panels.length - 1].id);
+    setEditing(true);
   }
 
   function createPanelFrom(panel: Panel) {
@@ -558,12 +573,12 @@ export function useDashboardWorkspace() {
     editing, filterValues, collapsedFolderIds, refreshIntervalMs, setRefreshIntervalMs,
     notice, draggedId, dropTargetId,
     draggedFolderId, draggedDashboardId, folderDropId, dashboardDropId, rootDrop,
-    selectPanel, focusDashboard, goHome, startEdit, cancelEdit, saveEdit,
+    selectPanel, editPanel, focusDashboard, goHome, startEdit, cancelEdit, saveEdit,
     cancelPanelEdit, savePanelEdit,
     exportData, importData, addDashboard,
     addFolder, renameDashboard, deleteDashboard,
     renameFolder, deleteFolder, toggleFolder,
-    add, createPanelFrom, removeSelected, removePanelById, setFilterValue, patchActive,
+    add, addPanelFromMenu, createPanelFrom, removeSelected, removePanelById, setFilterValue, patchActive,
     patchSelected, updateLayout, dragStart, dragOver, drop, endDrag,
     folderDragStart, folderDragOver, folderDrop,
     dashboardDragStart, dashboardDragOver, dashboardDrop, rootDragOver, dropOnRoot,
