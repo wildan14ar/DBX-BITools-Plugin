@@ -36,7 +36,10 @@ src/lib/chart.ts                  # ECharts option builder + aggregation
 src/lib/sql.ts                    # safe filter placeholder rendering
 src/dashboard.ts                  # pure panel/dashboard model logic
 src/types.ts                      # shared types
-backend/src/main.rs               # Rust sidecar: MCP read-only tools
+engine/src/main.rs                # Rust sidecar server
+engine/src/core/                  # storage.rs, util.rs
+engine/src/tools/                 # mod.rs (MCP catalog/dispatch), dashboard.rs,
+                                  # panel.rs, folder.rs, settings.rs
 ```
 
 ## Develop

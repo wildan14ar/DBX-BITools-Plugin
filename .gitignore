@@ -1,6 +1,6 @@
 # Dependencies / build artifacts
 /node_modules/
-/backend/target/
+/engine/target/
 
 # Generated UI build output (Vite writes here; release workflow rebuilds it)
 /ui/

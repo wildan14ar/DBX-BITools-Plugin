@@ -3,7 +3,7 @@
   "manifest_version": 1,
   "id": "io.github.wildan14ar.dbx-bi",
   "name": "DBX BI",
-  "version": "0.19.3",
+  "version": "0.19.4",
   "publisher": "wildan14ar",
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",

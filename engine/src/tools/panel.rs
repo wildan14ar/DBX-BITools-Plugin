@@ -1,0 +1,148 @@
+use serde_json::{json, Value};
+
+use crate::core::storage::{find_dashboard_mut, mutate_state, uid};
+use crate::core::util::{arg_i64, optional_str, required_str, tool_text, tool_value};
+
+const CHART_TYPES: &[&str] = &["text", "kpi", "table", "bar", "line", "area", "pie", "filter"];
+
+fn new_panel(chart_type: &str, title: &str, sql: Option<&str>, index: usize) -> Value {
+    json!({
+        "id": uid("panel"),
+        "chartType": chart_type,
+        "title": title,
+        "connectionId": "",
+        "database": "",
+        "sql": sql.unwrap_or("SELECT 1 AS value"),
+        "config": { "padding": 4, "titlePosition": "top", "xColumn": 0, "yColumn": 1 },
+        "x": 0,
+        "y": index * 4,
+        "w": 6,
+        "h": 4
+    })
+}
+
+pub fn add_panel(args: &Value) -> Value {
+    let dashboard_id = match required_str(args, "dashboardId") { Ok(value) => value.to_string(), Err(e) => return tool_text(&e, true) };
+    let chart_type = match required_str(args, "chartType") {
+        Ok(value) if CHART_TYPES.contains(&value) => value.to_string(),
+        Ok(value) => return tool_text(&format!("Unsupported chart type: {value}"), true),
+        Err(error) => return tool_text(&error, true),
+    };
+    let title = optional_str(args, "title").unwrap_or("New panel").to_string();
+    let sql = optional_str(args, "sql").map(str::to_string);
+    match mutate_state(|state| {
+        let Some(dashboard) = find_dashboard_mut(state, &dashboard_id) else {
+            return Err(format!("Dashboard not found: {dashboard_id}"));
+        };
+        let index = dashboard.get("panels").and_then(Value::as_array).map(Vec::len).unwrap_or(0);
+        let panel = new_panel(&chart_type, &title, sql.as_deref(), index);
+        dashboard["panels"].as_array_mut().expect("panels array").push(panel.clone());
+        Ok(panel)
+    }) {
+        Ok(value) => tool_value(&value),
+        Err(error) => tool_text(&error, true),
+    }
+}
+
+pub fn update_panel(args: &Value) -> Value {
+    let dashboard_id = match required_str(args, "dashboardId") { Ok(value) => value.to_string(), Err(e) => return tool_text(&e, true) };
+    let panel_id = match required_str(args, "panelId") { Ok(value) => value.to_string(), Err(e) => return tool_text(&e, true) };
+    match mutate_state(|state| {
+        let Some(dashboard) = find_dashboard_mut(state, &dashboard_id) else {
+            return Err(format!("Dashboard not found: {dashboard_id}"));
+        };
+        let panels = dashboard["panels"].as_array_mut().expect("panels array");
+        let Some(panel) = panels.iter_mut().find(|panel| panel.get("id").and_then(Value::as_str) == Some(panel_id.as_str())) else {
+            return Err(format!("Panel not found: {panel_id}"));
+        };
+        if let Some(title) = optional_str(args, "title") { panel["title"] = json!(title); }
+        if let Some(sql) = optional_str(args, "sql") { panel["sql"] = json!(sql); }
+        if let Some(chart_type) = optional_str(args, "chartType") {
+            if !CHART_TYPES.contains(&chart_type) { return Err(format!("Unsupported chart type: {chart_type}")); }
+            panel["chartType"] = json!(chart_type);
+        }
+        if let Some(config) = args.get("config").and_then(Value::as_object) {
+            if !panel.get("config").and_then(Value::as_object).is_some() { panel["config"] = json!({}); }
+            let target = panel["config"].as_object_mut().expect("config object");
+            for (key, value) in config { target.insert(key.clone(), value.clone()); }
+        }
+        Ok(panel.clone())
+    }) {
+        Ok(value) => tool_value(&value),
+        Err(error) => tool_text(&error, true),
+    }
+}
+
+pub fn delete_panel(args: &Value) -> Value {
+    let dashboard_id = match required_str(args, "dashboardId") { Ok(value) => value.to_string(), Err(e) => return tool_text(&e, true) };
+    let panel_id = match required_str(args, "panelId") { Ok(value) => value.to_string(), Err(e) => return tool_text(&e, true) };
+    match mutate_state(|state| {
+        let Some(dashboard) = find_dashboard_mut(state, &dashboard_id) else {
+            return Err(format!("Dashboard not found: {dashboard_id}"));
+        };
+        let panels = dashboard["panels"].as_array_mut().expect("panels array");
+        let before = panels.len();
+        panels.retain(|panel| panel.get("id").and_then(Value::as_str) != Some(panel_id.as_str()));
+        if panels.len() == before { Err(format!("Panel not found: {panel_id}")) } else { Ok(json!({ "deleted": panel_id })) }
+    }) {
+        Ok(value) => tool_value(&value),
+        Err(error) => tool_text(&error, true),
+    }
+}
+
+pub fn set_panel_layout(args: &Value) -> Value {
+    let dashboard_id = match required_str(args, "dashboardId") { Ok(value) => value.to_string(), Err(e) => return tool_text(&e, true) };
+    let panel_id = match required_str(args, "panelId") { Ok(value) => value.to_string(), Err(e) => return tool_text(&e, true) };
+    let mut layout = Vec::new();
+    for (key, min, max) in [("x", 0, 11), ("y", 0, 1000), ("w", 1, 12), ("h", 1, 40)] {
+        match arg_i64(args, key, min, max) {
+            Ok(value) => layout.push((key, value)),
+            Err(error) => return tool_text(&error, true),
+        }
+    }
+    match mutate_state(|state| {
+        let Some(dashboard) = find_dashboard_mut(state, &dashboard_id) else {
+            return Err(format!("Dashboard not found: {dashboard_id}"));
+        };
+        let panels = dashboard["panels"].as_array_mut().expect("panels array");
+        let Some(panel) = panels.iter_mut().find(|panel| panel.get("id").and_then(Value::as_str) == Some(panel_id.as_str())) else {
+            return Err(format!("Panel not found: {panel_id}"));
+        };
+        for (key, value) in layout { panel[key] = json!(value); }
+        Ok(panel.clone())
+    }) {
+        Ok(value) => tool_value(&value),
+        Err(error) => tool_text(&error, true),
+    }
+}
+
+pub fn reorder_panels(args: &Value) -> Value {
+    let dashboard_id = match required_str(args, "dashboardId") { Ok(value) => value.to_string(), Err(e) => return tool_text(&e, true) };
+    let Some(ids_value) = args.get("panelIds").and_then(Value::as_array) else {
+        return tool_text("Missing or invalid argument: panelIds", true);
+    };
+    let ids: Vec<String> = ids_value.iter().filter_map(|id| id.as_str().map(str::to_string)).collect();
+    match mutate_state(|state| {
+        let Some(dashboard) = find_dashboard_mut(state, &dashboard_id) else {
+            return Err(format!("Dashboard not found: {dashboard_id}"));
+        };
+        let panels = dashboard["panels"].as_array_mut().expect("panels array");
+        if ids.len() != panels.len() {
+            return Err("panelIds must contain every panel exactly once".to_string());
+        }
+        let mut by_id: std::collections::HashMap<String, Value> = panels
+            .iter()
+            .filter_map(|panel| panel.get("id").and_then(Value::as_str).map(|id| (id.to_string(), panel.clone())))
+            .collect();
+        let mut ordered = Vec::with_capacity(panels.len());
+        for id in &ids {
+            let Some(panel) = by_id.remove(id) else { return Err(format!("Unknown panel id: {id}")); };
+            ordered.push(panel);
+        }
+        *panels = ordered;
+        Ok(json!({ "reordered": ids.len() }))
+    }) {
+        Ok(value) => tool_value(&value),
+        Err(error) => tool_text(&error, true),
+    }
+}

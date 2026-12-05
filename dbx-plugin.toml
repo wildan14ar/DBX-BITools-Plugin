@@ -2,7 +2,7 @@ schema_version = 1
 
 [backend]
 language = "rust"
-directory = "backend"
+directory = "engine"
 binary = "dbx-bi-plugin-backend"
 
 [package]
