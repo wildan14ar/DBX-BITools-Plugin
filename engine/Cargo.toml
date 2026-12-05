@@ -1,6 +1,6 @@
 [package]
-name = "dbx-bi-plugin-backend"
-version = "0.19.4"
+name = "bitools-engine"
+version = "0.20.0"
 edition = "2021"
 license = "Apache-2.0"
 

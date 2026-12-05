@@ -27,7 +27,7 @@ impl PluginHandler for Plugin {
         match method {
             "connection/test" => Ok(json!({
                 "success": true,
-                "message": "DBX BI sidecar is ready."
+                "message": "BITools sidecar is ready."
             })),
             "connection/connect" => self.connect(&params),
             "connection/disconnect" => self.disconnect(&params),
@@ -59,7 +59,7 @@ impl Plugin {
 }
 
 fn main() -> std::io::Result<()> {
-    let metadata = PluginMetadata::new("io.github.wildan14ar.dbx-bi", env!("CARGO_PKG_VERSION"))
+    let metadata = PluginMetadata::new("io.github.wildan14ar.bitools", env!("CARGO_PKG_VERSION"))
         .with_capability("connections");
     PluginServer::new(metadata, Plugin::default()).serve()
 }

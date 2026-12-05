@@ -1,9 +1,9 @@
 <div align="center">
-  <img src="assets/plugin.svg" width="96" alt="DBX BI logo" />
-  <h1>DBX BI</h1>
+  <img src="assets/plugin.svg" width="96" alt="BITools logo" />
+  <h1>BITools</h1>
   <p><strong>Business Intelligence dashboards built inside DBX — powered by your existing connections.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.19.4-blue.svg" alt="version" />
+    <img src="https://img.shields.io/badge/version-0.20.0-blue.svg" alt="version" />
     <img src="https://img.shields.io/badge/license-Apache--2.0-green.svg" alt="license" />
     <img src="https://img.shields.io/badge/DBX-%3E%3D0.6-orange.svg" alt="DBX version" />
     <img src="https://img.shields.io/badge/stack-React%20%7C%20Rust-575fc9.svg" alt="stack" />
@@ -19,7 +19,7 @@
 
 ---
 
-DBX BI is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds dashboards on top of connections and read-only query execution that the host already provides — no own driver, Prisma schema, or Python engine.
+BITools is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds dashboards on top of connections and read-only query execution that the host already provides — no own driver, Prisma schema, or Python engine.
 
 ## ✨ Features
 
@@ -63,13 +63,13 @@ bun run build
 npx @dbx-app/plugin-cli package .
 ```
 
-Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.dbx-bi-0.19.4-linux-x64.dbxp`.
+Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.0-linux-x64.dbxp`.
 
 To install locally:
 
 1. Enable **Plugin Center → Settings → developer options → allow unsigned development packages**.
 2. Click **Install .dbxp** in that settings page and select the package.
-3. Restart DBX if the **DBX BI** workbench does not appear.
+3. Restart DBX if the **BITools** workbench does not appear.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development conventions.
 
@@ -92,7 +92,9 @@ engine/src/tools/              # MCP catalog and tool modules
 
 ## 💾 Data & Backup
 
-State lives in `host.storage` under key `dashboard`, at `plugin-data/io.github.wildan14ar.dbx-bi/ui-storage.json`. It stores folders, dashboards, panel configs, SQL, filter values, collapsed folders and refresh interval — never credentials or query results.
+State lives in `host.storage` under key `dashboard`, at `plugin-data/io.github.wildan14ar.bitools/ui-storage.json`. It stores folders, dashboards, panel configs, SQL, filter values, collapsed folders and refresh interval — never credentials or query results.
+
+> ⚠️ The plugin ID changed from `io.github.wildan14ar.dbx-bi` to `io.github.wildan14ar.bitools`. Old data lives in the previous plugin-data directory and is not read automatically — export a dashboard from the old plugin before switching, then import it here.
 
 - **Export:** card `⋮` → *Export dashboard*
 - **Import:** sidebar `+` → *Import backup* (full backups replace the workspace; dashboard backups merge)
@@ -101,10 +103,10 @@ State lives in `host.storage` under key `dashboard`, at `plugin-data/io.github.w
 
 | Access | Tools |
 | --- | --- |
-| Read-only | `dbx_bi_ping`, `dbx_bi_connection_info`, `dbx_bi_list_dashboards`, `dbx_bi_get_dashboard`, `dbx_bi_list_folders`, `dbx_bi_get_settings` |
-| Needs approval | `dbx_bi_create_dashboard`, `dbx_bi_rename_dashboard`, `dbx_bi_delete_dashboard`, `dbx_bi_add_panel`, `dbx_bi_update_panel`, `dbx_bi_delete_panel`, `dbx_bi_set_panel_layout`, `dbx_bi_reorder_panels`, `dbx_bi_create_folder`, `dbx_bi_rename_folder`, `dbx_bi_delete_folder`, `dbx_bi_move_dashboard`, `dbx_bi_set_filter_value`, `dbx_bi_set_refresh_interval`, `dbx_bi_set_folder_collapsed` |
+| Read-only | `bitools_ping`, `bitools_connection_info`, `bitools_list_dashboards`, `bitools_get_dashboard`, `bitools_list_folders`, `bitools_get_settings` |
+| Needs approval | `bitools_create_dashboard`, `bitools_rename_dashboard`, `bitools_delete_dashboard`, `bitools_add_panel`, `bitools_update_panel`, `bitools_delete_panel`, `bitools_set_panel_layout`, `bitools_reorder_panels`, `bitools_create_folder`, `bitools_rename_folder`, `bitools_delete_folder`, `bitools_move_dashboard`, `bitools_set_filter_value`, `bitools_set_refresh_interval`, `bitools_set_folder_collapsed` |
 
-Enable **Plugin Center → Installed → Built-in AI tools**, create and open a **DBX BI** connection, attach it to the conversation, and enable the plugin toolset in **Settings → MCP → Capabilities**. Tools are also declared on the external `dbx-mcp` server via `external_tools: true`.
+Enable **Plugin Center → Installed → Built-in AI tools**, create and open a **BITools** connection, attach it to the conversation, and enable the plugin toolset in **Settings → MCP → Capabilities**. Tools are also declared on the external `dbx-mcp` server via `external_tools: true`.
 
 Tool writes change `ui-storage.json` directly, so reload the workbench to sync React state.
 

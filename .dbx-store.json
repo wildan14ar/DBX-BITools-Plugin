@@ -1,12 +1,12 @@
 {
-  "name": "DBX BI",
+  "name": "BITools",
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "Renamed backend to engine and split the Rust sidecar into core/ and tools/ modules.",
+  "releaseNotes": "Renamed the plugin to BITools, including plugin ID, tool prefix and binary name. Old data must be re-imported.",
   "localizations": {
     "zh-CN": {
-      "name": "DBX BI",
+      "name": "BITools",
       "description": "BI dashboards and charts for DBX using host connections and read-only queries"
     }
   }

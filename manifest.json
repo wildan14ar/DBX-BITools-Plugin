@@ -1,33 +1,33 @@
 {
   "$schema": "https://raw.githubusercontent.com/t8y2/dbx/main/plugins/manifest.schema.json",
   "manifest_version": 1,
-  "id": "io.github.wildan14ar.dbx-bi",
-  "name": "DBX BI",
-  "version": "0.19.4",
+  "id": "io.github.wildan14ar.bitools",
+  "name": "BITools",
+  "version": "0.20.0",
   "publisher": "wildan14ar",
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
   "permissions": ["host.connections:read", "host.data:read", "host.storage", "host.ai"],
   "engines": { "dbx": ">=0.6.0", "host_api": "1" },
   "entrypoints": {
-    "backend": { "executable": "bin/dbx-bi-plugin-backend" },
+    "backend": { "executable": "bin/bitools-engine" },
     "ui": { "root": "ui", "entry": "ui/index.html" }
   },
   "contributions": [
     {
       "type": "connection-provider",
-      "id": "io.github.wildan14ar.dbx-bi.connection",
-      "label": "DBX BI connection",
+      "id": "io.github.wildan14ar.bitools.connection",
+      "label": "BITools connection",
       "icon": "assets/plugin.svg",
-      "database_type": "dbx-bi",
-      "description": "Connection used by the DBX BI AI tools.",
+      "database_type": "bitools",
+      "description": "Connection used by the BITools AI tools.",
       "fields": [
         {
           "key": "display_name",
           "label": "Name",
           "type": "text",
           "binding": "name",
-          "default": "DBX BI",
+          "default": "BITools",
           "required": true
         },
         {
@@ -37,57 +37,57 @@
           "binding": "database"
         }
       ],
-      "workbench": "io.github.wildan14ar.dbx-bi.workbench",
+      "workbench": "io.github.wildan14ar.bitools.workbench",
       "capabilities": ["test", "connect", "disconnect"]
     },
     {
       "type": "workbench",
-      "id": "io.github.wildan14ar.dbx-bi.workbench",
-      "label": "DBX BI",
+      "id": "io.github.wildan14ar.bitools.workbench",
+      "label": "BITools",
       "description": "Build charts from read-only SQL queries on DBX connections.",
       "icon": "assets/plugin.svg"
     },
     {
       "type": "mcp",
-      "id": "io.github.wildan14ar.dbx-bi.mcp",
-      "description": "DBX BI dashboard and chart tools for the AI assistant.",
+      "id": "io.github.wildan14ar.bitools.mcp",
+      "description": "BITools dashboard and chart tools for the AI assistant.",
       "ai_tools": true,
       "external_tools": true,
       "toolsets": [
-        { "id": "bi", "title": "DBX BI", "description": "Dashboard and chart tools" }
+        { "id": "bitools", "title": "BITools", "description": "Dashboard and chart tools" }
       ],
       "tools": {
-        "dbx_bi_ping": { "toolset": "bi", "access": "read" },
-        "dbx_bi_connection_info": { "toolset": "bi", "access": "read" },
-        "dbx_bi_list_dashboards": { "toolset": "bi", "access": "read" },
-        "dbx_bi_get_dashboard": { "toolset": "bi", "access": "read" },
-        "dbx_bi_create_dashboard": { "toolset": "bi", "access": "write" },
-        "dbx_bi_rename_dashboard": { "toolset": "bi", "access": "write" },
-        "dbx_bi_delete_dashboard": { "toolset": "bi", "access": "write" },
-        "dbx_bi_add_panel": { "toolset": "bi", "access": "write" },
-        "dbx_bi_update_panel": { "toolset": "bi", "access": "write" },
-        "dbx_bi_delete_panel": { "toolset": "bi", "access": "write" },
-        "dbx_bi_set_panel_layout": { "toolset": "bi", "access": "write" },
-        "dbx_bi_reorder_panels": { "toolset": "bi", "access": "write" },
-        "dbx_bi_list_folders": { "toolset": "bi", "access": "read" },
-        "dbx_bi_create_folder": { "toolset": "bi", "access": "write" },
-        "dbx_bi_rename_folder": { "toolset": "bi", "access": "write" },
-        "dbx_bi_delete_folder": { "toolset": "bi", "access": "write" },
-        "dbx_bi_move_dashboard": { "toolset": "bi", "access": "write" },
-        "dbx_bi_get_settings": { "toolset": "bi", "access": "read" },
-        "dbx_bi_set_filter_value": { "toolset": "bi", "access": "write" },
-        "dbx_bi_set_refresh_interval": { "toolset": "bi", "access": "write" },
-        "dbx_bi_set_folder_collapsed": { "toolset": "bi", "access": "write" }
+        "bitools_ping": { "toolset": "bitools", "access": "read" },
+        "bitools_connection_info": { "toolset": "bitools", "access": "read" },
+        "bitools_list_dashboards": { "toolset": "bitools", "access": "read" },
+        "bitools_get_dashboard": { "toolset": "bitools", "access": "read" },
+        "bitools_create_dashboard": { "toolset": "bitools", "access": "write" },
+        "bitools_rename_dashboard": { "toolset": "bitools", "access": "write" },
+        "bitools_delete_dashboard": { "toolset": "bitools", "access": "write" },
+        "bitools_add_panel": { "toolset": "bitools", "access": "write" },
+        "bitools_update_panel": { "toolset": "bitools", "access": "write" },
+        "bitools_delete_panel": { "toolset": "bitools", "access": "write" },
+        "bitools_set_panel_layout": { "toolset": "bitools", "access": "write" },
+        "bitools_reorder_panels": { "toolset": "bitools", "access": "write" },
+        "bitools_list_folders": { "toolset": "bitools", "access": "read" },
+        "bitools_create_folder": { "toolset": "bitools", "access": "write" },
+        "bitools_rename_folder": { "toolset": "bitools", "access": "write" },
+        "bitools_delete_folder": { "toolset": "bitools", "access": "write" },
+        "bitools_move_dashboard": { "toolset": "bitools", "access": "write" },
+        "bitools_get_settings": { "toolset": "bitools", "access": "read" },
+        "bitools_set_filter_value": { "toolset": "bitools", "access": "write" },
+        "bitools_set_refresh_interval": { "toolset": "bitools", "access": "write" },
+        "bitools_set_folder_collapsed": { "toolset": "bitools", "access": "write" }
       }
     }
   ],
   "localizations": {
     "zh-CN": {
-      "name": "DBX BI",
+      "name": "BITools",
       "description": "BI dashboards and charts for DBX using host connections and read-only queries",
       "contributions": {
-        "io.github.wildan14ar.dbx-bi.workbench": {
-          "label": "DBX BI",
+        "io.github.wildan14ar.bitools.workbench": {
+          "label": "BITools",
           "description": "在 DBX 连接上用只读 SQL 生成图表。"
         }
       }

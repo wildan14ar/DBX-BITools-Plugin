@@ -1,6 +1,6 @@
-# Contributing to DBX BI
+# Contributing to BITools
 
-Thanks for helping improve DBX BI. Bug reports, docs fixes, chart improvements, and MCP tools are all welcome.
+Thanks for helping improve BITools. Bug reports, docs fixes, chart improvements, and MCP tools are all welcome.
 
 ## Before you start
 
