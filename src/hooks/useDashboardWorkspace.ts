@@ -41,6 +41,7 @@ export function useDashboardWorkspace() {
   const panelSnapshot = useRef<string | null>(null);
   const [notice, setNotice] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [editorTarget, setEditorTarget] = useState<"none" | "create" | "panel">("none");
   const [lastCreated, setLastCreated] = useState<{
     kind: "folder" | "dashboard";
     id: string;
@@ -148,6 +149,7 @@ export function useDashboardWorkspace() {
 
   function selectPanel(id: string) {
     setSelectedPanelId(id);
+    setEditorTarget("none");
     const panel = activeDashboard?.panels.find((item) => item.id === id);
     panelSnapshot.current = editing && panel ? JSON.stringify(panel) : null;
   }
@@ -156,6 +158,8 @@ export function useDashboardWorkspace() {
     setEditing(false);
     setActiveDashboardId("");
     setSelectedPanelId("");
+    setEditorTarget("none");
+    panelSnapshot.current = null;
     setNotice("");
   }
 
@@ -170,6 +174,7 @@ export function useDashboardWorkspace() {
     });
     panelSnapshot.current = selectedPanel ? JSON.stringify(selectedPanel) : null;
     setEditing(true);
+    setEditorTarget("none");
     setNotice("");
   }
 
@@ -192,7 +197,9 @@ export function useDashboardWorkspace() {
       setSelectedPanelId(snapshot.dashboards[0]?.panels[0]?.id ?? "");
     }
     editSnapshot.current = null;
+    panelSnapshot.current = null;
     setEditing(false);
+    setEditorTarget("none");
   }
 
   async function saveEdit() {
@@ -200,6 +207,7 @@ export function useDashboardWorkspace() {
     editSnapshot.current = null;
     panelSnapshot.current = null;
     setEditing(false);
+    setEditorTarget("none");
   }
 
   function cancelPanelEdit() {
@@ -268,6 +276,7 @@ export function useDashboardWorkspace() {
     setCollapsedFolderIds(incoming.collapsedFolderIds);
     setRefreshIntervalMs(incoming.refreshIntervalMs);
     setEditing(false);
+    setEditorTarget("none");
     setLastCreated(null);
     setNotice(full ? "Full backup imported." : "Dashboard imported into sidebar.");
     return true;
@@ -276,12 +285,14 @@ export function useDashboardWorkspace() {
   function editPanel(id: string) {
     if (!editing) startEdit();
     selectPanel(id);
+    setEditorTarget("panel");
   }
 
   function focusDashboard(id: string, panelId?: string) {
     if (id !== activeDashboardId) {
       setEditing(false);
       editSnapshot.current = null;
+      setEditorTarget("none");
     }
     setActiveDashboardId(id);
     setSelectedPanelId(panelId ?? dashboards.find((item) => item.id === id)?.panels[0]?.id ?? "");
@@ -360,6 +371,7 @@ export function useDashboardWorkspace() {
     ));
     setSelectedPanelId(panels[panels.length - 1].id);
     setEditing(true);
+    setEditorTarget("create");
   }
 
   function createPanelFrom(panel: Panel) {
@@ -370,6 +382,7 @@ export function useDashboardWorkspace() {
     ];
     patchActive({ panels });
     setSelectedPanelId(panel.id);
+    setEditorTarget("panel");
     setNotice("Panel added to dashboard.");
   }
 
@@ -378,13 +391,17 @@ export function useDashboardWorkspace() {
     const panels = removePanel(activeDashboard.panels, selectedPanel.id);
     patchActive({ panels });
     setSelectedPanelId(panels[0]?.id ?? "");
+    setEditorTarget("none");
   }
 
   function removePanelById(panel: Panel) {
     if (!editing || !activeDashboard) return;
     const panels = removePanel(activeDashboard.panels, panel.id);
     patchActive({ panels });
-    if (selectedPanelId === panel.id) setSelectedPanelId(panels[0]?.id ?? "");
+    if (selectedPanelId === panel.id) {
+      setSelectedPanelId(panels[0]?.id ?? "");
+      setEditorTarget("none");
+    }
   }
 
   function setFilterValue(key: string, value: string) {
@@ -640,7 +657,7 @@ export function useDashboardWorkspace() {
     ready, folders, dashboards, activeDashboardId, activeDashboard,
     selectedPanelId, selectedPanel, selectedColumns, connections, results, errors, busy,
     sidebarOpen, toggleSidebar, lastCreated,
-    editing, filterValues, collapsedFolderIds, refreshIntervalMs, setRefreshIntervalMs,
+    editing, editorTarget, filterValues, collapsedFolderIds, refreshIntervalMs, setRefreshIntervalMs,
     databaseOptions, loadDatabases, refreshDatabases, refreshTick,
     notice, draggedId, dropTargetId,
     draggedFolderId, draggedDashboardId, folderDropId, dashboardDropId, rootDrop,

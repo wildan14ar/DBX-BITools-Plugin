@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { toPng } from "html-to-image";
 import { GridLayout, useContainerWidth } from "react-grid-layout";
@@ -17,16 +17,30 @@ import "./styles.css";
 export default function App() {
   const w = useDashboardWorkspace();
   const { width, containerRef, mounted } = useContainerWidth();
+  const contentRef = useRef<HTMLElement | null>(null);
+  const [canvasHeight, setCanvasHeight] = useState(600);
+
+  useEffect(() => {
+    const node = contentRef.current;
+    if (!node) return;
+    const observer = new ResizeObserver(() => setCanvasHeight(node.clientHeight));
+    observer.observe(node);
+    setCanvasHeight(node.clientHeight);
+    return () => observer.disconnect();
+  }, []);
+
+  const rowHeight = Math.max(32, Math.floor((canvasHeight - 12) / 12) - 12);
+  const maxRows = Math.max(4, Math.floor((canvasHeight - 12) / (rowHeight + 12)));
   const gridLayout = useMemo(
     () => (w.activeDashboard?.panels ?? []).map((panel) => ({
       i: panel.id,
       x: panel.x,
-      y: panel.y,
+      y: Math.min(panel.y, Math.max(0, maxRows - 1)),
       w: panel.w,
-      h: panel.h,
+      h: Math.min(panel.h, maxRows),
       static: !w.editing,
     })),
-    [w.activeDashboard?.panels, w.editing]
+    [w.activeDashboard?.panels, w.editing, maxRows]
   );
 
   useEffect(() => {
@@ -206,7 +220,7 @@ export default function App() {
         </header>
 
         <div className="body">
-          <main className="content">
+          <main className="content" ref={contentRef}>
             {!w.activeDashboard ? (
               <section className="home">
                 <div className="home-card">
@@ -228,7 +242,7 @@ export default function App() {
                     <GridLayout
                       className="layout"
                       layout={gridLayout}
-                      gridConfig={{ cols: 12, rowHeight: 56, margin: [12, 12], maxRows: 24 }}
+                      gridConfig={{ cols: 12, rowHeight, margin: [12, 12], maxRows }}
                       width={width}
                       dragConfig={{
                         enabled: w.editing,
@@ -250,7 +264,7 @@ export default function App() {
             )}
           </main>
 
-          {w.activeDashboard && w.editing && (
+          {w.activeDashboard && w.editing && w.editorTarget !== "none" && (
             <Inspector
               selectedPanel={w.selectedPanel}
               connections={w.connections}

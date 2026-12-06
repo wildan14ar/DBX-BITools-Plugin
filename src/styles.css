@@ -100,14 +100,14 @@ body {
 
   /* Content & home */
   .body { @apply flex min-h-0 flex-1 overflow-hidden; }
-  .content { @apply min-w-0 flex-1 overflow-y-auto p-5 pb-10; }
+  .content { @apply flex min-w-0 flex-1 items-start justify-center overflow-hidden p-4; }
   .home { @apply grid min-h-full place-items-center; }
   .home-card { @apply max-w-[460px] rounded-lg border p-9 text-center shadow-sm; background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
   .home-mark { @apply mx-auto mb-3 grid size-10 place-items-center rounded-md text-2xl; background: var(--color-primary, #2b6ef2); color: var(--color-primary-foreground, #fff); }
   .home-card h1 { @apply mb-2 text-xl font-bold; }
   .home-card p { @apply mb-5 text-[13px] leading-relaxed; color: var(--color-muted-foreground); }
 
-  .rgl-wrap { @apply relative w-full overflow-hidden; min-height: 0; }
+  .rgl-wrap { @apply relative mx-auto w-full max-w-[1400px] overflow-hidden; min-height: 0; }
   .rgl-panel { @apply h-full w-full overflow-hidden; }
   .rgl-panel .card { @apply h-full min-h-0 overflow-hidden; }
   .rgl-panel .visual { @apply min-h-0 overflow-hidden; }
