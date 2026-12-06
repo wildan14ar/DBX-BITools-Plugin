@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import type { DragEvent, KeyboardEvent, ReactNode } from "react";
 import type { Dashboard, Folder } from "../types";
 import {
-  BrandIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   DashboardIcon,
@@ -29,7 +28,6 @@ interface SidebarProps {
   dashboardDropId: string;
   rootDrop: boolean;
   collapsedFolderIds: string[];
-  onGoHome: () => void;
   onExportDashboard: (dashboardId: string) => void;
   onAddPanel: () => void;
   onImportBackup: (file: File) => Promise<void>;
@@ -320,16 +318,6 @@ export default function Sidebar(props: SidebarProps) {
 
   return (
     <aside className={`sidebar${props.collapsed ? " collapsed" : ""}`} ref={rootRef}>
-      <button
-        type="button"
-        className="sidebar-header"
-        aria-label="Go to home"
-        title="Home"
-        onClick={props.onGoHome}
-      >
-        <span className="brand"><span className="mark"><BrandIcon size={14} /></span><span>DBX BI</span></span>
-      </button>
-
       <div className="sidebar-tools">
         <div className="search-box">
           <SearchIcon />

@@ -67,7 +67,7 @@ export default function App() {
   function handleExportDashboard(id: string) {
     const title = w.dashboards.find((dashboard) => dashboard.id === id)?.title ?? "dashboard";
     const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "dashboard";
-    downloadJson(w.exportData(id), `dbx-bi-${slug}-${new Date().toISOString().slice(0, 10)}.json`);
+    downloadJson(w.exportData(id), `bitools-${slug}-${new Date().toISOString().slice(0, 10)}.json`);
   }
 
   async function handleImport(file: File) {
@@ -99,11 +99,23 @@ export default function App() {
   return (
     <div className="app">
       <Toaster position="bottom-right" theme="system" />
-      <Sidebar
-        collapsed={!w.sidebarOpen}
-        autoRename={w.lastCreated}
-        onGoHome={w.goHome}
-        onExportDashboard={handleExportDashboard}
+      <header className="app-header">
+        <button
+          type="button"
+          className="app-brand"
+          aria-label="Home"
+          title="Home"
+          onClick={w.goHome}
+        >
+          <span className="mark"><BrandIcon size={16} /></span>
+          <span>BITools</span>
+        </button>
+      </header>
+      <div className="app-body">
+        <Sidebar
+          collapsed={!w.sidebarOpen}
+          autoRename={w.lastCreated}
+          onExportDashboard={handleExportDashboard}
         onAddPanel={w.addPanelFromMenu}
         onImportBackup={handleImport}
         folders={w.folders}
@@ -194,7 +206,7 @@ export default function App() {
               <section className="home">
                 <div className="home-card">
                   <div className="home-mark"><BrandIcon size={22} /></div>
-                  <h1>Welcome to DBX BI</h1>
+                  <h1>Welcome to BITools</h1>
                   <p>
                     Build dashboards on top of your DBX connections. Select a dashboard from the
                     sidebar, or create one to start adding charts and queries.
@@ -248,6 +260,7 @@ export default function App() {
               onPatch={w.patchSelected}
             />
           )}
+          </div>
         </div>
       </div>
     </div>
