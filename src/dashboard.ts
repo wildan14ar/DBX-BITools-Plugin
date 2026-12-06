@@ -102,6 +102,7 @@ export function moveFolderInto(folders: Folder[], fromId: string, parentId: stri
   return folders.map((folder) => folder.id === fromId ? { ...folder, parentId } : folder);
 }
 
+
 export function createDashboard(title = DEFAULT_TITLE, folderId = "", order = 0): Dashboard {
   return { id: uid("dashboard"), title, folderId, order, panels: [] };
 }

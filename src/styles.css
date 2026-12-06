@@ -35,6 +35,7 @@ body {
   .root-zone.drop { @apply rounded; background: var(--color-info-bg, var(--color-accent)); }
   .folder { @apply mb-2; }
   .folder.drop { @apply rounded; background: var(--color-info-bg, var(--color-accent)); }
+  .folder.drop-before > .folder-head, .dash-item.drop-before { box-shadow: inset 0 2px 0 var(--color-primary, #2b6ef2); }
   .folder-head, .dash-item { @apply relative flex h-[30px] w-full items-center gap-2 rounded pr-7 text-left text-xs font-normal; border: 0; background: transparent; color: inherit; font-family: inherit; cursor: grab; padding-left: 8px; }
   .folder-head:active, .dash-item:active { cursor: grabbing; }
   .folder-head:hover, .dash-item:hover { background: var(--dbx-bi-hover); }

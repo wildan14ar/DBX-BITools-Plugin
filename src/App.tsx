@@ -162,6 +162,7 @@ export default function App() {
         folderDropId={w.folderDropId}
         dashboardDropId={w.dashboardDropId}
         rootDrop={w.rootDrop}
+        dropInside={w.dropInside}
         collapsedFolderIds={w.collapsedFolderIds}
         onSelectDashboard={w.focusDashboard}
         onAddDashboard={w.addDashboard}

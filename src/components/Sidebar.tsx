@@ -28,6 +28,7 @@ interface SidebarProps {
   folderDropId: string;
   dashboardDropId: string;
   rootDrop: boolean;
+  dropInside: boolean;
   collapsedFolderIds: string[];
   onExportDashboard: (dashboardId: string) => void;
   onAddPanel: () => void;
@@ -150,7 +151,7 @@ export default function Sidebar(props: SidebarProps) {
         className={[
           "dash-item",
           dashboard.id === props.activeDashboardId && "active",
-          props.dashboardDropId === dashboard.id && "drop",
+          props.dashboardDropId === dashboard.id && (props.dropInside ? "drop" : "drop-before"),
         ].filter(Boolean).join(" ")}
         style={{ paddingLeft: 8 + depth * 14 }}
         role="button"
@@ -233,7 +234,7 @@ export default function Sidebar(props: SidebarProps) {
       <div
         className={[
           "folder",
-          props.folderDropId === folder.id && "drop",
+          props.folderDropId === folder.id && (props.dropInside ? "drop" : "drop-before"),
           isFolderActive(folder.id) && "active",
         ].filter(Boolean).join(" ")}
         key={folder.id}
@@ -316,7 +317,7 @@ export default function Sidebar(props: SidebarProps) {
   const rootNodes: RootNode[] = [
     ...foldersFor("").map((folder) => ({ kind: "folder" as const, order: folder.order, folder })),
     ...dashboardsFor("", false).map((dashboard) => ({ kind: "dashboard" as const, order: dashboard.order, dashboard })),
-  ];
+  ].sort((a, b) => a.order - b.order);
 
   return (
     <aside className={`sidebar${props.collapsed ? " collapsed" : ""}`} ref={rootRef}>

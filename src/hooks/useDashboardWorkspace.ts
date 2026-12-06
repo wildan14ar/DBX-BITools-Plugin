@@ -56,6 +56,7 @@ export function useDashboardWorkspace() {
   const [draggedFolderId, setDraggedFolderId] = useState("");
   const [draggedDashboardId, setDraggedDashboardId] = useState("");
   const [folderDropId, setFolderDropId] = useState("");
+  const [dropInside, setDropInside] = useState(false);
   const [dashboardDropId, setDashboardDropId] = useState("");
   const [rootDrop, setRootDrop] = useState(false);
 
@@ -477,7 +478,40 @@ export function useDashboardWorkspace() {
     setDraggedDashboardId("");
     setFolderDropId("");
     setDashboardDropId("");
+    setDropInside(false);
     setRootDrop(false);
+  }
+
+  function rootIds() {
+    return [...folders.filter((folder) => folder.parentId === "").map((folder) => folder.id),
+      ...dashboards.filter((dashboard) => dashboard.folderId === "").map((dashboard) => dashboard.id)]
+      .sort((a, b) => {
+        const orderOf = (id: string) =>
+          folders.find((folder) => folder.id === id)?.order ?? dashboards.find((dashboard) => dashboard.id === id)?.order ?? 0;
+        return orderOf(a) - orderOf(b);
+      });
+  }
+
+  function applyRootOrder(ids: string[]) {
+    const rank = new Map(ids.map((id, index) => [id, index + 1]));
+    setFolders((prev) => prev.map((folder) =>
+      folder.parentId === "" && rank.has(folder.id)
+        ? { ...folder, order: rank.get(folder.id)! }
+        : folder));
+    setDashboards((prev) => prev.map((dashboard) =>
+      dashboard.folderId === "" && rank.has(dashboard.id)
+        ? { ...dashboard, order: rank.get(dashboard.id)! }
+        : dashboard));
+  }
+
+  function reorderRoot(dragId: string, beforeId: string) {
+    const ids = rootIds();
+    if (!ids.includes(beforeId) || dragId === beforeId) return;
+    const next = ids.filter((id) => id !== dragId);
+    next.splice(next.indexOf(beforeId), 0, dragId);
+    applyRootOrder(next);
+    setFolders((prev) => prev.map((folder) => folder.id === dragId && folder.parentId !== "" ? { ...folder, parentId: "" } : folder));
+    setDashboards((prev) => prev.map((dashboard) => dashboard.id === dragId && dashboard.folderId !== "" ? { ...dashboard, folderId: "" } : dashboard));
   }
 
   function folderDragStart(event: DragEvent<HTMLElement>, id: string) {
@@ -487,27 +521,32 @@ export function useDashboardWorkspace() {
   }
 
   function folderDragOver(event: DragEvent<HTMLElement>, id: string) {
-    if (draggedFolderId && draggedFolderId !== id && !isDescendant(folders, id, draggedFolderId)) {
-      event.preventDefault();
-      event.stopPropagation();
-      setFolderDropId(id);
-      return;
-    }
-    if (draggedDashboardId) {
-      event.preventDefault();
-      event.stopPropagation();
-      setFolderDropId(id);
-    }
+    if ((!draggedFolderId && !draggedDashboardId) ||
+        (draggedFolderId === id) ||
+        (draggedFolderId && isDescendant(folders, id, draggedFolderId))) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const head = event.currentTarget.querySelector(".folder-head") ?? event.currentTarget;
+    const rect = head.getBoundingClientRect();
+    setDropInside(event.clientY > rect.top + rect.height * 0.45);
+    setFolderDropId(id);
   }
 
   function folderDrop(event: DragEvent<HTMLElement>, id: string) {
     event.preventDefault();
     event.stopPropagation();
-    if (draggedFolderId && draggedFolderId !== id) {
-      setFolders((prev) => moveFolderInto(prev, draggedFolderId, id));
-      setCollapsedFolderIds((prev) => prev.filter((folderId) => folderId !== id));
-    } else if (draggedDashboardId) {
-      setDashboards((prev) => moveDashboard(prev, draggedDashboardId, { folderId: id }));
+    const source = draggedFolderId || draggedDashboardId;
+    if (source && source !== id) {
+      if (dropInside) {
+        if (draggedFolderId) {
+          setFolders((prev) => moveFolderInto(prev, draggedFolderId, id));
+          setCollapsedFolderIds((prev) => prev.filter((folderId) => folderId !== id));
+        } else {
+          setDashboards((prev) => moveDashboard(prev, draggedDashboardId, { folderId: id }));
+        }
+      } else {
+        reorderRoot(source, id);
+      }
     }
     clearSidebarDrag();
   }
@@ -519,22 +558,20 @@ export function useDashboardWorkspace() {
   }
 
   function dashboardDragOver(event: DragEvent<HTMLElement>, id: string) {
-    if (!draggedDashboardId || draggedDashboardId === id) return;
+    const source = draggedDashboardId || draggedFolderId;
+    if (!source || source === id) return;
     event.preventDefault();
     event.stopPropagation();
+    const rect = event.currentTarget.getBoundingClientRect();
+    setDropInside(event.clientY > rect.top + rect.height / 2);
     setDashboardDropId(id);
   }
 
   function dashboardDrop(event: DragEvent<HTMLElement>, id: string) {
     event.preventDefault();
     event.stopPropagation();
-    const target = dashboards.find((item) => item.id === id);
-    if (draggedDashboardId && target) {
-      setDashboards((prev) => moveDashboard(prev, draggedDashboardId, {
-        folderId: target.folderId,
-        beforeId: id,
-      }));
-    }
+    const source = draggedDashboardId || draggedFolderId;
+    if (source && source !== id) reorderRoot(source, id);
     clearSidebarDrag();
   }
 
@@ -546,10 +583,11 @@ export function useDashboardWorkspace() {
 
   function dropOnRoot(event: DragEvent<HTMLElement>) {
     event.preventDefault();
-    if (draggedDashboardId) {
-      setDashboards((prev) => moveDashboard(prev, draggedDashboardId, { folderId: "" }));
-    } else if (draggedFolderId) {
-      setFolders((prev) => moveFolderInto(prev, draggedFolderId, ""));
+    const source = draggedDashboardId || draggedFolderId;
+    if (source) {
+      setFolders((prev) => prev.map((folder) => folder.id === source ? { ...folder, parentId: "" } : folder));
+      setDashboards((prev) => prev.map((dashboard) => dashboard.id === source ? { ...dashboard, folderId: "" } : dashboard));
+      applyRootOrder([...rootIds().filter((id) => id !== source), source]);
     }
     clearSidebarDrag();
   }
@@ -741,7 +779,7 @@ export function useDashboardWorkspace() {
     defaultConnection, setDefaultQueryConnection,
     databaseOptions, loadDatabases, refreshDatabases, refreshTick,
     notice, draggedId, dropTargetId,
-    draggedFolderId, draggedDashboardId, folderDropId, dashboardDropId, rootDrop,
+    draggedFolderId, draggedDashboardId, folderDropId, dashboardDropId, rootDrop, dropInside,
     selectPanel, editPanel, focusDashboard, goHome, startEdit, cancelEdit, saveEdit,
     cancelPanelEdit, savePanelEdit,
     exportData, importData, addDashboard, addTemplates,
