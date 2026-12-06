@@ -167,6 +167,7 @@ body {
   .ed-color input:not([type="color"]) { @apply min-w-0 flex-1 font-mono; }
   .ed-color button { @apply border-0 bg-transparent text-[10px] underline; color: var(--color-muted-foreground); cursor: pointer; }
   .ed-style-row { @apply flex items-center gap-1; }
+  .ed-style-row select { @apply min-w-0 flex-1; }
   .ed-style-row .ed-option { @apply w-[26px]; }
   .ed-style-row .ed-color { @apply min-w-0 flex-1; }
   .ed-style-row input[type="number"] { @apply w-11; }

@@ -523,8 +523,8 @@ export function useDashboardWorkspace() {
     for (const panel of activeDashboard.panels) await runPanel(panel);
   }
 
-  async function loadDatabases(connectionId: string) {
-    if (!connectionId || databaseCache.current[connectionId]) return;
+  async function loadDatabases(connectionId: string, force = false) {
+    if (!connectionId || (!force && databaseCache.current[connectionId])) return;
     const host = window.dbxPlugin;
     const conn = connections.find((item) => item.id === connectionId);
     if (!conn || !host.capabilities?.dataApi || !host.queryData) return;
@@ -532,25 +532,40 @@ export function useDashboardWorkspace() {
     const dialect = (conn.dialect ?? conn.dbType ?? "").toLowerCase();
     const sql = dialect.includes("postgres")
       ? "SELECT datname FROM pg_database"
-      : dialect.includes("mysql") || dialect.includes("mariadb") || dialect.includes("clickhouse")
-        ? "SHOW DATABASES"
-        : dialect.includes("mssql") || dialect.includes("sqlserver")
-          ? "SELECT name FROM sys.databases"
-          : dialect.includes("sqlite")
-            ? "PRAGMA database_list"
-            : "";
+      : dialect.includes("clickhouse")
+        ? "SELECT name FROM system.databases"
+        : dialect.includes("mysql") || dialect.includes("mariadb")
+          ? "SHOW DATABASES"
+          : dialect.includes("mssql") || dialect.includes("sqlserver")
+            ? "SELECT name FROM sys.databases"
+            : dialect.includes("sqlite")
+              ? "PRAGMA database_list"
+              : "";
 
-    let names = conn.database ? [conn.database] : [];
+    let names: string[] = [];
     if (sql) {
       try {
         const result = await host.queryData({ connectionId, sql, maxRows: 100 });
-        names = [...new Set([...names, ...result.rows.map((row) => String(row[0] ?? "")).filter(Boolean)])];
+        // DBX returns { databases: [...] } for catalog-style queries on some
+        // drivers instead of the usual { columns, rows } shape.
+        const direct = (result as QueryResult).databases;
+        names = Array.isArray(direct)
+          ? direct.map(String).filter(Boolean)
+          : result.rows.map((row) => String(row[0] ?? "")).filter(Boolean);
+        names = [...new Set(names)];
       } catch {
-        // Closed/unsupported connection: keep the default database only.
+        // Connection may be closed; keep the default database as a fallback.
       }
     }
-    databaseCache.current[connectionId] = names;
-    setDatabaseOptions((prev) => ({ ...prev, [connectionId]: names }));
+    if (!names.length && conn.database) names = [conn.database];
+    if (names.length) {
+      databaseCache.current[connectionId] = names;
+      setDatabaseOptions((prev) => ({ ...prev, [connectionId]: names }));
+    }
+  }
+
+  async function refreshDatabases(connectionId: string) {
+    await loadDatabases(connectionId, true);
   }
 
   useEffect(() => {
@@ -608,7 +623,7 @@ export function useDashboardWorkspace() {
     selectedPanelId, selectedPanel, selectedColumns, connections, results, errors, busy,
     sidebarOpen, toggleSidebar, lastCreated,
     editing, filterValues, collapsedFolderIds, refreshIntervalMs, setRefreshIntervalMs,
-    databaseOptions, loadDatabases,
+    databaseOptions, loadDatabases, refreshDatabases,
     notice, draggedId, dropTargetId,
     draggedFolderId, draggedDashboardId, folderDropId, dashboardDropId, rootDrop,
     selectPanel, editPanel, focusDashboard, goHome, startEdit, cancelEdit, saveEdit,

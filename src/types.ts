@@ -108,6 +108,7 @@ export interface ResultColumn {
 export interface QueryResult {
   columns: ResultColumn[];
   rows: unknown[][];
+  databases?: string[];
   truncated?: boolean;
   elapsedMs?: number;
 }

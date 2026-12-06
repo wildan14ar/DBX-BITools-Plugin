@@ -12,6 +12,7 @@ import type {
 } from "../types";
 import ChartVisual from "./charts/chart-visual";
 import PanelTitle from "./charts/panel-title";
+import { RefreshIcon } from "./icons";
 import { ColorField, Field, RangeField, Segmented } from "./editor/controls";
 
 const CHART_LABELS: Record<ChartType, string> = {
@@ -35,6 +36,7 @@ interface InspectorProps {
   result?: QueryResult;
   filterValues: Record<string, string>;
   onFilterValueChange: (key: string, value: string) => void;
+  onRefreshDatabases: (connectionId: string) => void;
   onCreatePanel: (panel: Panel) => void;
   onPatch: (patch: Partial<Panel>) => void;
 }
@@ -73,6 +75,7 @@ export default function Inspector({
   result,
   filterValues,
   onFilterValueChange,
+  onRefreshDatabases,
   onCreatePanel,
   onPatch,
 }: InspectorProps) {
@@ -106,6 +109,7 @@ export default function Inspector({
         connections={connections}
         columns={columns}
         databaseOptions={databaseOptions}
+        onRefreshDatabases={onRefreshDatabases}
         onPatch={applyPatch}
       />
 
@@ -125,12 +129,14 @@ function ConfigFields({
   connections,
   columns,
   databaseOptions,
+  onRefreshDatabases,
   onPatch,
 }: {
   panel: Panel;
   connections: DbConnection[];
   columns: string[];
   databaseOptions: string[];
+  onRefreshDatabases: (connectionId: string) => void;
   onPatch: (patch: Partial<Panel>) => void;
 }) {
   const config = panel.config;
@@ -328,14 +334,24 @@ function ConfigFields({
       </Field>
 
       <Field label="Database">
-        <select
-          value={panel.database ?? ""}
-          disabled={!panel.connectionId}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) => onPatch({ database: e.currentTarget.value })}
-        >
-          <option value="">Default database</option>
-          {databases.map((name) => <option key={name} value={name}>{name}</option>)}
-        </select>
+        <div className="ed-style-row">
+          <select
+            value={panel.database ?? ""}
+            disabled={!panel.connectionId}
+            onChange={(e: ChangeEvent<HTMLSelectElement>) => onPatch({ database: e.currentTarget.value })}
+          >
+            <option value="">Default database</option>
+            {databases.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+          <button
+            type="button"
+            className="ed-option"
+            aria-label="Refresh databases"
+            title="Refresh databases"
+            disabled={!panel.connectionId}
+            onClick={() => onRefreshDatabases(panel.connectionId)}
+          ><RefreshIcon /></button>
+        </div>
       </Field>
 
       <Field label="Read-only SQL">

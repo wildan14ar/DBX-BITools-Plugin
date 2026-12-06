@@ -256,6 +256,7 @@ export default function App() {
               result={w.selectedPanel ? w.results[w.selectedPanel.id] : undefined}
               filterValues={w.filterValues}
               onFilterValueChange={w.setFilterValue}
+              onRefreshDatabases={w.refreshDatabases}
               onCreatePanel={w.createPanelFrom}
               onPatch={w.patchSelected}
             />
