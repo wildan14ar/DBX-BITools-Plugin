@@ -1,8 +1,8 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import type { ChangeEvent } from "react";
 import { toPng } from "html-to-image";
 import { GridLayout, useContainerWidth } from "react-grid-layout";
-import { Toaster } from "sonner";
+import { toast, Toaster } from "sonner";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
 import Inspector from "./components/Inspector";
@@ -28,6 +28,10 @@ export default function App() {
     })),
     [w.activeDashboard?.panels, w.editing]
   );
+
+  useEffect(() => {
+    if (w.notice) toast(w.notice, { id: "bitools-notice" });
+  }, [w.notice]);
 
   function renderPanel(panel: Panel) {
     return (
@@ -99,7 +103,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <Toaster position="bottom-right" theme="system" />
+      <Toaster position="top-center" theme="system" />
       <header className="app-header">
         <button
           type="button"
@@ -219,8 +223,6 @@ export default function App() {
               </section>
             ) : (
               <>
-                {w.notice && <p className="notice">{w.notice}</p>}
-
                 <div ref={containerRef} className="rgl-wrap">
                   {mounted && (
                     <GridLayout

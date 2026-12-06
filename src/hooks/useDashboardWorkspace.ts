@@ -530,6 +530,12 @@ export function useDashboardWorkspace() {
     const host = window.dbxPlugin;
     const conn = connections.find((item) => item.id === connectionId);
     if (!conn || !host.capabilities?.dataApi || !host.queryData) return;
+    if (conn.connected === false) {
+      const defaultDb = conn.database;
+      if (defaultDb) setDatabaseOptions((prev) => ({ ...prev, [connectionId]: [defaultDb] }));
+      if (force) setNotice(`Connection "${conn.name}" is closed. Open it in DBX, then refresh databases.`);
+      return;
+    }
 
     const dialect = (conn.dialect ?? conn.dbType ?? "").toLowerCase();
     const sql = dialect.includes("postgres")
@@ -548,16 +554,16 @@ export function useDashboardWorkspace() {
     if (sql) {
       try {
         const result = await host.queryData({ connectionId, sql, maxRows: 100 });
-        // DBX returns { databases: [...] } for catalog-style queries on some
-        // drivers instead of the usual { columns, rows } shape.
+        // Defensive: the plugin bridge normally returns columns/rows; some
+        // hosts may expose a ready-made databases array.
         const direct = (result as QueryResult).databases;
         names = Array.isArray(direct)
           ? direct.map(String).filter(Boolean)
           : result.rows.map((row) => String(row[0] ?? "")).filter(Boolean);
         names = [...new Set(names)];
       } catch {
-        // Connection may be closed; keep the default database as a fallback.
-        if (force) setNotice("Could not load databases. Open the connection and try again.");
+        // Keep the default database as a fallback and explain the real cause.
+        if (force) setNotice(`Could not query databases on "${conn.name}". Open it in DBX and grant data access, then retry.`);
       }
     }
     if (!names.length && conn.database) names = [conn.database];

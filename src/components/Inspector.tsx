@@ -144,6 +144,7 @@ function ConfigFields({
 }) {
   const config = panel.config;
   const selectedConnection = connections.find((conn) => conn.id === panel.connectionId);
+  const connectionOffline = selectedConnection?.connected === false;
   const databases = [...new Set([...databaseOptions, ...(selectedConnection?.database ? [selectedConnection.database] : [])])].filter(Boolean);
   const chartType = panel.chartType;
   const patchConfig = (patch: Partial<PanelConfig>) => onPatch({ config: { ...config, ...patch } });
@@ -340,10 +341,10 @@ function ConfigFields({
         <div className="ed-style-row">
           <select
             value={panel.database ?? ""}
-            disabled={!panel.connectionId}
+            disabled={!panel.connectionId || connectionOffline}
             onChange={(e: ChangeEvent<HTMLSelectElement>) => onPatch({ database: e.currentTarget.value })}
           >
-            <option value="">Default database</option>
+            <option value="">{connectionOffline ? "Open connection in DBX…" : "Default database"}</option>
             {databases.map((name) => <option key={name} value={name}>{name}</option>)}
           </select>
           <button
@@ -355,6 +356,9 @@ function ConfigFields({
             onClick={() => onRefreshDatabases(panel.connectionId)}
           ><RefreshIcon /></button>
         </div>
+        {connectionOffline && (
+          <p className="bi-hint">DBX does not open connections for plugins. Open this connection in DBX, then press refresh.</p>
+        )}
       </Field>
 
       <Field label="Read-only SQL">

@@ -3,7 +3,7 @@
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "List MySQL databases via information_schema and replay chart animations on every refresh.",
+  "releaseNotes": "Moved all notices to Sonner toasts at top center and clarified closed-connection guidance.",
   "localizations": {
     "zh-CN": {
       "name": "BITools",
