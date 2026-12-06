@@ -3,7 +3,7 @@
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "Fixed database listing to read DBX's databases payload, use ClickHouse system tables, and added a refresh button.",
+  "releaseNotes": "List MySQL databases via information_schema and replay chart animations on every refresh.",
   "localizations": {
     "zh-CN": {
       "name": "BITools",

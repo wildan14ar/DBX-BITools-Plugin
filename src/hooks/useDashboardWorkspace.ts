@@ -35,6 +35,7 @@ export function useDashboardWorkspace() {
   const [collapsedFolderIds, setCollapsedFolderIds] = useState<string[]>([]);
   const [refreshIntervalMs, setRefreshIntervalMs] = useState(30000);
   const [databaseOptions, setDatabaseOptions] = useState<Record<string, string[]>>({});
+  const [refreshTick, setRefreshTick] = useState(0);
   const databaseCache = useRef<Record<string, string[]>>({});
   const runAllRef = useRef<() => void>(() => {});
   const panelSnapshot = useRef<string | null>(null);
@@ -509,6 +510,7 @@ export function useDashboardWorkspace() {
         maxRows: 200,
       });
       setResults((prev) => ({ ...prev, [panel.id]: result }));
+      setRefreshTick((tick) => tick + 1);
       if (result.truncated) setNotice("Some panels were truncated at 200 rows.");
     } catch (e: unknown) {
       setResults((prev) => { const next = { ...prev }; delete next[panel.id]; return next; });
@@ -535,7 +537,7 @@ export function useDashboardWorkspace() {
       : dialect.includes("clickhouse")
         ? "SELECT name FROM system.databases"
         : dialect.includes("mysql") || dialect.includes("mariadb")
-          ? "SHOW DATABASES"
+          ? "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA"
           : dialect.includes("mssql") || dialect.includes("sqlserver")
             ? "SELECT name FROM sys.databases"
             : dialect.includes("sqlite")
@@ -555,6 +557,7 @@ export function useDashboardWorkspace() {
         names = [...new Set(names)];
       } catch {
         // Connection may be closed; keep the default database as a fallback.
+        if (force) setNotice("Could not load databases. Open the connection and try again.");
       }
     }
     if (!names.length && conn.database) names = [conn.database];
@@ -623,7 +626,7 @@ export function useDashboardWorkspace() {
     selectedPanelId, selectedPanel, selectedColumns, connections, results, errors, busy,
     sidebarOpen, toggleSidebar, lastCreated,
     editing, filterValues, collapsedFolderIds, refreshIntervalMs, setRefreshIntervalMs,
-    databaseOptions, loadDatabases, refreshDatabases,
+    databaseOptions, loadDatabases, refreshDatabases, refreshTick,
     notice, draggedId, dropTargetId,
     draggedFolderId, draggedDashboardId, folderDropId, dashboardDropId, rootDrop,
     selectPanel, editPanel, focusDashboard, goHome, startEdit, cancelEdit, saveEdit,

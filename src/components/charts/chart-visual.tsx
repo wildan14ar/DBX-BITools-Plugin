@@ -11,11 +11,13 @@ const CHART_TYPES_WITH_DATA = ["bar", "line", "area", "pie"];
 export default function ChartVisual({
   panel,
   result,
+  refreshTick,
   filterValues,
   onFilterValueChange,
 }: {
   panel: Panel;
   result?: QueryResult;
+  refreshTick: number;
   filterValues: Record<string, string>;
   onFilterValueChange: (key: string, value: string) => void;
 }) {
@@ -38,6 +40,6 @@ export default function ChartVisual({
         />
       );
     default:
-      return option ? <EChart option={option} /> : <p className="bi-empty">No data</p>;
+      return option ? <EChart option={option} refreshTick={refreshTick} /> : <p className="bi-empty">No data</p>;
   }
 }

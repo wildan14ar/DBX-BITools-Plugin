@@ -34,6 +34,7 @@ interface InspectorProps {
   columns: string[];
   databaseOptions: string[];
   result?: QueryResult;
+  refreshTick: number;
   filterValues: Record<string, string>;
   onFilterValueChange: (key: string, value: string) => void;
   onRefreshDatabases: (connectionId: string) => void;
@@ -73,6 +74,7 @@ export default function Inspector({
   columns,
   databaseOptions,
   result,
+  refreshTick,
   filterValues,
   onFilterValueChange,
   onRefreshDatabases,
@@ -98,6 +100,7 @@ export default function Inspector({
           <ChartVisual
             panel={current}
             result={result}
+            refreshTick={refreshTick}
             filterValues={filterValues}
             onFilterValueChange={onFilterValueChange}
           />

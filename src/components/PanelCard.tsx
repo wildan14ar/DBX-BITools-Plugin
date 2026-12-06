@@ -11,6 +11,7 @@ interface PanelCardProps {
   editable: boolean;
   canvasGrid?: boolean;
   result?: QueryResult;
+  refreshTick: number;
   filterValues: Record<string, string>;
   error?: string;
   busy?: boolean;
@@ -33,6 +34,7 @@ export default function PanelCard({
   editable,
   canvasGrid,
   result,
+  refreshTick,
   filterValues,
   error,
   busy,
@@ -127,10 +129,11 @@ export default function PanelCard({
 
       {error && <p className="error" role="alert">{error}</p>}
 
-      <div className="visual" style={{ padding: panel.config.padding ?? 4 }}>
+      <div className="visual" key={refreshTick} style={{ padding: panel.config.padding ?? 4 }}>
         <ChartVisual
           panel={panel}
           result={result}
+          refreshTick={refreshTick}
           filterValues={filterValues}
           onFilterValueChange={onFilterValueChange}
         />

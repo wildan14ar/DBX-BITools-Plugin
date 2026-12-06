@@ -36,6 +36,7 @@ export default function App() {
         editable={w.editing}
         canvasGrid={w.editing}
         result={w.results[panel.id]}
+        refreshTick={w.refreshTick}
         filterValues={w.filterValues}
         error={w.errors[panel.id]}
         busy={w.busy[panel.id]}
@@ -254,6 +255,7 @@ export default function App() {
               columns={w.selectedColumns}
               databaseOptions={w.selectedPanel ? (w.databaseOptions[w.selectedPanel.connectionId] ?? []) : []}
               result={w.selectedPanel ? w.results[w.selectedPanel.id] : undefined}
+              refreshTick={w.refreshTick}
               filterValues={w.filterValues}
               onFilterValueChange={w.setFilterValue}
               onRefreshDatabases={w.refreshDatabases}
