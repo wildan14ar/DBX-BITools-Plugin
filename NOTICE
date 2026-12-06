@@ -1,0 +1,9 @@
+BITools
+Copyright 2026 Wildan Abdurrasyid
+
+This product is an independent, community-maintained plugin for DBX.
+It is not affiliated with, endorsed by, or sponsored by DBX or t8y2.
+DBX and the DBX logo are trademarks of their respective owners.
+
+This product uses the DBX plugin SDK (dbx-plugin-sdk v0.1.0), licensed under
+the Apache License, Version 2.0. See THIRD_PARTY_NOTICES.md for details.

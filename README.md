@@ -12,6 +12,7 @@
     <a href="#-features">Features</a> ·
     <a href="#-quick-start">Quick Start</a> ·
     <a href="#-mcp-tools">MCP Tools</a> ·
+    <a href="#-ethics--attribution">Ethics</a> ·
     <a href="#-contributing">Contributing</a> ·
     <a href="#-license">License</a>
   </p>
@@ -109,6 +110,15 @@ State lives in `host.storage` under key `dashboard`, at `plugin-data/io.github.w
 Enable **Plugin Center → Installed → Built-in AI tools**, create and open a **BITools** connection, attach it to the conversation, and enable the plugin toolset in **Settings → MCP → Capabilities**. Tools are also declared on the external `dbx-mcp` server via `external_tools: true`.
 
 Tool writes change `ui-storage.json` directly, so reload the workbench to sync React state.
+
+## ⚖️ Ethics & Attribution
+
+BITools is an **independent, community-maintained** plugin. It is **not affiliated with, endorsed by, or sponsored by DBX or t8y2**, and does not claim to be an official DBX product.
+
+- DBX and the DBX name are trademarks of their respective owners; the BITools logo is separate.
+- The plugin requires DBX to run, so documentation should say “a plugin for DBX” rather than present it as a standalone database app.
+- License notices for dependencies are preserved in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and [NOTICE](NOTICE).
+- Contributions must not imply official endorsement or reuse upstream logos without permission.
 
 ## 🤝 Contributing
 

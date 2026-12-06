@@ -30,6 +30,8 @@ npx @dbx-app/plugin-cli package .
 - Keep React components in `src/components/`, shared state in `src/hooks/`, and pure logic in `src/lib/` or `src/dashboard.ts`.
 - Keep Rust modules split by concern under `engine/src/core/` and `engine/src/tools/`.
 - Styling uses Tailwind classes and DBX design tokens; avoid hardcoded theme colors.
+- Do not imply official DBX affiliation or reuse DBX logos; see the Ethics section in the README.
+- Keep dependency license notices in `THIRD_PARTY_NOTICES.md` up to date when adding packages.
 - Add tests for non-trivial model or backup changes.
 - Update `manifest.json` and `.dbx-store.json` `releaseNotes` when behavior changes.
 
