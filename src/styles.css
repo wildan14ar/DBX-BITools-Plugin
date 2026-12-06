@@ -38,6 +38,8 @@ body {
   .folder-head:hover, .dash-item:hover { background: var(--dbx-bi-hover); }
   .dash-item.active { background: var(--color-sidebar-accent, var(--color-accent)); color: var(--color-sidebar-accent-foreground, var(--color-foreground)); font-weight: 600; }
   .chev, .dash-icon { @apply grid w-3 shrink-0 place-items-center; color: var(--color-muted-foreground); }
+  .side-grip { @apply shrink-0 text-[10px] leading-none tracking-tighter; color: var(--color-muted-foreground); opacity: 0; transition: opacity 120ms ease; cursor: grab; }
+  .folder-head:hover .side-grip, .dash-item:hover .side-grip { opacity: 0.7; }
   .folder-name, .dash-name { @apply min-w-0 flex-1 truncate text-xs leading-none align-baseline; }
   .side-more { @apply absolute right-[5px] top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded border-0 bg-transparent text-sm; color: var(--color-muted-foreground); cursor: pointer; }
   .side-more:hover { background: var(--dbx-bi-hover); color: var(--color-foreground); }

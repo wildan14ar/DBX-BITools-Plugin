@@ -32,6 +32,14 @@ test("still reads an older full backup on import", () => {
   expect(parsed?.state.dashboards).toHaveLength(2);
 });
 
+test("accepts both current and legacy plugin ids", () => {
+  const current = createBackup(source);
+  expect(JSON.parse(current).app).toBe("io.github.wildan14ar.bitools");
+  expect(parseBackup(current)).not.toBeNull();
+  const legacy = current.replace("io.github.wildan14ar.bitools", "io.github.wildan14ar.dbx-bi");
+  expect(parseBackup(legacy)?.state.dashboards).toHaveLength(2);
+});
+
 test("rejects invalid or foreign backup text", () => {
   expect(parseBackup("not json")).toBeNull();
   expect(parseBackup('{"app":"other.plugin","folders":[],"dashboards":[]}')).toBeNull();

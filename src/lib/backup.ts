@@ -1,7 +1,8 @@
 import { normalizeState } from "../dashboard";
 import type { PluginState } from "../types";
 
-export const BACKUP_APP = "io.github.wildan14ar.dbx-bi";
+export const BACKUP_APP = "io.github.wildan14ar.bitools";
+const LEGACY_BACKUP_APPS = ["io.github.wildan14ar.dbx-bi"];
 const MAX_BACKUP_BYTES = 2_000_000;
 
 export type BackupKind = "full" | "dashboard";
@@ -41,7 +42,7 @@ export function parseBackup(text: string): ParsedBackup | null {
     const parsed: unknown = JSON.parse(text);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
     const raw = parsed as Record<string, unknown>;
-    if (typeof raw.app === "string" && raw.app !== BACKUP_APP) return null;
+    if (typeof raw.app === "string" && raw.app !== BACKUP_APP && !LEGACY_BACKUP_APPS.includes(raw.app)) return null;
     const state = normalizeState(parsed);
     if (!state.dashboards.length) return null;
     const kind: BackupKind = raw.kind === "dashboard" ? "dashboard" : "full";

@@ -107,9 +107,15 @@ State lives in `host.storage` under key `dashboard`, at `plugin-data/io.github.w
 | Read-only | `bitools_ping`, `bitools_connection_info`, `bitools_list_dashboards`, `bitools_get_dashboard`, `bitools_list_folders`, `bitools_get_settings` |
 | Needs approval | `bitools_create_dashboard`, `bitools_rename_dashboard`, `bitools_delete_dashboard`, `bitools_add_panel`, `bitools_update_panel`, `bitools_delete_panel`, `bitools_set_panel_layout`, `bitools_reorder_panels`, `bitools_create_folder`, `bitools_rename_folder`, `bitools_delete_folder`, `bitools_move_dashboard`, `bitools_set_filter_value`, `bitools_set_refresh_interval`, `bitools_set_folder_collapsed` |
 
-Enable **Plugin Center → Installed → Built-in AI tools**, create and open a **BITools** connection, attach it to the conversation, and enable the plugin toolset in **Settings → MCP → Capabilities**. Tools are also declared on the external `dbx-mcp` server via `external_tools: true`.
+Enable **Plugin Center → Installed → Built-in AI tools**, create and open a **BITools** connection, attach it to the conversation, and enable the plugin toolset in **Settings → MCP → Capabilities**.
 
-Tool writes change `ui-storage.json` directly, so reload the workbench to sync React state.
+On the external `dbx-mcp` server the tools are named `dbx_bitools__<tool>`. They appear directly only when **Settings → MCP → Capabilities → Advanced settings → External plugin tool delivery** is set to **List directly (default)**. With **Lazy discovery**, only the meta tools `dbx_plugin_list`, `dbx_plugin_tools` and `dbx_plugin_call` are advertised.
+
+Write tools stay hidden until they are approved in **Settings → MCP → Capabilities → BITools → Review**. Raising the access ceiling alone is not enough; `approvedTools` must contain them. The BITools connection must be open and attached to the conversation.
+
+`connectionId` is a DBX *host-bound argument*: MCP cannot choose a database connection for a panel — the host always injects the bound plugin connection. Use `database` on `add_panel` / `update_panel`; the workbench then resolves the panel to the first real database connection when it loads. Pick a different database in the Inspector if needed.
+
+Tool writes change plugin storage directly. The workbench polls storage every 2 seconds (v0.20.19+), so the sidebar updates without a manual reload; polling is skipped while Edit mode is active.
 
 ## ⚖️ Ethics & Attribution
 

@@ -5,6 +5,24 @@ use crate::core::util::{arg_i64, optional_str, required_str, tool_text, tool_val
 
 const CHART_TYPES: &[&str] = &["text", "kpi", "table", "bar", "line", "area", "pie", "filter"];
 
+fn default_config(chart_type: &str) -> Value {
+    let config = match chart_type {
+        "kpi" => json!({ "column": 0, "agg": "sum" }),
+        "bar" => json!({ "xColumn": 0, "yColumn": 1, "yAgg": "sum", "barOrientation": "vertical" }),
+        "line" | "area" => json!({ "xColumn": 0, "yColumn": 1, "yAgg": "sum", "lineFill": false }),
+        "pie" => json!({ "xColumn": 0, "yColumn": 1, "pieMode": "donut", "donutThickness": 45 }),
+        "table" => json!({ "tableMode": "plain", "tableScroll": "vertical", "columns": [] }),
+        "text" => json!({ "content": "", "level": "p", "align": "left", "valign": "top", "titlePosition": "none" }),
+        _ => json!({}),
+    };
+    let mut config = config;
+    config["padding"] = json!(4);
+    if chart_type != "text" {
+        config["titlePosition"] = json!("top");
+    }
+    config
+}
+
 fn new_panel(chart_type: &str, title: &str, sql: Option<&str>, index: usize, connection_id: &str, database: &str) -> Value {
     json!({
         "id": uid("panel"),
@@ -13,7 +31,7 @@ fn new_panel(chart_type: &str, title: &str, sql: Option<&str>, index: usize, con
         "connectionId": connection_id,
         "database": database,
         "sql": sql.unwrap_or("SELECT 1 AS value"),
-        "config": { "padding": 4, "titlePosition": "top", "xColumn": 0, "yColumn": 1 },
+        "config": default_config(chart_type),
         "x": 0,
         "y": index * 4,
         "w": 6,

@@ -3,7 +3,7 @@
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "Exclude plugin connections from the DB list so MCP-created panels fall back to a real database connection."
+  "releaseNotes": "Smarter MCP panel defaults, dual-ID backup import, visible sidebar drag grips, and clearer invalid-connection errors."
   "localizations": {
     "zh-CN": {
       "name": "BITools",

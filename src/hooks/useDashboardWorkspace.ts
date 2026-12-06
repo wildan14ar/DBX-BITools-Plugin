@@ -38,6 +38,7 @@ export function useDashboardWorkspace() {
   const [refreshTick, setRefreshTick] = useState(0);
   const databaseCache = useRef<Record<string, string[]>>({});
   const runAllRef = useRef<() => void>(() => {});
+  const syncedStorage = useRef("");
   const panelSnapshot = useRef<string | null>(null);
   const [notice, setNotice] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -64,6 +65,29 @@ export function useDashboardWorkspace() {
     [selectedPanel, results]
   );
 
+  function restoreFromStorage(saved: unknown, list: DbConnection[], first: string) {
+    const state = normalizeState(saved) as PluginState;
+    const restored = state.dashboards.map((dashboard) => ({
+      ...dashboard,
+      panels: dashboard.panels.map((panel) => ({
+        ...panel,
+        connectionId:
+          panel.connectionId && list.some((conn) => conn.id === panel.connectionId)
+            ? panel.connectionId
+            : first,
+      })),
+    }));
+    setFolders(state.folders);
+    setDashboards(restored);
+    setFilterValues(state.filterValues);
+    setCollapsedFolderIds(state.collapsedFolderIds);
+    setRefreshIntervalMs(state.refreshIntervalMs);
+    setActiveDashboardId(state.activeDashboardId);
+    setSelectedPanelId(restored.find((item) => item.id === state.activeDashboardId)?.panels[0]?.id ?? "");
+    setConnections(list);
+    setDefaultConnection(first);
+  }
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -73,7 +97,7 @@ export function useDashboardWorkspace() {
 
       let saved: unknown = null;
       if (host.capabilities?.storage) saved = await host.storage!.get("dashboard");
-      const state = normalizeState(saved) as PluginState;
+      syncedStorage.current = JSON.stringify(saved ?? null);
 
       let list: DbConnection[] = [];
       if (host.capabilities?.connectionsApi && host.getConnections) {
@@ -85,26 +109,7 @@ export function useDashboardWorkspace() {
       const first =
         (fromContext && list.some((conn) => conn.id === fromContext) && fromContext) || list[0]?.id || "";
 
-      const restored = state.dashboards.map((dashboard) => ({
-        ...dashboard,
-        panels: dashboard.panels.map((panel) => ({
-          ...panel,
-          connectionId:
-            panel.connectionId && list.some((conn) => conn.id === panel.connectionId)
-              ? panel.connectionId
-              : first,
-        })),
-      }));
-
-      setFolders(state.folders);
-      setDashboards(restored);
-      setFilterValues(state.filterValues);
-      setCollapsedFolderIds(state.collapsedFolderIds);
-      setRefreshIntervalMs(state.refreshIntervalMs);
-      setActiveDashboardId(state.activeDashboardId);
-      setSelectedPanelId(restored.find((item) => item.id === state.activeDashboardId)?.panels[0]?.id ?? "");
-      setConnections(list);
-      setDefaultConnection(first);
+      restoreFromStorage(saved, list, first);
       setReady(true);
     })().catch((e: unknown) => {
       setNotice(e instanceof Error ? e.message : String(e));
@@ -531,8 +536,11 @@ export function useDashboardWorkspace() {
       toast("Read-only queries need DBX 0.6+ (Host API 1.4).", { id: "dbx-data-api" });
       return;
     }
-    if (!panel.connectionId) {
-      setErrors((prev) => ({ ...prev, [panel.id]: "Select an open DBX connection first." }));
+    if (!panel.connectionId || !connections.some((conn) => conn.id === panel.connectionId)) {
+      setErrors((prev) => ({
+        ...prev,
+        [panel.id]: "Panel uses a plugin connection. Open a DB connection in DBX and reselect it, or recreate the panel.",
+      }));
       return;
     }
     setBusy((prev) => ({ ...prev, [panel.id]: true }));
@@ -644,10 +652,41 @@ export function useDashboardWorkspace() {
     return () => window.clearInterval(timer);
   }, [ready, activeDashboardId, refreshIntervalMs]);
 
-  async function save() {
+  // Persist sidebar/create/rename/drag changes without needing Edit → Save.
+  const stateKey = JSON.stringify({
+    folders, dashboards, activeDashboardId, filterValues, collapsedFolderIds, refreshIntervalMs,
+  });
+  useEffect(() => {
+    if (!ready || editing) return;
+    const timer = window.setTimeout(() => { void save(true); }, 400);
+    return () => window.clearTimeout(timer);
+  }, [ready, editing, stateKey]);
+
+  // MCP tools write plugin storage directly; pick up their changes in the UI.
+  useEffect(() => {
+    if (!ready) return;
+    const host = window.dbxPlugin;
+    if (!host.capabilities?.storage || !host.storage) return;
+    const storage = host.storage;
+    const timer = window.setInterval(async () => {
+      if (editing) return;
+      try {
+        const saved = await storage.get("dashboard");
+        const key = JSON.stringify(saved ?? null);
+        if (key === syncedStorage.current) return;
+        syncedStorage.current = key;
+        restoreFromStorage(saved, connections, defaultConnection);
+      } catch {
+        // Storage may briefly be unavailable; the next tick retries.
+      }
+    }, 2000);
+    return () => window.clearInterval(timer);
+  }, [ready, editing, connections, defaultConnection]);
+
+  async function save(silent = false) {
     const host = window.dbxPlugin;
     if (!host.capabilities?.storage || !host.storage) {
-      setNotice("This host does not support plugin storage.");
+      if (!silent) setNotice("This host does not support plugin storage.");
       return;
     }
     await host.storage.set("dashboard", {
@@ -658,7 +697,7 @@ export function useDashboardWorkspace() {
       collapsedFolderIds,
       refreshIntervalMs,
     });
-    setNotice("Dashboards saved.");
+    if (!silent) setNotice("Dashboards saved.");
   }
 
   return {

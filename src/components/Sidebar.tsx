@@ -174,6 +174,7 @@ export default function Sidebar(props: SidebarProps) {
         onDrop={(event) => props.onDashboardDrop(event, dashboard.id)}
       >
         <span className="dash-icon"><DashboardIcon /></span>
+        <span className="side-grip" title="Drag to reorder">⋮⋮</span>
         {renameId === key ? (
           <input
             className="side-rename"
@@ -256,6 +257,7 @@ export default function Sidebar(props: SidebarProps) {
           }}
         >
           <span className="chev">{collapsed ? <ChevronRightIcon /> : <ChevronDownIcon />}</span>
+          <span className="side-grip" title="Drag to reorder or nest">⋮⋮</span>
           {renameId === key ? (
             <input
               className="side-rename"
