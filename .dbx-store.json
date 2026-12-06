@@ -3,7 +3,7 @@
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "Text panels are now content-only: no connection, database or SQL fields and no query runs."
+  "releaseNotes": "Align the sidebar search and plus button with the canvas top bar."
   "localizations": {
     "zh-CN": {
       "name": "BITools",
