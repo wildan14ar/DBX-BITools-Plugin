@@ -36,6 +36,8 @@ interface InspectorProps {
   result?: QueryResult;
   refreshTick: number;
   filterValues: Record<string, string>;
+  defaultConnectionId: string;
+  onDefaultConnectionChange: (connectionId: string) => void;
   onFilterValueChange: (key: string, value: string) => void;
   onRefreshDatabases: (connectionId: string) => void;
   onCreatePanel: (panel: Panel) => void;
@@ -76,6 +78,8 @@ export default function Inspector({
   result,
   refreshTick,
   filterValues,
+  defaultConnectionId,
+  onDefaultConnectionChange,
   onFilterValueChange,
   onRefreshDatabases,
   onCreatePanel,
@@ -93,6 +97,12 @@ export default function Inspector({
   return (
     <aside className="inspector">
       <div className="inspector-head">Chart Config</div>
+
+      <Field label="Default query connection">
+        <select value={defaultConnectionId} onChange={(event: ChangeEvent<HTMLSelectElement>) => onDefaultConnectionChange(event.currentTarget.value)}>
+          {connections.map((conn) => <option key={conn.id} value={conn.id}>{conn.name}{conn.database ? ` · ${conn.database}` : ""}</option>)}
+        </select>
+      </Field>
 
       <div className="config-preview">
         {current.chartType !== "text" && <PanelTitle title={current.title} config={current.config} />}

@@ -14,7 +14,6 @@ interface PanelCardProps {
   result?: QueryResult;
   refreshTick: number;
   filterValues: Record<string, string>;
-  error?: string;
   busy?: boolean;
   selected: boolean;
   dragging: boolean;
@@ -38,7 +37,6 @@ export default function PanelCard({
   result,
   refreshTick,
   filterValues,
-  error,
   busy,
   selected,
   dragging,
@@ -131,8 +129,6 @@ export default function PanelCard({
       </div>
 
       {titlePosition === "top" ? header(true) : (editable && titlePosition === "none" ? header(false) : null)}
-
-      {error && <p className="error" role="alert">{error}</p>}
 
       <div className="visual" key={refreshTick} style={{ padding: panel.config.padding ?? 4 }}>
         <ChartVisual

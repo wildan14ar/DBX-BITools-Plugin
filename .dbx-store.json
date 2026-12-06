@@ -3,7 +3,7 @@
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "Smarter MCP panel defaults, dual-ID backup import, visible sidebar drag grips, and clearer invalid-connection errors."
+  "releaseNotes": "Add a persisted default query connection, dashboard templates in the sidebar, panel errors in Sonner, and an MCP export tool."
   "localizations": {
     "zh-CN": {
       "name": "BITools",

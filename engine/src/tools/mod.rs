@@ -34,6 +34,8 @@ pub fn mcp_tools() -> Value {
             read("bitools_list_dashboards", "List saved dashboard titles and panel counts.", json!({}), json!([])),
             read("bitools_get_dashboard", "Get one dashboard with its panels and chart config.",
                 json!({ "dashboardId": { "type": "string" } }), json!(["dashboardId"])),
+            read("bitools_export_dashboard", "Export one dashboard as an importable backup JSON.",
+                json!({ "dashboardId": { "type": "string" } }), json!(["dashboardId"])),
             write("bitools_create_dashboard", "Create an empty dashboard.",
                 json!({ "title": { "type": "string" }, "folderId": { "type": "string" } }), json!(["title"])),
             write("bitools_rename_dashboard", "Rename a dashboard.",
@@ -114,6 +116,7 @@ pub fn call_tool(params: &Value) -> Value {
             Some(id) => dashboard::get_dashboard(id),
             None => tool_text("Missing or empty argument: dashboardId", true),
         },
+        "bitools_export_dashboard" => dashboard::export_dashboard(&arguments),
         "bitools_create_dashboard" => dashboard::create_dashboard(&arguments),
         "bitools_rename_dashboard" => dashboard::rename_dashboard(&arguments),
         "bitools_delete_dashboard" => dashboard::delete_dashboard(&arguments),
@@ -132,5 +135,31 @@ pub fn call_tool(params: &Value) -> Value {
         "bitools_set_refresh_interval" => settings::set_refresh_interval(&arguments),
         "bitools_set_folder_collapsed" => settings::set_folder_collapsed(&arguments),
         other => tool_text(&format!("Unknown tool: {other}"), true),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn tool_catalog_has_unique_names_and_schemas() {
+        let tools = mcp_tools().get("tools").and_then(Value::as_array).expect("tools array").clone();
+        assert_eq!(tools.len(), 22);
+        let mut names = HashSet::new();
+        for tool in &tools {
+            let name = tool.get("name").and_then(Value::as_str).expect("tool name");
+            assert!(names.insert(name), "duplicate tool: {name}");
+            assert!(tool.get("inputSchema").is_some(), "missing input schema: {name}");
+        }
+    }
+
+    #[test]
+    fn ping_and_unknown_tool_are_dispatched() {
+        let ping = call_tool(&json!({ "tool": "bitools_ping" }));
+        assert!(format!("{ping}").contains("ready"));
+        let unknown = call_tool(&json!({ "tool": "not_a_tool" }));
+        assert!(format!("{unknown}").contains("Unknown tool"));
     }
 }

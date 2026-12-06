@@ -88,6 +88,7 @@ export interface PluginState {
   filterValues: Record<string, string>;
   collapsedFolderIds: string[];
   refreshIntervalMs: number;
+  defaultQueryConnectionId?: string;
 }
 
 export interface DbConnection {

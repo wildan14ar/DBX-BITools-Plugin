@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { DragEvent, KeyboardEvent, ReactNode } from "react";
+import { TEMPLATES } from "../lib/templates";
 import type { Dashboard, Folder } from "../types";
 import {
   ChevronDownIcon,
@@ -31,6 +32,7 @@ interface SidebarProps {
   onExportDashboard: (dashboardId: string) => void;
   onAddPanel: () => void;
   onImportBackup: (file: File) => Promise<void>;
+  onAddTemplate: (dashboards: Dashboard[]) => void;
   onSelectDashboard: (id: string) => void;
   onAddDashboard: (folderId?: string) => void;
   onAddFolder: (parentId?: string) => void;
@@ -343,6 +345,14 @@ export default function Sidebar(props: SidebarProps) {
             <button type="button" onClick={() => { props.onAddDashboard(); setToolsOpen(false); }}><DashboardPlusIcon /> New dashboard</button>
             <button type="button" onClick={() => { props.onAddFolder(); setToolsOpen(false); }}><FolderPlusIcon /> New folder</button>
             <button type="button" onClick={() => { fileRef.current?.click(); setToolsOpen(false); }}><ImportIcon /> Import Dashboard</button>
+            <div className="tools-menu-label">From template</div>
+            {TEMPLATES.map((template) => (
+              <button
+                type="button"
+                key={template.name}
+                onClick={() => { props.onAddTemplate(template.dashboards); setToolsOpen(false); }}
+              ><DashboardIcon /> {template.name}</button>
+            ))}
           </div>
         )}
       </div>

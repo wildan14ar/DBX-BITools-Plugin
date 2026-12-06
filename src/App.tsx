@@ -48,6 +48,13 @@ export default function App() {
     if (w.notice) toast(w.notice, { id: "bitools-notice" });
   }, [w.notice]);
 
+  useEffect(() => {
+    const first = Object.entries(w.errors)[0];
+    if (!first) return;
+    const title = w.activeDashboard?.panels.find((panel) => panel.id === first[0])?.title || "Panel";
+    toast.error(`${title}: ${first[1]}`, { id: "bitools-panel-error" });
+  }, [w.errors, w.activeDashboard?.panels]);
+
   function renderPanel(panel: Panel) {
     return (
       <PanelCard
@@ -57,7 +64,6 @@ export default function App() {
         result={w.results[panel.id]}
         refreshTick={w.refreshTick}
         filterValues={w.filterValues}
-        error={w.errors[panel.id]}
         busy={w.busy[panel.id]}
         selected={w.selectedPanelId === panel.id}
         dragging={w.draggedId === panel.id}
@@ -142,6 +148,7 @@ export default function App() {
           onExportDashboard={handleExportDashboard}
         onAddPanel={w.addPanelFromMenu}
         onImportBackup={handleImport}
+        onAddTemplate={w.addTemplates}
         folders={w.folders}
         dashboards={w.dashboards}
         activeDashboardId={w.activeDashboardId}
@@ -278,6 +285,8 @@ export default function App() {
               result={inspectorPanel ? w.results[inspectorPanel.id] : undefined}
               refreshTick={w.refreshTick}
               filterValues={w.filterValues}
+              defaultConnectionId={w.defaultConnection}
+              onDefaultConnectionChange={w.setDefaultQueryConnection}
               onFilterValueChange={w.setFilterValue}
               onRefreshDatabases={w.refreshDatabases}
               onCreatePanel={w.createPanelFrom}

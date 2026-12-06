@@ -27,6 +27,7 @@ export function useDashboardWorkspace() {
   const [activeDashboardId, setActiveDashboardId] = useState("");
   const [selectedPanelId, setSelectedPanelId] = useState("");
   const [defaultConnection, setDefaultConnection] = useState("");
+  const [defaultQueryConnectionId, setDefaultQueryConnectionId] = useState("");
   const [connections, setConnections] = useState<DbConnection[]>([]);
   const [results, setResults] = useState<Record<string, QueryResult>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -67,6 +68,9 @@ export function useDashboardWorkspace() {
 
   function restoreFromStorage(saved: unknown, list: DbConnection[], first: string) {
     const state = normalizeState(saved) as PluginState;
+    const preferred = state.defaultQueryConnectionId && list.some((conn) => conn.id === state.defaultQueryConnectionId)
+      ? state.defaultQueryConnectionId
+      : first;
     const restored = state.dashboards.map((dashboard) => ({
       ...dashboard,
       panels: dashboard.panels.map((panel) => ({
@@ -74,9 +78,11 @@ export function useDashboardWorkspace() {
         connectionId:
           panel.connectionId && list.some((conn) => conn.id === panel.connectionId)
             ? panel.connectionId
-            : first,
+            : preferred,
       })),
     }));
+    setDefaultQueryConnectionId(preferred);
+    setDefaultConnection(preferred);
     setFolders(state.folders);
     setDashboards(restored);
     setFilterValues(state.filterValues);
@@ -154,6 +160,12 @@ export function useDashboardWorkspace() {
   }
 
   function toggleSidebar() { setSidebarOpen((value) => !value); }
+
+  function setDefaultQueryConnection(id: string) {
+    if (!connections.some((conn) => conn.id === id)) return;
+    setDefaultQueryConnectionId(id);
+    setDefaultConnection(id);
+  }
 
   function selectPanel(id: string) {
     setSelectedPanelId(id);
@@ -274,6 +286,7 @@ export function useDashboardWorkspace() {
         filterValues: incoming.filterValues,
         collapsedFolderIds: incoming.collapsedFolderIds,
         refreshIntervalMs: incoming.refreshIntervalMs,
+        defaultQueryConnectionId: incoming.defaultQueryConnectionId,
       });
     }
     setFolders(nextFolders);
@@ -322,6 +335,23 @@ export function useDashboardWorkspace() {
     }
     setLastCreated({ kind: "dashboard", id: dashboard.id, name: DEFAULT_TITLE });
     focusDashboard(dashboard.id);
+  }
+
+  function addTemplates(templates: Dashboard[]) {
+    if (!templates.length) return;
+    const stamp = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const copies = templates.map((template) => ({
+      ...template,
+      id: `dashboard-${stamp()}`,
+      panels: template.panels.map((panel) => ({
+        ...panel,
+        id: `panel-${stamp()}`,
+        connectionId: defaultConnection,
+      })),
+    }));
+    setDashboards((prev) => [...prev, ...copies]);
+    focusDashboard(copies[0].id);
+    setNotice("Template dashboard added.");
   }
 
   function addFolder(parentId = "") {
@@ -536,17 +566,17 @@ export function useDashboardWorkspace() {
       toast("Read-only queries need DBX 0.6+ (Host API 1.4).", { id: "dbx-data-api" });
       return;
     }
-    if (!panel.connectionId || !connections.some((conn) => conn.id === panel.connectionId)) {
-      setErrors((prev) => ({
-        ...prev,
-        [panel.id]: "Panel uses a plugin connection. Open a DB connection in DBX and reselect it, or recreate the panel.",
-      }));
+    const connectionId = connections.some((conn) => conn.id === panel.connectionId)
+      ? panel.connectionId
+      : defaultConnection;
+    if (!connectionId) {
+      setErrors((prev) => ({ ...prev, [panel.id]: "Select an open DBX connection first." }));
       return;
     }
     setBusy((prev) => ({ ...prev, [panel.id]: true }));
     try {
       const result = await host.queryData({
-        connectionId: panel.connectionId,
+        connectionId,
         database: panel.database || undefined,
         sql: renderSql(panel.sql, filterValues),
         maxRows: 200,
@@ -655,6 +685,7 @@ export function useDashboardWorkspace() {
   // Persist sidebar/create/rename/drag changes without needing Edit → Save.
   const stateKey = JSON.stringify({
     folders, dashboards, activeDashboardId, filterValues, collapsedFolderIds, refreshIntervalMs,
+    defaultQueryConnectionId,
   });
   useEffect(() => {
     if (!ready || editing) return;
@@ -696,6 +727,7 @@ export function useDashboardWorkspace() {
       filterValues,
       collapsedFolderIds,
       refreshIntervalMs,
+      defaultQueryConnectionId,
     });
     if (!silent) setNotice("Dashboards saved.");
   }
@@ -705,12 +737,13 @@ export function useDashboardWorkspace() {
     selectedPanelId, selectedPanel, selectedColumns, connections, results, errors, busy,
     sidebarOpen, toggleSidebar, lastCreated,
     editing, editorTarget, filterValues, collapsedFolderIds, refreshIntervalMs, setRefreshIntervalMs,
+    defaultConnection, setDefaultQueryConnection,
     databaseOptions, loadDatabases, refreshDatabases, refreshTick,
     notice, draggedId, dropTargetId,
     draggedFolderId, draggedDashboardId, folderDropId, dashboardDropId, rootDrop,
     selectPanel, editPanel, focusDashboard, goHome, startEdit, cancelEdit, saveEdit,
     cancelPanelEdit, savePanelEdit,
-    exportData, importData, addDashboard,
+    exportData, importData, addDashboard, addTemplates,
     addFolder, renameDashboard, deleteDashboard,
     renameFolder, deleteFolder, toggleFolder,
     add, addPanelFromMenu, createPanelFrom, removeSelected, removePanelById, setFilterValue, patchActive,

@@ -277,6 +277,8 @@ export function normalizeState(value: unknown): PluginState {
       raw.refreshIntervalMs > 0
         ? raw.refreshIntervalMs
         : 30000,
+    defaultQueryConnectionId:
+      typeof raw.defaultQueryConnectionId === "string" ? raw.defaultQueryConnectionId : undefined,
   };
 }
 

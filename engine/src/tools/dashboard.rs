@@ -37,6 +37,30 @@ pub fn get_dashboard(id: &str) -> Value {
     }
 }
 
+pub fn export_dashboard(args: &Value) -> Value {
+    let id = match required_str(args, "dashboardId") {
+        Ok(value) => value,
+        Err(error) => return tool_text(&error, true),
+    };
+    let state = read_raw();
+    let state = state.get("dashboard").unwrap_or(&state);
+    match dashboards(state).iter().find(|dashboard| dashboard.get("id").and_then(Value::as_str) == Some(id)) {
+        Some(dashboard) => tool_value(&json!({
+            "app": "io.github.wildan14ar.bitools",
+            "schemaVersion": 1,
+            "kind": "dashboard",
+            "folders": state.get("folders").cloned().unwrap_or_else(|| json!([])),
+            "dashboards": [dashboard],
+            "activeDashboardId": id,
+            "filterValues": state.get("filterValues").cloned().unwrap_or_else(|| json!({})),
+            "collapsedFolderIds": state.get("collapsedFolderIds").cloned().unwrap_or_else(|| json!([])),
+            "refreshIntervalMs": state.get("refreshIntervalMs").cloned().unwrap_or_else(|| json!(30000)),
+            "defaultQueryConnectionId": state.get("defaultQueryConnectionId").cloned(),
+        })),
+        None => tool_text(&format!("Dashboard not found: {id}"), true),
+    }
+}
+
 pub fn create_dashboard(args: &Value) -> Value {
     let title = match required_str(args, "title") {
         Ok(value) if value.len() <= 200 => value.to_string(),

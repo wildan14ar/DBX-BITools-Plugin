@@ -30,6 +30,7 @@ export function createBackup(state: PluginState, dashboardId?: string): string {
       filterValues: state.filterValues,
       collapsedFolderIds: state.collapsedFolderIds,
       refreshIntervalMs: state.refreshIntervalMs,
+      defaultQueryConnectionId: state.defaultQueryConnectionId,
     },
     null,
     2

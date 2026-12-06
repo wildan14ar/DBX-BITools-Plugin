@@ -28,6 +28,7 @@ body {
   .tools-menu { @apply absolute right-2 z-20 flex min-w-[160px] flex-col gap-0.5 rounded border p-1 shadow-lg; top: calc(100% - 2px); background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
   .tools-menu button { @apply flex items-center gap-2 rounded px-2 py-1.5 text-left text-[11px]; border: 0; background: transparent; color: var(--color-foreground); cursor: pointer; }
   .tools-menu button:hover { background: var(--dbx-bi-hover); }
+  .tools-menu-label { @apply px-2 pt-1 text-[10px] font-semibold uppercase; color: var(--color-muted-foreground); }
   .brand { @apply flex items-center gap-2 text-base font-bold; color: var(--color-primary, #2b6ef2); }
   .mark { @apply grid size-6 place-items-center rounded text-sm; border-radius: var(--radius-sm, 4px); background: var(--color-primary, #2b6ef2); color: var(--color-primary-foreground, #fff); }
   .root-zone { @apply flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-2 pt-3; }
