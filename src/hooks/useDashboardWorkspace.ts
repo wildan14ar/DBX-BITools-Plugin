@@ -77,7 +77,9 @@ export function useDashboardWorkspace() {
 
       let list: DbConnection[] = [];
       if (host.capabilities?.connectionsApi && host.getConnections) {
-        list = await host.getConnections();
+        list = (await host.getConnections()).filter(
+          (conn) => (conn.dbType ?? conn.dialect ?? "").toLowerCase() !== "plugin"
+        );
       }
       const fromContext = host.context?.connectionId;
       const first =

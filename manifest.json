@@ -3,7 +3,7 @@
   "manifest_version": 1,
   "id": "io.github.wildan14ar.bitools",
   "name": "BITools",
-  "version": "0.20.16",
+  "version": "0.20.18",
   "publisher": "wildan14ar",
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",

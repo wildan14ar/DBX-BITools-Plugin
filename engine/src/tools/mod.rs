@@ -45,15 +45,19 @@ pub fn mcp_tools() -> Value {
                     "dashboardId": { "type": "string" },
                     "chartType": { "type": "string", "enum": CHART_TYPES },
                     "title": { "type": "string" },
-                    "sql": { "type": "string" }
+                    "sql": { "type": "string" },
+                    "connectionId": { "type": "string" },
+                    "database": { "type": "string" }
                 }), json!(["dashboardId", "chartType"])),
-            write("bitools_update_panel", "Update a panel title, SQL, chart type or config.",
+            write("bitools_update_panel", "Update a panel title, SQL, chart type, connection or config.",
                 json!({
                     "dashboardId": { "type": "string" },
                     "panelId": { "type": "string" },
                     "title": { "type": "string" },
                     "sql": { "type": "string" },
                     "chartType": { "type": "string", "enum": CHART_TYPES },
+                    "connectionId": { "type": "string" },
+                    "database": { "type": "string" },
                     "config": { "type": "object" }
                 }), json!(["dashboardId", "panelId"])),
             write("bitools_delete_panel", "Delete one chart panel from a dashboard.",
