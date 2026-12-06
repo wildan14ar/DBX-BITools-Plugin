@@ -16,9 +16,10 @@ import "./styles.css";
 
 export default function App() {
   const w = useDashboardWorkspace();
-  const { width, containerRef, mounted } = useContainerWidth();
+  const { containerRef, mounted } = useContainerWidth();
   const contentRef = useRef<HTMLElement | null>(null);
   const [canvasHeight, setCanvasHeight] = useState(600);
+  const [gridWidth, setGridWidth] = useState(0);
 
   useEffect(() => {
     const node = contentRef.current;
@@ -29,18 +30,29 @@ export default function App() {
     return () => observer.disconnect();
   }, []);
 
-  const rowHeight = Math.max(32, Math.floor((canvasHeight - 12) / 12) - 12);
-  const maxRows = Math.max(4, Math.floor((canvasHeight - 12) / (rowHeight + 12)));
+  useEffect(() => {
+    const node = containerRef.current;
+    if (!node) return;
+    const observer = new ResizeObserver(() => setGridWidth(node.getBoundingClientRect().width));
+    observer.observe(node);
+    setGridWidth(node.getBoundingClientRect().width);
+    return () => observer.disconnect();
+  }, [containerRef, w.activeDashboard]);
+
+  const activePanels = w.activeDashboard?.panels;
+  // Scale row height to the occupied rows so panels fill the visible canvas.
+  const bottomRow = Math.max(1, ...(activePanels ?? []).map((panel) => Math.min(24, panel.y + panel.h)));
+  const rowHeight = Math.max(24, Math.floor((canvasHeight - (bottomRow - 1) * 12) / bottomRow));
   const gridLayout = useMemo(
-    () => (w.activeDashboard?.panels ?? []).map((panel) => ({
+    () => (activePanels ?? []).map((panel) => ({
       i: panel.id,
       x: panel.x,
-      y: Math.min(panel.y, Math.max(0, maxRows - 1)),
+      y: Math.min(panel.y, Math.max(0, 24 - panel.h)),
       w: panel.w,
-      h: Math.min(panel.h, maxRows),
+      h: Math.min(panel.h, 24),
       static: !w.editing,
     })),
-    [w.activeDashboard?.panels, w.editing, maxRows]
+    [activePanels, w.editing]
   );
 
   useEffect(() => {
@@ -242,8 +254,8 @@ export default function App() {
                     <GridLayout
                       className="layout"
                       layout={gridLayout}
-                      gridConfig={{ cols: 12, rowHeight, margin: [12, 12], maxRows }}
-                      width={width}
+                      gridConfig={{ cols: 12, rowHeight, margin: [12, 12] }}
+                      width={gridWidth}
                       dragConfig={{
                         enabled: w.editing,
                         bounded: false,

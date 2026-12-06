@@ -3,7 +3,7 @@
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "Center and fit the canvas to the viewport, hide the default chart editor until a panel is explicitly edited, and route all notices to top-center Sonner toasts.",
+  "releaseNotes": "Measure the grid width directly so panels never overflow the canvas horizontally; height may still scroll."
   "localizations": {
     "zh-CN": {
       "name": "BITools",

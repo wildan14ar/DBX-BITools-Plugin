@@ -125,11 +125,12 @@ export function useDashboardWorkspace() {
     const panels = activeDashboard.panels.map((panel) => {
       const item = byId.get(panel.id);
       if (!item) return panel;
+      const h = clamp(item.h, 1, 24);
       const next = {
         x: clamp(item.x, 0, 11),
-        y: clamp(item.y, 0, 23),
+        y: clamp(item.y, 0, 24 - h),
         w: clamp(item.w, 1, 12),
-        h: clamp(item.h, 1, 16),
+        h,
       };
       if (panel.x === next.x && panel.y === next.y && panel.w === next.w && panel.h === next.h) {
         return panel;

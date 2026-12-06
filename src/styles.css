@@ -107,7 +107,7 @@ body {
   .home-card h1 { @apply mb-2 text-xl font-bold; }
   .home-card p { @apply mb-5 text-[13px] leading-relaxed; color: var(--color-muted-foreground); }
 
-  .rgl-wrap { @apply relative mx-auto w-full max-w-[1400px] overflow-hidden; min-height: 0; }
+  .rgl-wrap { @apply relative mx-auto w-full overflow-hidden; min-height: 0; }
   .rgl-panel { @apply h-full w-full overflow-hidden; }
   .rgl-panel .card { @apply h-full min-h-0 overflow-hidden; }
   .rgl-panel .visual { @apply min-h-0 overflow-hidden; }
