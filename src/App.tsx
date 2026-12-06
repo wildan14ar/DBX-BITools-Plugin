@@ -228,7 +228,7 @@ export default function App() {
                     <GridLayout
                       className="layout"
                       layout={gridLayout}
-                      gridConfig={{ cols: 12, rowHeight: 56, margin: [12, 12] }}
+                      gridConfig={{ cols: 12, rowHeight: 56, margin: [12, 12], maxRows: 24 }}
                       width={width}
                       dragConfig={{
                         enabled: w.editing,

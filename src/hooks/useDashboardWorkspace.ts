@@ -118,13 +118,22 @@ export function useDashboardWorkspace() {
 
   function updateLayout(layout: ReadonlyArray<{ i: string; x: number; y: number; w: number; h: number }>) {
     if (!editing || !activeDashboard) return;
+    const clamp = (value: number, min: number, max: number) =>
+      Math.min(max, Math.max(min, Number.isFinite(value) ? Math.round(value) : min));
     const byId = new Map(layout.map((item) => [item.i, item]));
     const panels = activeDashboard.panels.map((panel) => {
       const item = byId.get(panel.id);
-      if (!item || (panel.x === item.x && panel.y === item.y && panel.w === item.w && panel.h === item.h)) {
+      if (!item) return panel;
+      const next = {
+        x: clamp(item.x, 0, 11),
+        y: clamp(item.y, 0, 23),
+        w: clamp(item.w, 1, 12),
+        h: clamp(item.h, 1, 16),
+      };
+      if (panel.x === next.x && panel.y === next.y && panel.w === next.w && panel.h === next.h) {
         return panel;
       }
-      return { ...panel, x: item.x, y: item.y, w: item.w, h: item.h };
+      return { ...panel, ...next };
     });
     if (panels.every((panel, index) => panel === activeDashboard.panels[index])) return;
     patchActive({ panels });

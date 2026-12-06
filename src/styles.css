@@ -107,9 +107,10 @@ body {
   .home-card h1 { @apply mb-2 text-xl font-bold; }
   .home-card p { @apply mb-5 text-[13px] leading-relaxed; color: var(--color-muted-foreground); }
 
-  .rgl-wrap { @apply w-full; min-height: 300px; }
-  .rgl-panel { @apply h-full w-full; }
-  .rgl-panel .card { @apply h-full min-h-0; }
+  .rgl-wrap { @apply relative w-full overflow-hidden; min-height: 0; }
+  .rgl-panel { @apply h-full w-full overflow-hidden; }
+  .rgl-panel .card { @apply h-full min-h-0 overflow-hidden; }
+  .rgl-panel .visual { @apply min-h-0 overflow-hidden; }
   .rgl-wrap .react-grid-item.react-grid-placeholder { @apply rounded-md; background: var(--color-primary, #2b6ef2); opacity: 0.15; }
   .rgl-wrap .react-resizable-handle { opacity: 0.45; }
   .rgl-wrap .react-grid-item:hover .react-resizable-handle { opacity: 1; }
