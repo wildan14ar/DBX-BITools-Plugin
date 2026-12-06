@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ChangeEvent } from "react";
 import { toPng } from "html-to-image";
 import { GridLayout, useContainerWidth } from "react-grid-layout";
@@ -17,18 +17,7 @@ import "./styles.css";
 export default function App() {
   const w = useDashboardWorkspace();
   const { containerRef, mounted } = useContainerWidth();
-  const contentRef = useRef<HTMLElement | null>(null);
-  const [canvasHeight, setCanvasHeight] = useState(600);
   const [gridWidth, setGridWidth] = useState(0);
-
-  useEffect(() => {
-    const node = contentRef.current;
-    if (!node) return;
-    const observer = new ResizeObserver(() => setCanvasHeight(node.clientHeight));
-    observer.observe(node);
-    setCanvasHeight(node.clientHeight);
-    return () => observer.disconnect();
-  }, []);
 
   useEffect(() => {
     const node = containerRef.current;
@@ -40,9 +29,7 @@ export default function App() {
   }, [containerRef, w.activeDashboard]);
 
   const activePanels = w.activeDashboard?.panels;
-  // Scale row height to the occupied rows so panels fill the visible canvas.
-  const bottomRow = Math.max(1, ...(activePanels ?? []).map((panel) => Math.min(24, panel.y + panel.h)));
-  const rowHeight = Math.max(24, Math.floor((canvasHeight - (bottomRow - 1) * 12) / bottomRow));
+  const inspectorPanel = w.editorTarget === "none" ? null : w.selectedPanel;
   const gridLayout = useMemo(
     () => (activePanels ?? []).map((panel) => ({
       i: panel.id,
@@ -232,7 +219,7 @@ export default function App() {
         </header>
 
         <div className="body">
-          <main className="content" ref={contentRef}>
+          <main className="content">
             {!w.activeDashboard ? (
               <section className="home">
                 <div className="home-card">
@@ -254,7 +241,7 @@ export default function App() {
                     <GridLayout
                       className="layout"
                       layout={gridLayout}
-                      gridConfig={{ cols: 12, rowHeight, margin: [12, 12] }}
+                      gridConfig={{ cols: 12, rowHeight: 56, margin: [12, 12] }}
                       width={gridWidth}
                       dragConfig={{
                         enabled: w.editing,
@@ -276,13 +263,13 @@ export default function App() {
             )}
           </main>
 
-          {w.activeDashboard && w.editing && w.editorTarget !== "none" && (
+          {w.activeDashboard && w.editing && (
             <Inspector
-              selectedPanel={w.selectedPanel}
+              selectedPanel={inspectorPanel}
               connections={w.connections}
               columns={w.selectedColumns}
-              databaseOptions={w.selectedPanel ? (w.databaseOptions[w.selectedPanel.connectionId] ?? []) : []}
-              result={w.selectedPanel ? w.results[w.selectedPanel.id] : undefined}
+              databaseOptions={inspectorPanel ? (w.databaseOptions[inspectorPanel.connectionId] ?? []) : []}
+              result={inspectorPanel ? w.results[inspectorPanel.id] : undefined}
               refreshTick={w.refreshTick}
               filterValues={w.filterValues}
               onFilterValueChange={w.setFilterValue}
