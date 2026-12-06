@@ -3,7 +3,7 @@
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "Add a persisted default query connection, dashboard templates in the sidebar, panel errors in Sonner, and an MCP export tool."
+  "releaseNotes": "Make root dashboard drag ordering work and remove the separate drag grip icon."
   "localizations": {
     "zh-CN": {
       "name": "BITools",

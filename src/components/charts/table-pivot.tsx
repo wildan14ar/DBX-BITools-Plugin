@@ -1,6 +1,7 @@
 import { aggregate } from "../../lib/chart";
 import type { PanelConfig, QueryResult } from "../../types";
 import { resultColumns, resultRows } from "../../lib/chart";
+import EmptyState from "./empty-state";
 
 const text = (value: unknown) => (value === null || value === undefined ? "" : String(value));
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -35,7 +36,7 @@ export function computePivot(
 }
 
 export default function PivotTable({ config, result }: { config: PanelConfig; result?: QueryResult }) {
-  if (!result) return <p className="bi-empty">No data</p>;
+  if (!result) return <EmptyState />;
   const view = computePivot(
     result,
     Number(config.pivotRowCol) || 0,

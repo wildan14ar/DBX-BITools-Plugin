@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { aggregate, resultColumns, resultRows } from "../../lib/chart";
 import type { PanelConfig, QueryResult } from "../../types";
+import EmptyState from "./empty-state";
 
 export default function KpiChart({ config, result }: { config: PanelConfig; result?: QueryResult }) {
   const rows = resultRows(result);
@@ -30,7 +31,7 @@ export default function KpiChart({ config, result }: { config: PanelConfig; resu
     };
   }, [value]);
 
-  if (value === null) return <p className="bi-empty">No data</p>;
+  if (value === null) return <EmptyState />;
 
   return (
     <div className="bi-kpi">

@@ -1,6 +1,7 @@
 import { buildChartOption, resultColumns, resultRows } from "../../lib/chart";
 import type { Panel, QueryResult } from "../../types";
 import EChart from "./echart";
+import EmptyState from "./empty-state";
 import FilterChart from "./filter-chart";
 import KpiChart from "./kpi-chart";
 import TableChart from "./table-chart";
@@ -40,6 +41,6 @@ export default function ChartVisual({
         />
       );
     default:
-      return option ? <EChart option={option} refreshTick={refreshTick} /> : <p className="bi-empty">No data</p>;
+      return option ? <EChart option={option} refreshTick={refreshTick} /> : <EmptyState />;
   }
 }

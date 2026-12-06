@@ -1,9 +1,10 @@
 import { resultColumns, resultRows } from "../../lib/chart";
 import type { PanelConfig, QueryResult } from "../../types";
+import EmptyState from "./empty-state";
 import PivotTable from "./table-pivot";
 
 export default function TableChart({ config, result }: { config: PanelConfig; result?: QueryResult }) {
-  if (!result) return <p className="bi-empty">No data</p>;
+  if (!result) return <EmptyState />;
   if (config.tableMode === "pivot") return <PivotTable config={config} result={result} />;
 
   const columns = resultColumns(result);

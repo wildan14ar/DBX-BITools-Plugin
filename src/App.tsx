@@ -32,17 +32,22 @@ export default function App() {
 
   const activePanels = w.activeDashboard?.panels;
   const inspectorPanel = w.editorTarget === "none" ? null : w.selectedPanel;
-  const gridLayout = useMemo(
-    () => (activePanels ?? []).map((panel) => ({
-      i: panel.id,
-      x: panel.x,
-      y: Math.min(panel.y, Math.max(0, 24 - panel.h)),
-      w: panel.w,
-      h: Math.min(panel.h, 24),
-      static: !w.editing,
-    })),
-    [activePanels, w.editing]
-  );
+  const gridLayout = useMemo(() => {
+    const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
+    return [...(activePanels ?? [])]
+      .sort((a, b) => a.y - b.y || a.x - b.x)
+      .map((panel) => {
+        const pw = Math.min(Math.max(panel.w, 1), 12);
+        const ph = Math.min(Math.max(panel.h, 1), 12);
+        const px = Math.min(Math.max(panel.x, 0), 12 - pw);
+        let py = 0;
+        while (placed.some((item) =>
+          py < item.y + item.h && py + ph > item.y && px < item.x + item.w && px + pw > item.x
+        )) py += 1;
+        placed.push({ x: px, y: py, w: pw, h: ph });
+        return { i: panel.id, x: px, y: py, w: pw, h: ph, static: !w.editing };
+      });
+  }, [activePanels, w.editing]);
 
   useEffect(() => {
     if (w.notice) toast(w.notice, { id: "bitools-notice" });

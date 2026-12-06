@@ -176,7 +176,6 @@ export default function Sidebar(props: SidebarProps) {
         onDrop={(event) => props.onDashboardDrop(event, dashboard.id)}
       >
         <span className="dash-icon"><DashboardIcon /></span>
-        <span className="side-grip" title="Drag to reorder">⋮⋮</span>
         {renameId === key ? (
           <input
             className="side-rename"
@@ -259,7 +258,6 @@ export default function Sidebar(props: SidebarProps) {
           }}
         >
           <span className="chev">{collapsed ? <ChevronRightIcon /> : <ChevronDownIcon />}</span>
-          <span className="side-grip" title="Drag to reorder or nest">⋮⋮</span>
           {renameId === key ? (
             <input
               className="side-rename"
@@ -318,7 +316,7 @@ export default function Sidebar(props: SidebarProps) {
   const rootNodes: RootNode[] = [
     ...foldersFor("").map((folder) => ({ kind: "folder" as const, order: folder.order, folder })),
     ...dashboardsFor("", false).map((dashboard) => ({ kind: "dashboard" as const, order: dashboard.order, dashboard })),
-  ].sort((a, b) => a.order - b.order);
+  ];
 
   return (
     <aside className={`sidebar${props.collapsed ? " collapsed" : ""}`} ref={rootRef}>

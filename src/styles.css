@@ -35,12 +35,11 @@ body {
   .root-zone.drop { @apply rounded; background: var(--color-info-bg, var(--color-accent)); }
   .folder { @apply mb-2; }
   .folder.drop { @apply rounded; background: var(--color-info-bg, var(--color-accent)); }
-  .folder-head, .dash-item { @apply relative flex h-[30px] w-full items-center gap-2 rounded pr-7 text-left text-xs font-normal; border: 0; background: transparent; color: inherit; font-family: inherit; cursor: pointer; padding-left: 8px; }
+  .folder-head, .dash-item { @apply relative flex h-[30px] w-full items-center gap-2 rounded pr-7 text-left text-xs font-normal; border: 0; background: transparent; color: inherit; font-family: inherit; cursor: grab; padding-left: 8px; }
+  .folder-head:active, .dash-item:active { cursor: grabbing; }
   .folder-head:hover, .dash-item:hover { background: var(--dbx-bi-hover); }
   .dash-item.active { background: var(--color-sidebar-accent, var(--color-accent)); color: var(--color-sidebar-accent-foreground, var(--color-foreground)); font-weight: 600; }
   .chev, .dash-icon { @apply grid w-3 shrink-0 place-items-center; color: var(--color-muted-foreground); }
-  .side-grip { @apply shrink-0 text-[10px] leading-none tracking-tighter; color: var(--color-muted-foreground); opacity: 0; transition: opacity 120ms ease; cursor: grab; }
-  .folder-head:hover .side-grip, .dash-item:hover .side-grip { opacity: 0.7; }
   .folder-name, .dash-name { @apply min-w-0 flex-1 truncate text-xs leading-none align-baseline; }
   .side-more { @apply absolute right-[5px] top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded border-0 bg-transparent text-sm; color: var(--color-muted-foreground); cursor: pointer; }
   .side-more:hover { background: var(--dbx-bi-hover); color: var(--color-foreground); }
@@ -125,9 +124,9 @@ body {
   .card.selected { border-color: var(--color-primary, #2b6ef2); }
   .card.dragging { @apply opacity-40; }
   .card.drop-target { @apply bg-[var(--color-accent,transparent)]; border-color: var(--color-info, var(--color-primary)); }
-  .card-head { @apply flex h-7 shrink-0 items-center gap-2 px-2; }
+  .card-head { @apply flex h-9 shrink-0 items-center gap-2 px-3 py-1; }
   .rgl-wrap .card-head { @apply cursor-grab; }
-  .card-head .bi-panel-title { @apply min-w-0 flex-1 truncate; }
+  .card-head .bi-panel-title { @apply m-0 min-w-0 flex-1 truncate; }
   .card-head .run-meta { @apply ml-auto shrink-0; }
   .grip { @apply text-[11px] tracking-tighter; color: var(--color-muted-foreground); }
   .icon-btn { @apply size-6 rounded border-0 bg-transparent text-base leading-none; color: var(--color-muted-foreground); cursor: pointer; }
@@ -188,7 +187,9 @@ body {
   }
   .bi-echart, .bi-kpi, .bi-text, .bi-filters { animation: bi-fade-in 320ms ease both; }
   .bi-table tbody tr { animation: bi-row-in 300ms ease both; }
-  .bi-empty { @apply text-xs; color: var(--color-muted-foreground); }
+  .bi-empty { @apply flex h-full min-h-0 w-full flex-col items-center justify-center gap-2 text-center; color: var(--color-muted-foreground); animation: bi-fade-in 320ms ease both; }
+  .bi-empty-icon { @apply grid size-9 place-items-center rounded-full border border-dashed opacity-70; }
+  .bi-empty-text { @apply text-xs font-medium tracking-wide; }
   .bi-panel-title { @apply mb-2; }
   .bi-echart { @apply h-full min-h-0 w-full; }
   .bi-text { @apply flex h-full min-h-full w-full flex-col leading-relaxed; }
