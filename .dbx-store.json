@@ -3,7 +3,7 @@
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "Hide Edit and Delete in view mode and add Download Image, XLSX and CSV to the panel menu."
+  "releaseNotes": "Text panels are now content-only: no connection, database or SQL fields and no query runs."
   "localizations": {
     "zh-CN": {
       "name": "BITools",

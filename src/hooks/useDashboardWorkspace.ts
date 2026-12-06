@@ -517,6 +517,11 @@ export function useDashboardWorkspace() {
   }
 
   async function runPanel(panel: Panel) {
+    if (panel.chartType === "text") {
+      setResults((prev) => { const next = { ...prev }; delete next[panel.id]; return next; });
+      setErrors((prev) => { const next = { ...prev }; delete next[panel.id]; return next; });
+      return;
+    }
     const host = window.dbxPlugin;
     setErrors((prev) => { const next = { ...prev }; delete next[panel.id]; return next; });
     setNotice("");

@@ -75,7 +75,7 @@ export default function PanelCard({
     .filter(Boolean).join(" ");
   const titlePosition = panel.config.titlePosition ?? "top";
   const titleEl = panel.chartType === "text" ? null : <PanelTitle title={panel.title} config={panel.config} />;
-  const metaEl = <><RunMeta result={result} />{busy && <span className="card-busy">…</span>}</>;
+  const metaEl = panel.chartType === "text" ? null : <><RunMeta result={result} />{busy && <span className="card-busy">…</span>}</>;
   const selectable = editable && !canvasGrid;
 
   function onHeaderKey(event: KeyboardEvent<HTMLDivElement>) {

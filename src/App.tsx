@@ -135,18 +135,6 @@ export default function App() {
   return (
     <div className="app">
       <Toaster position="top-center" theme="system" />
-      <header className="app-header">
-        <button
-          type="button"
-          className="app-brand"
-          aria-label="Home"
-          title="Home"
-          onClick={w.goHome}
-        >
-          <span className="mark"><BrandIcon size={16} /></span>
-          <span>BITools</span>
-        </button>
-      </header>
       <div className="app-body">
         <Sidebar
           collapsed={!w.sidebarOpen}

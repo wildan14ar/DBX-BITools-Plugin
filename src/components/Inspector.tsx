@@ -321,6 +321,8 @@ function ConfigFields({
         </Field>
       )}
 
+      {chartType !== "text" && (
+      <>
       <div className="inspector-divider" />
 
       <Field label="DBX connection">
@@ -365,6 +367,8 @@ function ConfigFields({
         <textarea rows={5} spellCheck={false} value={panel.sql} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => onPatch({ sql: e.currentTarget.value })} />
       </Field>
       <p className="bi-hint">Use <code>{'{{column}}'}</code>, <code>{'{{column_from}}'}</code> and <code>{'{{column_to}}'}</code> for filter values.</p>
+      </>
+      )}
     </>
   );
 }

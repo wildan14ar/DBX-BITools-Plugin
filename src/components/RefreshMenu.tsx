@@ -31,7 +31,8 @@ export default function RefreshMenu({
   const [open, setOpen] = useState(false);
   const [spinning, setSpinning] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const selected = panels.find((panel) => panel.id === selectedPanelId);
+  const refreshable = panels.filter((panel) => panel.chartType !== "text");
+  const selected = refreshable.find((panel) => panel.id === selectedPanelId);
 
   useEffect(() => {
     function onOutside(event: PointerEvent) {
@@ -92,7 +93,7 @@ export default function RefreshMenu({
               Selected panel
             </button>
           )}
-          {panels.map((panel) => (
+          {refreshable.map((panel) => (
             <button
               type="button"
               key={panel.id}
