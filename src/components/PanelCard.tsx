@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { DragEvent, KeyboardEvent } from "react";
+import type { DataFormat } from "../lib/export-data";
 import type { Panel, QueryResult } from "../types";
 import ChartVisual from "./charts/chart-visual";
 import PanelTitle from "./charts/panel-title";
 import RunMeta from "./charts/run-meta";
-import { ImageDownIcon, MoreVertical, PencilIcon, TrashIcon } from "./icons";
+import { ExportIcon, ImageDownIcon, MoreVertical, PencilIcon, TrashIcon } from "./icons";
 
 interface PanelCardProps {
   panel: Panel;
@@ -23,6 +24,7 @@ interface PanelCardProps {
   onEdit: () => void;
   onDelete: () => void;
   onDownload: () => void;
+  onDownloadData: (format: DataFormat) => void;
   onDragStart: (event: DragEvent<HTMLDivElement>) => void;
   onDragOver: (event: DragEvent<HTMLElement>) => void;
   onDrop: (event: DragEvent<HTMLElement>) => void;
@@ -46,6 +48,7 @@ export default function PanelCard({
   onEdit,
   onDelete,
   onDownload,
+  onDownloadData,
   onDragStart,
   onDragOver,
   onDrop,
@@ -118,9 +121,11 @@ export default function PanelCard({
         ><MoreVertical /></button>
         {menuOpen && (
           <div className="card-menu-list">
-            <button type="button" onClick={() => { setMenuOpen(false); onEdit(); }}><PencilIcon /> Edit</button>
+            {editable && <button type="button" onClick={() => { setMenuOpen(false); onEdit(); }}><PencilIcon /> Edit</button>}
             <button type="button" onClick={() => { setMenuOpen(false); onDownload(); }}><ImageDownIcon /> Download Image</button>
-            <button type="button" onClick={() => { setMenuOpen(false); onDelete(); }}><TrashIcon /> Delete</button>
+            <button type="button" onClick={() => { setMenuOpen(false); onDownloadData("xlsx"); }}><ExportIcon /> Download XLSX</button>
+            <button type="button" onClick={() => { setMenuOpen(false); onDownloadData("csv"); }}><ExportIcon /> Download CSV</button>
+            {editable && <button type="button" onClick={() => { setMenuOpen(false); onDelete(); }}><TrashIcon /> Delete</button>}
           </div>
         )}
       </div>

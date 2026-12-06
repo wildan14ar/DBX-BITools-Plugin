@@ -3,7 +3,7 @@
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "Keep the chart config panel visible in edit mode as a create/new-chart form when no panel is being edited."
+  "releaseNotes": "Hide Edit and Delete in view mode and add Download Image, XLSX and CSV to the panel menu."
   "localizations": {
     "zh-CN": {
       "name": "BITools",

@@ -11,6 +11,8 @@ import PanelCard from "./components/PanelCard";
 import RefreshMenu from "./components/RefreshMenu";
 import Sidebar from "./components/Sidebar";
 import { useDashboardWorkspace } from "./hooks/useDashboardWorkspace";
+import { dataFile, resultTable } from "./lib/export-data";
+import type { DataFormat } from "./lib/export-data";
 import type { Panel } from "./types";
 import "./styles.css";
 
@@ -65,6 +67,7 @@ export default function App() {
         onEdit={() => w.editPanel(panel.id)}
         onDelete={() => w.removePanelById(panel)}
         onDownload={() => void handleDownloadPanel(panel)}
+        onDownloadData={(format) => handleDownloadData(panel, format)}
         onDragStart={(event) => w.dragStart(event, panel.id)}
         onDragOver={(event) => w.dragOver(event, panel.id)}
         onDrop={(event) => w.drop(event, panel.id)}
@@ -105,6 +108,21 @@ export default function App() {
         // try the next capture strategy
       }
     }
+  }
+
+  function handleDownloadData(panel: Panel, format: DataFormat) {
+    const table = resultTable(w.results[panel.id]);
+    if (!table.length) {
+      toast("No data to download yet.", { id: "bitools-notice" });
+      return;
+    }
+    const url = URL.createObjectURL(dataFile(table, format));
+    const slug = panel.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "panel";
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${slug}.${format}`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   function downloadJsonFileUrl(url: string, name: string) {
