@@ -6,6 +6,15 @@ export type ChartType =
   | "line"
   | "area"
   | "pie"
+  | "combo"
+  | "scatter"
+  | "gauge"
+  | "funnel"
+  | "treemap"
+  | "waterfall"
+  | "heatmap"
+  | "histogram"
+  | "progress"
   | "filter";
 
 export type Aggregation = "sum" | "avg" | "count" | "min" | "max";
@@ -43,6 +52,19 @@ export interface PanelConfig {
   donutThickness?: number;
   lineFill?: boolean;
   barOrientation?: string;
+  seriesColumn?: number;
+  stacked?: boolean;
+  barColumn?: number;
+  lineColumn?: number;
+  secondaryAxis?: boolean;
+  sizeColumn?: number;
+  colorColumn?: number;
+  thresholds?: Array<{ value: number; color: string }>;
+  valueColumn?: number;
+  targetColumn?: number;
+  min?: number;
+  max?: number;
+  bins?: number;
   filters?: PanelFilterDef[];
   titlePosition?: string;
   titleAlign?: string;

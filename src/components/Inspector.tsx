@@ -16,7 +16,10 @@ import { ColorField, Field, RangeField, Segmented } from "./editor/controls";
 
 const CHART_LABELS: Record<ChartType, string> = {
   text: "Text", kpi: "KPI", table: "Table", bar: "Bar",
-  line: "Line", area: "Area", pie: "Pie", filter: "Filter",
+  line: "Line", area: "Area", pie: "Pie",
+  combo: "Combo", scatter: "Scatter", gauge: "Gauge", funnel: "Funnel",
+  treemap: "Treemap", waterfall: "Waterfall", heatmap: "Heatmap",
+  histogram: "Histogram", progress: "Progress", filter: "Filter",
 };
 const LEVELS = ["p", "h1", "h2", "h3", "h4", "h5", "h6"] as const;
 const ALIGNMENTS = [
@@ -44,16 +47,18 @@ interface InspectorProps {
 }
 
 function ColumnSelect({
-  columns, value, onChange, label,
+  columns, value, onChange, label, allowNone,
 }: {
   columns: string[];
   value: number;
   onChange: (index: number) => void;
   label: string;
+  allowNone?: boolean;
 }) {
   return (
     <Field label={label}>
       <select value={value} onChange={(event: ChangeEvent<HTMLSelectElement>) => onChange(Number(event.currentTarget.value))}>
+        {allowNone && <option value={-1}>None</option>}
         {columns.length === 0 && <option value={value}>Run query to load columns</option>}
         {columns.map((name, index) => <option key={`${name}-${index}`} value={index}>{name || `Column ${index + 1}`}</option>)}
       </select>
@@ -261,6 +266,16 @@ function ConfigFields({
               <Segmented value={config.lineFill ? "area" : "line"} onChange={(value) => patchConfig({ lineFill: value === "area" })} options={[{ value: "line", label: "Line" }, { value: "area", label: "Area" }]} />
             </Field>
           )}
+          <Field label="Stacking">
+            <Segmented
+              value={config.stacked ? "stacked" : "single"}
+              onChange={(value) => patchConfig({ stacked: value === "stacked" })}
+              options={[{ value: "single", label: "Single" }, { value: "stacked", label: "Stacked" }]}
+            />
+          </Field>
+          {config.stacked && (
+            <ColumnSelect columns={columns} value={config.seriesColumn ?? 2} onChange={(value) => patchConfig({ seriesColumn: value })} label="Series" />
+          )}
         </>
       )}
 
@@ -271,6 +286,76 @@ function ConfigFields({
           <Field label="Style">
             <Segmented value={config.pieMode ?? "donut"} onChange={(value) => patchConfig({ pieMode: value })} options={[{ value: "donut", label: "Donut" }, { value: "pie", label: "Full Pie" }]} />
             <RangeField value={config.donutThickness ?? 45} onChange={(value) => patchConfig({ donutThickness: value })} min={10} max={80} step={1} suffix="%" />
+          </Field>
+        </>
+      )}
+
+      {chartType === "combo" && (
+        <>
+          <ColumnSelect columns={columns} value={config.xColumn ?? 0} onChange={(value) => patchConfig({ xColumn: value })} label="Category" />
+          <ColumnSelect columns={columns} value={config.barColumn ?? 1} onChange={(value) => patchConfig({ barColumn: value })} label="Bar value" />
+          <ColumnSelect columns={columns} value={config.lineColumn ?? 2} onChange={(value) => patchConfig({ lineColumn: value })} label="Line value" />
+          <Field label="Secondary axis">
+            <Segmented
+              value={config.secondaryAxis !== false ? "on" : "off"}
+              onChange={(value) => patchConfig({ secondaryAxis: value === "on" })}
+              options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]}
+            />
+          </Field>
+        </>
+      )}
+
+      {chartType === "scatter" && (
+        <>
+          <ColumnSelect columns={columns} value={config.xColumn ?? 0} onChange={(value) => patchConfig({ xColumn: value })} label="X-Axis" />
+          <ColumnSelect columns={columns} value={config.yColumn ?? 1} onChange={(value) => patchConfig({ yColumn: value })} label="Y-Axis" />
+          <ColumnSelect columns={columns} value={config.sizeColumn ?? -1} onChange={(value) => patchConfig({ sizeColumn: value })} label="Size" allowNone />
+          <ColumnSelect columns={columns} value={config.colorColumn ?? -1} onChange={(value) => patchConfig({ colorColumn: value })} label="Color group" allowNone />
+        </>
+      )}
+
+      {(chartType === "funnel" || chartType === "treemap" || chartType === "waterfall") && (
+        <>
+          <ColumnSelect columns={columns} value={config.xColumn ?? 0} onChange={(value) => patchConfig({ xColumn: value })} label="Label" />
+          <ColumnSelect columns={columns} value={config.yColumn ?? 1} onChange={(value) => patchConfig({ yColumn: value })} label="Value" />
+        </>
+      )}
+
+      {chartType === "heatmap" && (
+        <>
+          <ColumnSelect columns={columns} value={config.xColumn ?? 0} onChange={(value) => patchConfig({ xColumn: value })} label="X-Axis" />
+          <ColumnSelect columns={columns} value={config.yColumn ?? 1} onChange={(value) => patchConfig({ yColumn: value })} label="Y-Axis" />
+          <ColumnSelect columns={columns} value={config.valueColumn ?? 2} onChange={(value) => patchConfig({ valueColumn: value })} label="Heat value" />
+        </>
+      )}
+
+      {chartType === "histogram" && (
+        <>
+          <ColumnSelect columns={columns} value={config.valueColumn ?? 0} onChange={(value) => patchConfig({ valueColumn: value })} label="Value" />
+          <Field label="Bins">
+            <input type="number" min={2} max={50} value={config.bins ?? 10} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ bins: Math.max(2, Math.min(50, Number(e.currentTarget.value) || 10)) })} />
+          </Field>
+        </>
+      )}
+
+      {chartType === "gauge" && (
+        <>
+          <ColumnSelect columns={columns} value={config.valueColumn ?? 0} onChange={(value) => patchConfig({ valueColumn: value })} label="Value" />
+          <Field label="Min">
+            <input type="number" value={config.min ?? 0} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ min: Number(e.currentTarget.value) || 0 })} />
+          </Field>
+          <Field label="Max">
+            <input type="number" value={config.max ?? 100} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ max: Number(e.currentTarget.value) || 100 })} />
+          </Field>
+        </>
+      )}
+
+      {chartType === "progress" && (
+        <>
+          <ColumnSelect columns={columns} value={config.valueColumn ?? 0} onChange={(value) => patchConfig({ valueColumn: value })} label="Value" />
+          <ColumnSelect columns={columns} value={config.targetColumn ?? 1} onChange={(value) => patchConfig({ targetColumn: value })} label="Target" />
+          <Field label="Max">
+            <input type="number" value={config.max ?? 100} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ max: Number(e.currentTarget.value) || 100 })} />
           </Field>
         </>
       )}

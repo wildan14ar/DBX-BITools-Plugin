@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "bitools-engine"
-version = "0.20.35"
+version = "0.20.37"
 dependencies = [
  "dbx-plugin-sdk",
  "serde_json",

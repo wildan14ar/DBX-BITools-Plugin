@@ -1,10 +1,30 @@
 import { useEffect, useRef } from "react";
 import * as echarts from "echarts/core";
-import { BarChart as EBar, LineChart as ELine, PieChart as EPie } from "echarts/charts";
-import { GridComponent, TitleComponent, TooltipComponent } from "echarts/components";
+import {
+  BarChart as EBar,
+  FunnelChart,
+  GaugeChart,
+  HeatmapChart,
+  LineChart as ELine,
+  PieChart as EPie,
+  ScatterChart,
+  TreemapChart,
+} from "echarts/charts";
+import {
+  GridComponent,
+  LegendComponent,
+  MarkLineComponent,
+  TitleComponent,
+  TooltipComponent,
+  VisualMapComponent,
+} from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 
-echarts.use([EBar, ELine, EPie, GridComponent, TitleComponent, TooltipComponent, CanvasRenderer]);
+echarts.use([
+  EBar, ELine, EPie, ScatterChart, GaugeChart, FunnelChart, TreemapChart, HeatmapChart,
+  GridComponent, TitleComponent, TooltipComponent, LegendComponent, VisualMapComponent, MarkLineComponent,
+  CanvasRenderer,
+]);
 
 export default function EChart({ option }: { option: Record<string, unknown> }) {
   const element = useRef<HTMLDivElement | null>(null);

@@ -8,7 +8,10 @@ import KpiChart from "./kpi-chart";
 import TableChart from "./table-chart";
 import TextChart from "./text-chart";
 
-const CHART_TYPES_WITH_DATA = ["bar", "line", "area", "pie"];
+const CHART_TYPES_WITH_DATA = [
+  "bar", "line", "area", "pie", "combo", "scatter", "gauge",
+  "funnel", "treemap", "waterfall", "heatmap", "histogram", "progress",
+];
 
 export default function ChartVisual({
   panel,

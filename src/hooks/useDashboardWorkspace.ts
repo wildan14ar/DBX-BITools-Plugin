@@ -356,23 +356,6 @@ export function useDashboardWorkspace() {
     focusDashboard(dashboard.id);
   }
 
-  function addTemplates(templates: Dashboard[]) {
-    if (!templates.length) return;
-    const stamp = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const copies = templates.map((template) => ({
-      ...template,
-      id: `dashboard-${stamp()}`,
-      panels: template.panels.map((panel) => ({
-        ...panel,
-        id: `panel-${stamp()}`,
-        connectionId: defaultConnection,
-      })),
-    }));
-    setDashboards((prev) => [...prev, ...copies]);
-    focusDashboard(copies[0].id);
-    setNotice("Template dashboard added.");
-  }
-
   function addFolder(parentId = "") {
     const folder = createFolder("New folder", parentId, nextOrder());
     setFolders((prev) => [...prev, folder]);
@@ -815,7 +798,7 @@ export function useDashboardWorkspace() {
     draggedFolderId, draggedDashboardId, folderDropId, dashboardDropId, rootDrop, dropInside,
     selectPanel, editPanel, focusDashboard, goHome, startEdit, cancelEdit, saveEdit,
     cancelPanelEdit, savePanelEdit,
-    exportData, importData, addDashboard, addTemplates,
+    exportData, importData, addDashboard,
     addFolder, renameDashboard, deleteDashboard,
     renameFolder, deleteFolder, toggleFolder,
     add, addPanelFromMenu, createPanelFrom, removeSelected, removePanelById, setFilterValue, patchActive,

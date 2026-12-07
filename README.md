@@ -25,7 +25,7 @@ BITools is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds 
 ## ✨ Features
 
 - 📊 **Multiple dashboards** at the root or inside a folder tree. Folders support rename, delete, subfolders, and drag-to-nest with cycle protection.
-- 📈 **9 chart types** ported from Dashboard-BITools: Text, KPI, Table, Pivot, Bar, Line, Area, Pie, and Filter.
+- 📈 **17 chart types**: Text, KPI, Table (plain/pivot), Bar, Line, Area, Pie, Combo (bar + line, dual axis), Scatter, Gauge, Funnel, Treemap, Waterfall, Heatmap, Histogram, Progress (value vs target), and Filter. Bar/Line/Area support stacking by a series column.
 - 🧱 **12-column canvas** with `react-grid-layout` — drag and resize panels in edit mode; view mode keeps the same static layout.
 - ⚙️ **Inspector** with chart type, axes, aggregation, styles, title styling, padding, pivot settings, connection and database pickers, and read-only SQL.
 - 🔌 **Host-powered data**: `host.connections:read` lists connections; `queryData()` runs SQL. Filter values are escaped into `{{column}}` placeholders.

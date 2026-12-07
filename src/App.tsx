@@ -169,7 +169,6 @@ export default function App() {
           onExportDashboard={handleExportDashboard}
         onAddPanel={w.addPanelFromMenu}
         onImportBackup={handleImport}
-        onAddTemplate={w.addTemplates}
         folders={w.folders}
         dashboards={w.dashboards}
         activeDashboardId={w.activeDashboardId}

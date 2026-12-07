@@ -3,7 +3,11 @@ use serde_json::{json, Value};
 use crate::core::storage::{find_dashboard_mut, mutate_state, uid};
 use crate::core::util::{arg_i64, optional_str, required_str, tool_text, tool_value};
 
-const CHART_TYPES: &[&str] = &["text", "kpi", "table", "bar", "line", "area", "pie", "filter"];
+const CHART_TYPES: &[&str] = &[
+    "text", "kpi", "table", "bar", "line", "area", "pie",
+    "combo", "scatter", "gauge", "funnel", "treemap", "waterfall",
+    "heatmap", "histogram", "progress", "filter",
+];
 
 fn default_config(chart_type: &str) -> Value {
     match chart_type {
@@ -18,6 +22,13 @@ fn default_config(chart_type: &str) -> Value {
             "padding": 4, "titlePosition": "top",
         }),
         "filter" => json!({ "filters": [], "padding": 4, "titlePosition": "top" }),
+        "combo" => json!({ "xColumn": 0, "barColumn": 1, "lineColumn": 2, "secondaryAxis": true, "padding": 4, "titlePosition": "top" }),
+        "scatter" => json!({ "xColumn": 0, "yColumn": 1, "padding": 4, "titlePosition": "top" }),
+        "gauge" => json!({ "valueColumn": 0, "min": 0, "max": 100, "padding": 4, "titlePosition": "top" }),
+        "funnel" | "treemap" | "waterfall" => json!({ "xColumn": 0, "yColumn": 1, "padding": 4, "titlePosition": "top" }),
+        "heatmap" => json!({ "xColumn": 0, "yColumn": 1, "valueColumn": 2, "padding": 4, "titlePosition": "top" }),
+        "histogram" => json!({ "valueColumn": 0, "bins": 10, "padding": 4, "titlePosition": "top" }),
+        "progress" => json!({ "valueColumn": 0, "targetColumn": 1, "max": 100, "padding": 4, "titlePosition": "top" }),
         _ => json!({}),
     }
 }
@@ -189,5 +200,8 @@ mod tests {
         assert_eq!(default_config("filter")["filters"], json!([]));
         assert!(default_config("line").get("lineFill").is_some());
         assert!(default_config("bar").get("titlePosition").is_some());
+        assert_eq!(default_config("combo")["secondaryAxis"], json!(true));
+        assert_eq!(default_config("heatmap")["valueColumn"], json!(2));
+        assert_eq!(default_config("progress")["targetColumn"], json!(1));
     }
 }

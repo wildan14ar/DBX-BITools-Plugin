@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { buildChartOption, pageSlice } from "../src/lib/chart";
-import type { QueryResult } from "../src/types";
+import type { ChartType, PanelConfig, QueryResult } from "../src/types";
 
 const result: QueryResult = {
   columns: [{ name: "month", dataType: "text" }, { name: "value", dataType: "int8" }],
@@ -24,6 +24,36 @@ test("builds line, area and pie options", () => {
 
 test("returns null without rows", () => {
   expect(buildChartOption({}, "bar", undefined)).toBeNull();
+});
+
+const multi: QueryResult = {
+  columns: [{ name: "label" }, { name: "value" }, { name: "series" }],
+  rows: [["A", 10, 5], ["B", 20, 7], ["A", 5, 3]],
+};
+
+test("stacks bar charts by series column", () => {
+  const option = buildChartOption({ xColumn: 0, yColumn: 1, seriesColumn: 2, stacked: true }, "bar", multi);
+  expect(option?.series).toHaveLength(3);
+  expect(JSON.stringify(option)).toContain('"stack":"total"');
+});
+
+test("builds every additional chart type", () => {
+  const cases: Array<[ChartType, PanelConfig, string]> = [
+    ["combo", { xColumn: 0, barColumn: 1, lineColumn: 2 }, '"type":"line"'],
+    ["scatter", { xColumn: 0, yColumn: 1 }, '"type":"scatter"'],
+    ["gauge", { valueColumn: 0 }, '"type":"gauge"'],
+    ["funnel", { xColumn: 0, yColumn: 1 }, '"type":"funnel"'],
+    ["treemap", { xColumn: 0, yColumn: 1 }, '"type":"treemap"'],
+    ["waterfall", { xColumn: 0, yColumn: 1 }, '"stack":"total"'],
+    ["heatmap", { xColumn: 0, yColumn: 1, valueColumn: 2 }, '"type":"heatmap"'],
+    ["histogram", { valueColumn: 0, bins: 3 }, '"type":"bar"'],
+    ["progress", { valueColumn: 0, targetColumn: 1 }, '"markLine"'],
+  ];
+  for (const [type, config, needle] of cases) {
+    const option = buildChartOption(config, type, multi);
+    expect(option, type).toBeTruthy();
+    expect(JSON.stringify(option), type).toContain(needle);
+  }
 });
 
 test("slices rows into pages and clamps out-of-range pages", () => {

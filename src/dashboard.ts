@@ -18,6 +18,15 @@ export const CHART_TYPES: ChartType[] = [
   "line",
   "area",
   "pie",
+  "combo",
+  "scatter",
+  "gauge",
+  "funnel",
+  "treemap",
+  "waterfall",
+  "heatmap",
+  "histogram",
+  "progress",
   "filter",
 ];
 export const DEFAULT_TITLE = "Untitled dashboard";
@@ -32,6 +41,15 @@ const SAMPLE_SQL: Record<ChartType, string> = {
   line: "SELECT 'Jan' AS month, 12 AS value UNION ALL SELECT 'Feb', 19",
   area: "SELECT 'Jan' AS month, 12 AS value UNION ALL SELECT 'Feb', 19",
   pie: "SELECT 'paid' AS label, 1204 AS value UNION ALL SELECT 'refunded', 37",
+  combo: "SELECT 'Jan' AS month, 12 AS actual, 10 AS target UNION ALL SELECT 'Feb', 19, 20",
+  scatter: "SELECT 12 AS x, 19 AS y UNION ALL SELECT 19, 27",
+  gauge: "SELECT 78 AS value",
+  funnel: "SELECT 'Visit' AS step, 1000 AS n UNION ALL SELECT 'Signup', 420",
+  treemap: "SELECT 'Paid' AS label, 1204 AS value UNION ALL SELECT 'Refunded', 37",
+  waterfall: "SELECT 'Start' AS step, 100 AS delta UNION ALL SELECT 'Sales', 45",
+  heatmap: "SELECT 'Mon' AS day, 'A' AS team, 5 AS n UNION ALL SELECT 'Mon', 'B', 8",
+  histogram: "SELECT 12 AS value UNION ALL SELECT 19 UNION ALL SELECT 27",
+  progress: "SELECT 78 AS value, 100 AS target",
   filter: "SELECT 1 AS value",
 };
 
@@ -63,6 +81,22 @@ export function defaultConfig(chartType: ChartType): PanelConfig {
     case "line":
     case "area":
       return { xColumn: 0, yColumn: 1, yAgg: "sum", lineFill: false, padding: 4, titlePosition: "top" };
+    case "combo":
+      return { xColumn: 0, barColumn: 1, lineColumn: 2, secondaryAxis: true, padding: 4, titlePosition: "top" };
+    case "scatter":
+      return { xColumn: 0, yColumn: 1, padding: 4, titlePosition: "top" };
+    case "gauge":
+      return { valueColumn: 0, min: 0, max: 100, padding: 4, titlePosition: "top" };
+    case "funnel":
+    case "treemap":
+    case "waterfall":
+      return { xColumn: 0, yColumn: 1, padding: 4, titlePosition: "top" };
+    case "heatmap":
+      return { xColumn: 0, yColumn: 1, valueColumn: 2, padding: 4, titlePosition: "top" };
+    case "histogram":
+      return { valueColumn: 0, bins: 10, padding: 4, titlePosition: "top" };
+    case "progress":
+      return { valueColumn: 0, targetColumn: 1, max: 100, padding: 4, titlePosition: "top" };
     default:
       return { xColumn: 0, yColumn: 1, yAgg: "sum", barOrientation: "vertical", padding: 4, titlePosition: "top" };
   }
