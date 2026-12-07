@@ -12,7 +12,7 @@ const source = normalizeState({
     { id: "d2", title: "Cost", folderId: "f2", order: 3, panels: [] },
   ],
   activeDashboardId: "d1",
-  filterValues: { status: "paid" },
+  filterValues: { d1: { status: "paid" }, d2: { status: "unpaid" } },
   collapsedFolderIds: [],
   refreshIntervalMs: 10000,
 });
@@ -22,7 +22,8 @@ test("exports only the selected dashboard", () => {
   expect(parsed?.kind).toBe("dashboard");
   expect(parsed?.state.dashboards).toHaveLength(1);
   expect(parsed?.state.dashboards[0].title).toBe("Cost");
-  expect(parsed?.state.filterValues.status).toBe("paid");
+  expect(parsed?.state.filterValues.d1).toEqual({ status: "paid" });
+  expect(parsed?.state.filterValues.d2).toEqual({ status: "unpaid" });
   expect(parsed?.state.refreshIntervalMs).toBe(10000);
 });
 

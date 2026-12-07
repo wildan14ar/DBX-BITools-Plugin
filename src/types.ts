@@ -11,8 +11,13 @@ export type ChartType =
 export type Aggregation = "sum" | "avg" | "count" | "min" | "max";
 
 export interface PanelFilterDef {
+  /** Placeholder/storage key. Legacy filters only had `column`. */
+  key?: string;
+  /** Column used to derive enum options when `options` is empty. */
   column: string;
+  label?: string;
   type: "date_range" | "enum";
+  options?: string[];
 }
 
 export interface PanelConfig {
@@ -86,7 +91,7 @@ export interface PluginState {
   folders: Folder[];
   dashboards: Dashboard[];
   activeDashboardId: string;
-  filterValues: Record<string, string>;
+  filterValues: Record<string, Record<string, string>>;
   collapsedFolderIds: string[];
   refreshIntervalMs: number;
   defaultQueryConnectionId?: string;

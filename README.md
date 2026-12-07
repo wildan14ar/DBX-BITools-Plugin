@@ -108,7 +108,7 @@ State lives in `host.storage` under key `dashboard`, at `plugin-data/io.github.w
 | Access | Tools |
 | --- | --- |
 | Read-only | `bitools_ping`, `bitools_connection_info`, `bitools_list_dashboards`, `bitools_get_dashboard`, `bitools_list_folders`, `bitools_get_settings` |
-| Needs approval | `bitools_create_dashboard`, `bitools_rename_dashboard`, `bitools_delete_dashboard`, `bitools_add_panel`, `bitools_update_panel`, `bitools_delete_panel`, `bitools_set_panel_layout`, `bitools_reorder_panels`, `bitools_create_folder`, `bitools_rename_folder`, `bitools_delete_folder`, `bitools_move_dashboard`, `bitools_set_filter_value`, `bitools_set_refresh_interval`, `bitools_set_folder_collapsed` |
+| Needs approval | `bitools_create_dashboard`, `bitools_rename_dashboard`, `bitools_delete_dashboard`, `bitools_add_panel`, `bitools_update_panel`, `bitools_delete_panel`, `bitools_set_panel_layout`, `bitools_reorder_panels`, `bitools_create_folder`, `bitools_rename_folder`, `bitools_delete_folder`, `bitools_move_dashboard`, `bitools_set_filter_value`, `bitools_set_filter_values`, `bitools_clear_filters`, `bitools_set_refresh_interval`, `bitools_set_folder_collapsed` |
 
 Enable **Plugin Center → Installed → Built-in AI tools**, create and open a **BITools** connection, attach it to the conversation, and enable the plugin toolset in **Settings → MCP → Capabilities**.
 
@@ -119,6 +119,20 @@ Write tools stay hidden until they are approved in **Settings → MCP → Capabi
 `connectionId` is a DBX *host-bound argument*: MCP cannot choose a database connection for a panel — the host always injects the bound plugin connection. To target a specific DB, pass `targetConnection` with the connection **name** (for example `Warehouse`) to `add_panel` / `update_panel`, plus `database` for the schema. The workbench resolves the name to the saved connection at load and query time; without it, panels fall back to the default query connection. You can also change the connection and database in the Inspector — the database list reloads as soon as the connection changes.
 
 Tool writes change plugin storage directly. The workbench polls storage 4×/second, so the sidebar updates without a manual reload; polling is skipped while Edit mode is active. Panels created by `add_panel` use the same complete config defaults as the workbench, and `add_panel` accepts a `config` object to set chart options (table mode, axes, pivot columns, title styling, etc.). Older/incomplete panel configs are filled from those defaults when the workbench loads.
+
+## 🔎 Dashboard filters
+
+Add a `filter` panel, then define filters in its Inspector config: `key`, `label`, `column`, `type` (`enum` or `date_range`) and optional static `options`. Values are stored per dashboard.
+
+Filters are **injected automatically** into every non-filter panel whose SQL references the filter's `column`: an enum becomes `column = 'value'`, a date range adds `>=` / `<=`. The condition is inserted before `GROUP BY` / `ORDER BY` / `LIMIT`, or appended when there is no `WHERE`. Values are escaped and columns validated. The filter panel's own result stays unfiltered so its dropdown options remain complete.
+
+Explicit placeholders are still supported when you need custom placement:
+
+- `{{key}}` → escaped literal (legacy behaviour).
+- `{{?key:column}}` → `1=1` when empty, otherwise `column = 'value'`.
+- `{{?key_from:column}}` / `{{?key_to:column}}` → `>=` / `<=` for date ranges.
+
+Changing a filter re-runs all panels on that dashboard automatically. MCP can drive the same state with `bitools_set_filter_value`, `bitools_set_filter_values` and `bitools_clear_filters` (all accept an optional `dashboardId`).
 
 ## ⚖️ Ethics & Attribution
 

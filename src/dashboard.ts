@@ -5,6 +5,7 @@ import type {
   Folder,
   Panel,
   PanelConfig,
+  PanelFilterDef,
   PluginState,
   QueryResult,
 } from "./types";
@@ -168,6 +169,18 @@ function normalizePanel(item: Record<string, unknown>, used: Set<string>, index:
   const rawConfig = isRecord(item.config) ? { ...(item.config as PanelConfig) } : undefined;
   // Older workbench builds saved "normal" while the Inspector uses "plain".
   if (rawConfig?.tableMode === "normal") rawConfig.tableMode = "plain";
+  if (rawConfig && Array.isArray(rawConfig.filters)) {
+    rawConfig.filters = rawConfig.filters.filter(isRecord).map((filter) => {
+      const value = filter as unknown as PanelFilterDef;
+      const key = typeof value.key === "string" && value.key ? value.key : String(value.column ?? "");
+      return {
+        ...value,
+        key,
+        column: String(value.column ?? key),
+        type: value.type === "date_range" ? "date_range" : "enum",
+      };
+    });
+  }
   const panel = createPanel(chartType, {
     id: wanted,
     title: typeof item.title === "string" ? item.title : "",
@@ -263,10 +276,31 @@ export function normalizeState(value: unknown): PluginState {
   // silently creating a default dashboard.
 
   const active = raw.activeDashboardId;
-  const filterValues: Record<string, string> = {};
+  const filterValues: Record<string, Record<string, string>> = {};
   if (isRecord(raw.filterValues)) {
-    for (const [key, value] of Object.entries(raw.filterValues).slice(0, 100)) {
-      if (typeof value === "string") filterValues[key] = value;
+    const stored = raw.filterValues as Record<string, unknown>;
+    const isNested = Object.values(stored).some((value) => isRecord(value));
+    if (isNested) {
+      for (const [dashboardId, bucket] of Object.entries(stored).slice(0, 100)) {
+        if (!isRecord(bucket)) continue;
+        const values: Record<string, string> = {};
+        for (const [key, value] of Object.entries(bucket).slice(0, 100)) {
+          if (typeof value === "string") values[key] = value;
+        }
+        if (Object.keys(values).length) filterValues[dashboardId] = values;
+      }
+    } else {
+      // Older builds stored one flat map; move it into the active dashboard.
+      const target = typeof raw.activeDashboardId === "string" && dashboards.some((item) => item.id === raw.activeDashboardId)
+        ? raw.activeDashboardId
+        : (dashboards[0]?.id ?? "");
+      if (target) {
+        const values: Record<string, string> = {};
+        for (const [key, value] of Object.entries(stored).slice(0, 100)) {
+          if (typeof value === "string") values[key] = value;
+        }
+        if (Object.keys(values).length) filterValues[target] = values;
+      }
     }
   }
 

@@ -316,17 +316,41 @@ function ConfigFields({
 
       {chartType !== "text" && (
         <Field label="Filters">
-          {(config.filters ?? []).map((filter, index) => (
-            <div className="ed-filter" key={index}>
-              <input value={filter.column} placeholder="column" onChange={(e: ChangeEvent<HTMLInputElement>) => updateFilter(index, { column: e.currentTarget.value })} />
-              <select value={filter.type} onChange={(e: ChangeEvent<HTMLSelectElement>) => updateFilter(index, { type: e.currentTarget.value as PanelFilterDef["type"] })}>
-                <option value="date_range">Date range</option>
-                <option value="enum">Enum</option>
-              </select>
-              <button type="button" aria-label="Remove filter" onClick={() => patchConfig({ filters: (config.filters ?? []).filter((_, i) => i !== index) })}>×</button>
-            </div>
-          ))}
-          <button type="button" className="btn subtle small" onClick={() => patchConfig({ filters: [...(config.filters ?? []), { column: columns[0] ?? "", type: "enum" }] })}>+ Add filter</button>
+          {(config.filters ?? []).map((filter, index) => {
+            const key = filter.key || filter.column;
+            return (
+              <div className="bi-filter-def" key={index}>
+                <div className="ed-filter">
+                  <input value={key} placeholder="key ({{key}})" onChange={(e: ChangeEvent<HTMLInputElement>) => updateFilter(index, { key: e.currentTarget.value })} />
+                  <input value={filter.label ?? ""} placeholder="label" onChange={(e: ChangeEvent<HTMLInputElement>) => updateFilter(index, { label: e.currentTarget.value })} />
+                  <button type="button" aria-label="Remove filter" onClick={() => patchConfig({ filters: (config.filters ?? []).filter((_, i) => i !== index) })}>×</button>
+                </div>
+                <div className="bi-filter-row">
+                  <input value={filter.column} placeholder="options column" onChange={(e: ChangeEvent<HTMLInputElement>) => updateFilter(index, { column: e.currentTarget.value })} />
+                  <select value={filter.type} onChange={(e: ChangeEvent<HTMLSelectElement>) => updateFilter(index, { type: e.currentTarget.value as PanelFilterDef["type"] })}>
+                    <option value="enum">Enum</option>
+                    <option value="date_range">Date range</option>
+                  </select>
+                </div>
+                {filter.type === "enum" && (
+                  <input
+                    value={(filter.options ?? []).join(", ")}
+                    placeholder="options, comma separated (blank = from result)"
+                    onChange={(e: ChangeEvent<HTMLInputElement>) => updateFilter(index, {
+                      options: e.currentTarget.value.split(",").map((item) => item.trim()).filter(Boolean),
+                    })}
+                  />
+                )}
+              </div>
+            );
+          })}
+          <button
+            type="button"
+            className="btn subtle small"
+            onClick={() => patchConfig({ filters: [...(config.filters ?? []), {
+              key: columns[0] ?? "", column: columns[0] ?? "", label: columns[0] ?? "", type: "enum", options: [],
+            }] })}
+          >+ Add filter</button>
         </Field>
       )}
 

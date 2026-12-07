@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { escapeSqlLiteral, renderSql } from "../src/lib/sql";
+import { applyFilters, escapeSqlLiteral, renderSql } from "../src/lib/sql";
+import type { PanelFilterDef } from "../src/types";
+
+const filters: PanelFilterDef[] = [
+  { key: "distributor", column: "distributor", type: "enum" },
+  { key: "posting_date", column: "posting_date", type: "date_range" },
+];
 
 test("escapes SQL literals", () => {
   expect(escapeSqlLiteral("O'Brien")).toBe("'O''Brien'");
@@ -12,4 +18,43 @@ test("renders filter placeholders without allowing injected quotes to break out"
     "SELECT * FROM t WHERE status = 'paid' AND created >= '2026-01-01'"
   );
   expect(renderSql("SELECT {{x}}", { x: "x' OR 1=1 --" })).toBe("SELECT 'x'' OR 1=1 --'");
+});
+
+test("renders optional filter clauses", () => {
+  const sql = "SELECT * FROM t WHERE {{?status:status}} AND {{?created_from:created_at}} AND {{?created_to:created_at}}";
+  expect(renderSql(sql, {})).toBe("SELECT * FROM t WHERE 1=1 AND 1=1 AND 1=1");
+  expect(renderSql(sql, { status: "paid", created_from: "2026-01-01", created_to: "2026-01-31" })).toBe(
+    "SELECT * FROM t WHERE status = 'paid' AND created_at >= '2026-01-01' AND created_at <= '2026-01-31'"
+  );
+});
+
+test("rejects unsafe optional filter columns", () => {
+  expect(renderSql("WHERE {{?x:bad; DROP}}", { x: "paid" })).toBe("WHERE 1=1");
+  expect(renderSql("WHERE {{?x:bad'col}}", { x: "paid" })).toBe("WHERE 1=1");
+});
+
+test("injects filters into panel SQL without manual placeholders", () => {
+  const sql = "SELECT distributor, posting_date, sum(x) AS n FROM t GROUP BY distributor ORDER BY n";
+  expect(applyFilters(sql, filters, {
+    distributor: "Auctus",
+    posting_date_from: "2026-01-01",
+    posting_date_to: "2026-01-31",
+  })).toBe(
+    "SELECT distributor, posting_date, sum(x) AS n FROM t WHERE distributor = 'Auctus' " +
+    "AND posting_date >= '2026-01-01' AND posting_date <= '2026-01-31' GROUP BY distributor ORDER BY n"
+  );
+});
+
+test("only injects filters for referenced columns and non-empty values", () => {
+  expect(applyFilters("SELECT * FROM t", filters, {})).toBe("SELECT * FROM t");
+  expect(applyFilters("SELECT distributor FROM t", filters, { distributor: "Auctus" })).toBe("SELECT distributor FROM t WHERE distributor = 'Auctus'");
+  expect(applyFilters("SELECT * FROM t", filters, { distributor: "Auctus" })).toBe("SELECT * FROM t WHERE distributor = 'Auctus'");
+  expect(applyFilters("SELECT other FROM t", filters, { distributor: "Auctus" })).toBe("SELECT other FROM t");
+  expect(applyFilters("SELECT status FROM t", [{ key: "status", column: "status; DROP", type: "enum" }], { status: "x" }))
+    .toBe("SELECT status FROM t");
+});
+
+test("escapes values injected into filters", () => {
+  expect(applyFilters("SELECT status FROM t", [{ key: "status", column: "status", type: "enum" }], { status: "x' OR 1=1 --" }))
+    .toBe("SELECT status FROM t WHERE status = 'x'' OR 1=1 --'");
 });

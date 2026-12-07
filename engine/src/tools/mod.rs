@@ -88,8 +88,12 @@ pub fn mcp_tools() -> Value {
             write("bitools_move_dashboard", "Move a dashboard to a folder or the root.",
                 json!({ "dashboardId": { "type": "string" }, "folderId": { "type": "string" } }), json!(["dashboardId"])),
             read("bitools_get_settings", "Read filter values, refresh interval and collapsed folders.", json!({}), json!([])),
-            write("bitools_set_filter_value", "Set one dashboard filter value.",
-                json!({ "key": { "type": "string" }, "value": { "type": "string" } }), json!(["key", "value"])),
+            write("bitools_set_filter_value", "Set one filter value for a dashboard.",
+                json!({ "dashboardId": { "type": "string" }, "key": { "type": "string" }, "value": { "type": "string" } }), json!(["key", "value"])),
+            write("bitools_set_filter_values", "Set several filter values for a dashboard at once.",
+                json!({ "dashboardId": { "type": "string" }, "values": { "type": "object" } }), json!(["values"])),
+            write("bitools_clear_filters", "Clear all filter values for a dashboard.",
+                json!({ "dashboardId": { "type": "string" } }), json!([])),
             write("bitools_set_refresh_interval", "Set the dashboard auto-refresh interval in milliseconds.",
                 json!({ "intervalMs": { "type": "integer", "enum": [5000, 10000, 30000, 60000] } }), json!(["intervalMs"])),
             write("bitools_set_folder_collapsed", "Expand or collapse a folder in the sidebar.",
@@ -135,6 +139,8 @@ pub fn call_tool(params: &Value) -> Value {
         "bitools_move_dashboard" => folder::move_dashboard(&arguments),
         "bitools_get_settings" => settings::get_settings(),
         "bitools_set_filter_value" => settings::set_filter_value(&arguments),
+        "bitools_set_filter_values" => settings::set_filter_values(&arguments),
+        "bitools_clear_filters" => settings::clear_filters(&arguments),
         "bitools_set_refresh_interval" => settings::set_refresh_interval(&arguments),
         "bitools_set_folder_collapsed" => settings::set_folder_collapsed(&arguments),
         other => tool_text(&format!("Unknown tool: {other}"), true),
@@ -149,7 +155,7 @@ mod tests {
     #[test]
     fn tool_catalog_has_unique_names_and_schemas() {
         let tools = mcp_tools().get("tools").and_then(Value::as_array).expect("tools array").clone();
-        assert_eq!(tools.len(), 22);
+        assert_eq!(tools.len(), 24);
         let mut names = HashSet::new();
         for tool in &tools {
             let name = tool.get("name").and_then(Value::as_str).expect("tool name");

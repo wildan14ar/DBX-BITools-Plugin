@@ -44,6 +44,8 @@ pub fn export_dashboard(args: &Value) -> Value {
     };
     let state = read_raw();
     let state = state.get("dashboard").unwrap_or(&state);
+    let mut filter_values = json!({});
+    filter_values[id] = state.get("filterValues").and_then(|values| values.get(id)).cloned().unwrap_or_else(|| json!({}));
     match dashboards(state).iter().find(|dashboard| dashboard.get("id").and_then(Value::as_str) == Some(id)) {
         Some(dashboard) => tool_value(&json!({
             "app": "io.github.wildan14ar.bitools",
@@ -52,7 +54,7 @@ pub fn export_dashboard(args: &Value) -> Value {
             "folders": state.get("folders").cloned().unwrap_or_else(|| json!([])),
             "dashboards": [dashboard],
             "activeDashboardId": id,
-            "filterValues": state.get("filterValues").cloned().unwrap_or_else(|| json!({})),
+            "filterValues": filter_values,
             "collapsedFolderIds": state.get("collapsedFolderIds").cloned().unwrap_or_else(|| json!([])),
             "refreshIntervalMs": state.get("refreshIntervalMs").cloned().unwrap_or_else(|| json!(30000)),
             "defaultQueryConnectionId": state.get("defaultQueryConnectionId").cloned(),

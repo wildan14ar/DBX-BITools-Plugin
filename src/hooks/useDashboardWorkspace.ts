@@ -17,8 +17,8 @@ import {
 } from "../dashboard";
 import { createBackup, parseBackup } from "../lib/backup";
 import { resultColumns } from "../lib/chart";
-import { renderSql } from "../lib/sql";
-import type { ChartType, Dashboard, DbConnection, Folder, Panel, PluginState, QueryResult } from "../types";
+import { applyFilters, renderSql } from "../lib/sql";
+import type { ChartType, Dashboard, DbConnection, Folder, Panel, PanelFilterDef, PluginState, QueryResult } from "../types";
 
 export function useDashboardWorkspace() {
   const [ready, setReady] = useState(false);
@@ -32,7 +32,7 @@ export function useDashboardWorkspace() {
   const [results, setResults] = useState<Record<string, QueryResult>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<Record<string, boolean>>({});
-  const [filterValues, setFilterValues] = useState<Record<string, string>>({});
+  const [filterValues, setFilterValues] = useState<Record<string, Record<string, string>>>({});
   const [collapsedFolderIds, setCollapsedFolderIds] = useState<string[]>([]);
   const [refreshIntervalMs, setRefreshIntervalMs] = useState(30000);
   const [databaseOptions, setDatabaseOptions] = useState<Record<string, string[]>>({});
@@ -61,6 +61,20 @@ export function useDashboardWorkspace() {
   const [rootDrop, setRootDrop] = useState(false);
 
   const activeDashboard = dashboards.find((item) => item.id === activeDashboardId) ?? null;
+  const activeFilterValues = filterValues[activeDashboardId] ?? {};
+  const dashboardFilters = useMemo(() => {
+    const seen = new Set<string>();
+    const filters: PanelFilterDef[] = [];
+    for (const panel of activeDashboard?.panels ?? []) {
+      for (const filter of panel.config.filters ?? []) {
+        const key = filter.key || filter.column;
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        filters.push({ ...filter, key, column: filter.column || key });
+      }
+    }
+    return filters;
+  }, [activeDashboard?.panels]);
   const selectedPanel = activeDashboard?.panels.find((panel) => panel.id === selectedPanelId) ?? null;
   const selectedColumns = useMemo(
     () => (selectedPanel ? resultColumns(results[selectedPanel.id]) : []),
@@ -209,7 +223,7 @@ export function useDashboardWorkspace() {
         folders: Folder[];
         dashboards: Dashboard[];
         activeDashboardId: string;
-        filterValues: Record<string, string>;
+        filterValues: Record<string, Record<string, string>>;
         collapsedFolderIds: string[];
         refreshIntervalMs: number;
       };
@@ -448,7 +462,11 @@ export function useDashboardWorkspace() {
   }
 
   function setFilterValue(key: string, value: string) {
-    setFilterValues((prev) => ({ ...prev, [key]: value }));
+    if (!activeDashboardId) return;
+    setFilterValues((prev) => ({
+      ...prev,
+      [activeDashboardId]: { ...(prev[activeDashboardId] ?? {}), [key]: value },
+    }));
   }
 
   function dragStart(event: DragEvent<HTMLDivElement>, panelId: string) {
@@ -619,10 +637,15 @@ export function useDashboardWorkspace() {
     }
     setBusy((prev) => ({ ...prev, [panel.id]: true }));
     try {
+      const rendered = renderSql(panel.sql, activeFilterValues);
+      // Keep the filter panel's own result unfiltered so its dropdown options stay complete.
+      const sql = panel.chartType === "filter"
+        ? rendered
+        : applyFilters(rendered, dashboardFilters, activeFilterValues);
       const result = await host.queryData({
         connectionId,
         database: panel.database || undefined,
-        sql: renderSql(panel.sql, filterValues),
+        sql,
         maxRows: 200,
       });
       setResults((prev) => ({ ...prev, [panel.id]: result }));
@@ -715,7 +738,7 @@ export function useDashboardWorkspace() {
         config: panel.config,
       })))
     : "";
-  const filtersKey = JSON.stringify(filterValues);
+  const filtersKey = JSON.stringify(activeFilterValues);
 
   // Like Dashboard-BITools' usePanelData: load every panel automatically when
   // the selected dashboard, its SQL or its filter values change.
@@ -785,7 +808,7 @@ export function useDashboardWorkspace() {
     ready, folders, dashboards, activeDashboardId, activeDashboard,
     selectedPanelId, selectedPanel, selectedColumns, connections, results, errors, busy,
     sidebarOpen, toggleSidebar, lastCreated,
-    editing, editorTarget, filterValues, collapsedFolderIds, refreshIntervalMs, setRefreshIntervalMs,
+    editing, editorTarget, filterValues, activeFilterValues, collapsedFolderIds, refreshIntervalMs, setRefreshIntervalMs,
     defaultConnection, setDefaultQueryConnection,
     databaseOptions, loadDatabases, refreshDatabases, refreshTick,
     notice, draggedId, dropTargetId,

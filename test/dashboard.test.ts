@@ -75,8 +75,21 @@ test("normalizes the new state and keeps folders, dashboards, filters and active
   expect(state.folders[0].name).toBe("Sales");
   expect(state.dashboards).toHaveLength(1);
   expect(state.activeDashboardId).toBe(dashboard.id);
-  expect(state.filterValues.created_from).toBe("2026-01-01");
+  expect(state.filterValues[dashboard.id]).toEqual({ created_from: "2026-01-01", status: "paid" });
   expect(state.collapsedFolderIds).toEqual([folder.id]);
+});
+
+test("keeps filter values scoped per dashboard and fills legacy filter keys", () => {
+  const state = normalizeState({
+    dashboards: [
+      { id: "d1", title: "One", panels: [{ id: "p1", chartType: "filter", config: { filters: [{ column: "status", type: "enum" }] } }] },
+      { id: "d2", title: "Two", panels: [] },
+    ],
+    activeDashboardId: "d2",
+    filterValues: { d1: { status: "paid" }, d2: { distributor: "Auctus" } },
+  });
+  expect(state.filterValues).toEqual({ d1: { status: "paid" }, d2: { distributor: "Auctus" } });
+  expect(state.dashboards[0].panels[0].config.filters?.[0].key).toBe("status");
 });
 
 test("migrates the old v0.4 panel shape", () => {

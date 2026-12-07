@@ -70,7 +70,7 @@ export default function App() {
         canvasGrid={w.editing}
         result={w.results[panel.id]}
         refreshTick={w.refreshTick}
-        filterValues={w.filterValues}
+        filterValues={w.activeFilterValues}
         busy={w.busy[panel.id]}
         selected={w.selectedPanelId === panel.id}
         dragging={w.draggedId === panel.id}
@@ -320,7 +320,7 @@ export default function App() {
               databaseOptions={inspectorPanel ? (w.databaseOptions[inspectorPanel.connectionId] ?? []) : []}
               result={inspectorPanel ? w.results[inspectorPanel.id] : undefined}
               refreshTick={w.refreshTick}
-              filterValues={w.filterValues}
+              filterValues={w.activeFilterValues}
               defaultConnectionId={w.defaultConnection}
               onDefaultConnectionChange={w.setDefaultQueryConnection}
               onFilterValueChange={w.setFilterValue}
