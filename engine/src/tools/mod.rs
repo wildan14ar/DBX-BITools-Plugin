@@ -50,7 +50,8 @@ pub fn mcp_tools() -> Value {
                     "sql": { "type": "string" },
                     "connectionId": { "type": "string" },
                     "database": { "type": "string" },
-                    "targetConnection": { "type": "string" }
+                    "targetConnection": { "type": "string" },
+                    "config": { "type": "object" }
                 }), json!(["dashboardId", "chartType"])),
             write("bitools_update_panel", "Update a panel title, SQL, chart type, connection or config.",
                 json!({

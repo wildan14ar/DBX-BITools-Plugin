@@ -6,24 +6,23 @@ use crate::core::util::{arg_i64, optional_str, required_str, tool_text, tool_val
 const CHART_TYPES: &[&str] = &["text", "kpi", "table", "bar", "line", "area", "pie", "filter"];
 
 fn default_config(chart_type: &str) -> Value {
-    let config = match chart_type {
-        "kpi" => json!({ "column": 0, "agg": "sum" }),
-        "bar" => json!({ "xColumn": 0, "yColumn": 1, "yAgg": "sum", "barOrientation": "vertical" }),
-        "line" | "area" => json!({ "xColumn": 0, "yColumn": 1, "yAgg": "sum", "lineFill": false }),
-        "pie" => json!({ "xColumn": 0, "yColumn": 1, "pieMode": "donut", "donutThickness": 45 }),
-        "table" => json!({ "tableMode": "plain", "tableScroll": "vertical", "columns": [] }),
-        "text" => json!({ "content": "", "level": "p", "align": "left", "valign": "top", "titlePosition": "none" }),
+    match chart_type {
+        "text" => json!({ "content": "New text", "level": "p", "align": "left", "valign": "top", "titlePosition": "none" }),
+        "kpi" => json!({ "column": 0, "agg": "sum", "padding": 4, "titlePosition": "top" }),
+        "bar" => json!({ "xColumn": 0, "yColumn": 1, "yAgg": "sum", "barOrientation": "vertical", "padding": 4, "titlePosition": "top" }),
+        "line" | "area" => json!({ "xColumn": 0, "yColumn": 1, "yAgg": "sum", "lineFill": false, "padding": 4, "titlePosition": "top" }),
+        "pie" => json!({ "xColumn": 0, "yColumn": 1, "pieMode": "donut", "donutThickness": 45, "padding": 4, "titlePosition": "top" }),
+        "table" => json!({
+            "columns": [], "tableMode": "plain", "tableScroll": "vertical",
+            "pivotRowCol": 0, "pivotColCol": 1, "pivotValueCol": 2, "pivotAgg": "sum",
+            "padding": 4, "titlePosition": "top",
+        }),
+        "filter" => json!({ "filters": [], "padding": 4, "titlePosition": "top" }),
         _ => json!({}),
-    };
-    let mut config = config;
-    config["padding"] = json!(4);
-    if chart_type != "text" {
-        config["titlePosition"] = json!("top");
     }
-    config
 }
 
-fn new_panel(chart_type: &str, title: &str, sql: Option<&str>, index: usize, connection_id: &str, database: &str, target_connection: &str) -> Value {
+fn new_panel(chart_type: &str, title: &str, sql: Option<&str>, index: usize, connection_id: &str, database: &str, target_connection: &str, config: Value) -> Value {
     json!({
         "id": uid("panel"),
         "chartType": chart_type,
@@ -32,7 +31,7 @@ fn new_panel(chart_type: &str, title: &str, sql: Option<&str>, index: usize, con
         "database": database,
         "targetConnection": target_connection,
         "sql": sql.unwrap_or("SELECT 1 AS value"),
-        "config": default_config(chart_type),
+        "config": config,
         "x": 0,
         "y": index * 4,
         "w": 6,
@@ -52,12 +51,17 @@ pub fn add_panel(args: &Value) -> Value {
     let connection_id = optional_str(args, "connectionId").unwrap_or("").to_string();
     let database = optional_str(args, "database").unwrap_or("").to_string();
     let target_connection = optional_str(args, "targetConnection").unwrap_or("").to_string();
+    let mut config = default_config(&chart_type);
+    if let Some(patch) = args.get("config").and_then(Value::as_object) {
+        let target = config.as_object_mut().expect("config object");
+        for (key, value) in patch { target.insert(key.clone(), value.clone()); }
+    }
     match mutate_state(|state| {
         let Some(dashboard) = find_dashboard_mut(state, &dashboard_id) else {
             return Err(format!("Dashboard not found: {dashboard_id}"));
         };
         let index = dashboard.get("panels").and_then(Value::as_array).map(Vec::len).unwrap_or(0);
-        let panel = new_panel(&chart_type, &title, sql.as_deref(), index, &connection_id, &database, &target_connection);
+        let panel = new_panel(&chart_type, &title, sql.as_deref(), index, &connection_id, &database, &target_connection, config.clone());
         dashboard["panels"].as_array_mut().expect("panels array").push(panel.clone());
         Ok(panel)
     }) {
@@ -169,5 +173,21 @@ pub fn reorder_panels(args: &Value) -> Value {
     }) {
         Ok(value) => tool_value(&value),
         Err(error) => tool_text(&error, true),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn defaults_match_workbench_chart_config() {
+        let table = default_config("table");
+        assert_eq!(table["tableMode"], json!("plain"));
+        assert_eq!(table["pivotAgg"], json!("sum"));
+        assert_eq!(default_config("text")["content"], json!("New text"));
+        assert_eq!(default_config("filter")["filters"], json!([]));
+        assert!(default_config("line").get("lineFill").is_some());
+        assert!(default_config("bar").get("titlePosition").is_some());
     }
 }

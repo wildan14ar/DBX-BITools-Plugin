@@ -118,7 +118,7 @@ Write tools stay hidden until they are approved in **Settings → MCP → Capabi
 
 `connectionId` is a DBX *host-bound argument*: MCP cannot choose a database connection for a panel — the host always injects the bound plugin connection. To target a specific DB, pass `targetConnection` with the connection **name** (for example `Warehouse`) to `add_panel` / `update_panel`, plus `database` for the schema. The workbench resolves the name to the saved connection at load and query time; without it, panels fall back to the default query connection. You can also change the connection and database in the Inspector — the database list reloads as soon as the connection changes.
 
-Tool writes change plugin storage directly. The workbench polls storage every 2 seconds (v0.20.19+), so the sidebar updates without a manual reload; polling is skipped while Edit mode is active.
+Tool writes change plugin storage directly. The workbench polls storage 4×/second, so the sidebar updates without a manual reload; polling is skipped while Edit mode is active. Panels created by `add_panel` use the same complete config defaults as the workbench, and `add_panel` accepts a `config` object to set chart options (table mode, axes, pivot columns, title styling, etc.). Older/incomplete panel configs are filled from those defaults when the workbench loads.
 
 ## ⚖️ Ethics & Attribution
 

@@ -48,15 +48,22 @@ export function defaultConfig(chartType: ChartType): PanelConfig {
     case "text":
       return { content: "New text", level: "p", align: "left", valign: "top", titlePosition: "none" };
     case "kpi":
-      return { column: 0, agg: "sum", padding: 4 };
+      return { column: 0, agg: "sum", padding: 4, titlePosition: "top" };
     case "table":
-      return { columns: [], tableMode: "normal", tableScroll: "vertical", pivotRowCol: 0, pivotColCol: 1, pivotValueCol: 2, pivotAgg: "sum", padding: 4 };
+      return {
+        columns: [], tableMode: "plain", tableScroll: "vertical",
+        pivotRowCol: 0, pivotColCol: 1, pivotValueCol: 2, pivotAgg: "sum",
+        padding: 4, titlePosition: "top",
+      };
     case "pie":
-      return { xColumn: 0, yColumn: 1, pieMode: "donut", donutThickness: 45, padding: 4 };
+      return { xColumn: 0, yColumn: 1, pieMode: "donut", donutThickness: 45, padding: 4, titlePosition: "top" };
     case "filter":
-      return { filters: [], padding: 4 };
+      return { filters: [], padding: 4, titlePosition: "top" };
+    case "line":
+    case "area":
+      return { xColumn: 0, yColumn: 1, yAgg: "sum", lineFill: false, padding: 4, titlePosition: "top" };
     default:
-      return { xColumn: 0, yColumn: 1, yAgg: "sum", barOrientation: "vertical", padding: 4 };
+      return { xColumn: 0, yColumn: 1, yAgg: "sum", barOrientation: "vertical", padding: 4, titlePosition: "top" };
   }
 }
 
@@ -158,6 +165,9 @@ function normalizePanel(item: Record<string, unknown>, used: Set<string>, index:
   const wanted = typeof item.id === "string" && !used.has(item.id) ? item.id : undefined;
   const rawType = typeof item.chartType === "string" ? item.chartType : item.type;
   const chartType = CHART_TYPES.includes(rawType as ChartType) ? (rawType as ChartType) : "bar";
+  const rawConfig = isRecord(item.config) ? { ...(item.config as PanelConfig) } : undefined;
+  // Older workbench builds saved "normal" while the Inspector uses "plain".
+  if (rawConfig?.tableMode === "normal") rawConfig.tableMode = "plain";
   const panel = createPanel(chartType, {
     id: wanted,
     title: typeof item.title === "string" ? item.title : "",
@@ -165,7 +175,7 @@ function normalizePanel(item: Record<string, unknown>, used: Set<string>, index:
     database: typeof item.database === "string" ? item.database : undefined,
     targetConnection: typeof item.targetConnection === "string" ? item.targetConnection : undefined,
     sql: typeof item.sql === "string" ? item.sql : undefined,
-    config: isRecord(item.config) ? (item.config as PanelConfig) : undefined,
+    config: rawConfig ? { ...defaultConfig(chartType), ...rawConfig } : undefined,
     x: typeof item.x === "number" && Number.isFinite(item.x) ? item.x : 0,
     y: typeof item.y === "number" && Number.isFinite(item.y) ? item.y : index * 4,
     w: typeof item.w === "number" && Number.isFinite(item.w) ? item.w : 6,

@@ -3,6 +3,7 @@ import {
   CHART_TYPES,
   addPanel,
   createDashboard,
+  defaultConfig,
   createFolder,
   createPanel,
   isDescendant,
@@ -15,6 +16,28 @@ import {
 } from "../src/dashboard";
 import type { ChartType, QueryResult } from "../src/types";
 import { aggregate } from "../src/lib/chart";
+
+test("chart defaults are complete and match the inspector options", () => {
+  expect(defaultConfig("table")).toMatchObject({ tableMode: "plain", pivotAgg: "sum", columns: [], padding: 4 });
+  expect(defaultConfig("text").content).toBe("New text");
+  expect(defaultConfig("filter").filters).toEqual([]);
+  expect(defaultConfig("line")).toMatchObject({ lineFill: false, xColumn: 0 });
+  expect(defaultConfig("bar").titlePosition).toBe("top");
+});
+
+test("MCP-created panels pick up missing config defaults when loaded", () => {
+  const state = normalizeState({
+    dashboards: [{ id: "d", title: "D", panels: [{ id: "p", chartType: "table", config: { tableMode: "plain" } }] }],
+  });
+  expect(state.dashboards[0].panels[0].config).toMatchObject({
+    tableMode: "plain", pivotColCol: 1, pivotAgg: "sum", padding: 4, titlePosition: "top",
+  });
+
+  const legacy = normalizeState({
+    dashboards: [{ id: "d2", title: "D2", panels: [{ id: "p2", chartType: "table", config: { tableMode: "normal" } }] }],
+  });
+  expect(legacy.dashboards[0].panels[0].config.tableMode).toBe("plain");
+});
 
 test("adds, updates, removes and reorders panels without mutating the input", () => {
   const panels = addPanel(addPanel([], "bar", "conn-1"), "kpi", "conn-1");
