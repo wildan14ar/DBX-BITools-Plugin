@@ -69,11 +69,19 @@ export default function PanelCard({
     };
   }, [menuOpen]);
 
-  const classes = ["card", selected && "selected", dragging && "dragging", dropTarget && "drop-target"]
-    .filter(Boolean).join(" ");
+  const isFilter = panel.chartType === "filter";
+  const classes = [
+    "card",
+    isFilter && "filter-card",
+    // The whole filter card is the drag handle; controls are excluded by dragConfig.cancel.
+    isFilter && "card-head",
+    selected && "selected",
+    dragging && "dragging",
+    dropTarget && "drop-target",
+  ].filter(Boolean).join(" ");
   const titlePosition = panel.config.titlePosition ?? "top";
-  const titleEl = panel.chartType === "text" ? null : <PanelTitle title={panel.title} config={panel.config} />;
-  const metaEl = panel.chartType === "text" ? null : <><RunMeta result={result} />{busy && <span className="card-busy">…</span>}</>;
+  const titleEl = panel.chartType === "text" || isFilter ? null : <PanelTitle title={panel.title} config={panel.config} />;
+  const metaEl = panel.chartType === "text" || isFilter ? null : <><RunMeta result={result} />{busy && <span className="card-busy">…</span>}</>;
   const selectable = editable && !canvasGrid;
 
   function onHeaderKey(event: KeyboardEvent<HTMLDivElement>) {
@@ -128,7 +136,13 @@ export default function PanelCard({
         )}
       </div>
 
-      {titlePosition === "top" ? header(true) : (editable && titlePosition === "none" ? header(false) : null)}
+      {isFilter ? (
+        titlePosition === "none" ? null : titlePosition === "bottom" ? null : (
+          <div className="card-head has-menu">
+            <PanelTitle title={panel.title} config={panel.config} />
+          </div>
+        )
+      ) : (titlePosition === "top" ? header(true) : (editable && titlePosition === "none" ? header(false) : null))}
 
       <div className="visual" style={{ padding: panel.config.padding ?? 4 }}>
         <ChartVisual
@@ -140,7 +154,12 @@ export default function PanelCard({
         />
       </div>
 
-      {titlePosition === "bottom" && header(true)}
+      {isFilter && titlePosition === "bottom" && (
+        <div className="card-head has-menu">
+          <PanelTitle title={panel.title} config={panel.config} />
+        </div>
+      )}
+      {!isFilter && titlePosition === "bottom" && header(true)}
     </article>
   );
 }

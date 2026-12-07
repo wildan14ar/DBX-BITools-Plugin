@@ -133,7 +133,7 @@ The `chartType` enum in `add_panel`/`update_panel` now includes all 17 chart typ
 
 Add a `filter` panel, then define filters in its Inspector config: `key`, `label`, `column`, `type` and optional static `options`. Values are stored per dashboard.
 
-Filter panels render as a compact **toolbar above the canvas**, not as grid cards. Supported types:
+Filter panels live in the grid like other panels, but render without visible card chrome: just the filter title and controls. The card still supports the `⋮` menu, drag and resize. Supported types:
 
 | Type | Control | Injected SQL |
 | --- | --- | --- |
@@ -143,7 +143,7 @@ Filter panels render as a compact **toolbar above the canvas**, not as grid card
 | `number_range` | Two number inputs | `column >= 100` / `column <= 500` |
 | `text_contains` | Text input | `lower(column) LIKE lower('%value%')` |
 
-Filters are **injected automatically** into every non-filter panel whose SQL references the filter's `column` (or every panel using `SELECT *`). The condition is inserted before `GROUP BY` / `ORDER BY` / `LIMIT`, or appended when there is no `WHERE`. Values are escaped and columns validated. The filter panel's own result stays unfiltered so its options remain complete. The toolbar is included in PNG/PDF exports.
+Filters are **injected automatically** into every non-filter panel whose SQL references the filter's `column` (or every panel using `SELECT *`). The condition is inserted before `GROUP BY` / `ORDER BY` / `LIMIT`, or appended when there is no `WHERE`. Values are escaped and columns validated. The filter panel's own result stays unfiltered so its options remain complete. Filters are included in PNG/PDF exports because they are part of the canvas.
 
 Explicit placeholders are still supported when you need custom placement:
 

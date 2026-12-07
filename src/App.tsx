@@ -5,14 +5,12 @@ import { GridLayout, useContainerWidth } from "react-grid-layout";
 import { toast, Toaster } from "sonner";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
-import FilterChart from "./components/charts/filter-chart";
 import Inspector from "./components/Inspector";
 import { BrandIcon, SidebarIcon } from "./components/icons";
 import PanelCard from "./components/PanelCard";
 import RefreshMenu from "./components/RefreshMenu";
 import Sidebar from "./components/Sidebar";
 import { useDashboardWorkspace } from "./hooks/useDashboardWorkspace";
-import { resultColumns } from "./lib/chart";
 import { dashboardPdf, dashboardPng, dataUrlBytes, saveExport } from "./lib/export-dashboard";
 import { dataFile, resultTable } from "./lib/export-data";
 import type { DataFormat } from "./lib/export-data";
@@ -35,12 +33,10 @@ export default function App() {
   }, [containerRef, w.activeDashboard]);
 
   const activePanels = w.activeDashboard?.panels ?? [];
-  const filterPanels = activePanels.filter((panel) => panel.chartType === "filter");
-  const chartPanels = activePanels.filter((panel) => panel.chartType !== "filter");
   const inspectorPanel = w.editorTarget === "none" ? null : w.selectedPanel;
   const gridLayout = useMemo(() => {
     const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
-    return [...chartPanels]
+    return [...activePanels]
       .sort((a, b) => a.y - b.y || a.x - b.x)
       .map((panel) => {
         const pw = Math.min(Math.max(panel.w, 1), 12);
@@ -53,7 +49,7 @@ export default function App() {
         placed.push({ x: px, y: py, w: pw, h: ph });
         return { i: panel.id, x: px, y: py, w: pw, h: ph, static: !w.editing };
       });
-  }, [chartPanels, w.editing]);
+  }, [activePanels, w.editing]);
 
   useEffect(() => {
     if (w.notice) toast(w.notice, { id: "bitools-notice" });
@@ -283,33 +279,6 @@ export default function App() {
             ) : (
               <>
                 <div ref={containerRef} className="dashboard-canvas">
-                {filterPanels.length > 0 && (
-                  <div className="filter-bar">
-                    {filterPanels.map((panel) => (
-                      <div className="filter-group" key={panel.id}>
-                        <div className="filter-group-head">
-                          <span>{panel.title || "Filters"}</span>
-                          {w.editing && (
-                            <button
-                              type="button"
-                              className="filter-edit"
-                              title="Edit filter panel"
-                              aria-label="Edit filter panel"
-                              onClick={() => w.editPanel(panel.id)}
-                            >⋯</button>
-                          )}
-                        </div>
-                        <FilterChart
-                          filters={panel.config.filters ?? []}
-                          values={w.activeFilterValues}
-                          columns={resultColumns(w.results[panel.id])}
-                          rows={w.results[panel.id]?.rows ?? []}
-                          onChange={w.setFilterValue}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                )}
                 <div className="rgl-wrap">
                   {mounted && (
                     <GridLayout
@@ -327,7 +296,7 @@ export default function App() {
                       resizeConfig={{ enabled: w.editing, handles: ["se"] }}
                       onLayoutChange={(layout) => { if (w.editing) w.updateLayout(layout); }}
                     >
-                      {chartPanels.map((panel) => (
+                      {activePanels.map((panel) => (
                         <div key={panel.id} className="rgl-panel">{renderPanel(panel)}</div>
                       ))}
                     </GridLayout>

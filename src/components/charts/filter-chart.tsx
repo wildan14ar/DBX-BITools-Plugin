@@ -52,11 +52,10 @@ export default function FilterChart({ filters, values, columns, rows, onChange }
           const type = filter.type === "date_range" ? "date" : "number";
           return (
             <div className="bi-field" key={`${key}-${index}`}>
-              <span className="bi-field-label">{label}</span>
               <div className="bi-date-range">
-                <input type={type} value={values[`${key}_from`] ?? ""} onChange={(e) => onChange(`${key}_from`, e.target.value)} />
+                <input type={type} aria-label={`${label} from`} value={values[`${key}_from`] ?? ""} onChange={(e) => onChange(`${key}_from`, e.target.value)} />
                 <span>—</span>
-                <input type={type} value={values[`${key}_to`] ?? ""} onChange={(e) => onChange(`${key}_to`, e.target.value)} />
+                <input type={type} aria-label={`${label} to`} value={values[`${key}_to`] ?? ""} onChange={(e) => onChange(`${key}_to`, e.target.value)} />
               </div>
             </div>
           );
@@ -66,9 +65,8 @@ export default function FilterChart({ filters, values, columns, rows, onChange }
           const selected = (values[key] ?? "").split(",").map((item) => item.trim()).filter(Boolean);
           return (
             <div className="bi-field" key={`${key}-${index}`}>
-              <span className="bi-field-label">{label}</span>
               {filter.searchable && (
-                <input type="text" placeholder="Search…" value={search[key] ?? ""} onChange={(e) => setSearch((prev) => ({ ...prev, [key]: e.target.value }))} />
+                <input type="text" aria-label={`Search ${label}`} placeholder="Search…" value={search[key] ?? ""} onChange={(e) => setSearch((prev) => ({ ...prev, [key]: e.target.value }))} />
               )}
               <div className="bi-multi-options">
                 {options.map((option) => {
@@ -95,19 +93,17 @@ export default function FilterChart({ filters, values, columns, rows, onChange }
         if (filter.type === "text_contains") {
           return (
             <div className="bi-field" key={`${key}-${index}`}>
-              <span className="bi-field-label">{label}</span>
-              <input type="text" placeholder="Contains…" value={values[key] ?? ""} onChange={(e) => onChange(key, e.target.value)} />
+              <input type="text" aria-label={label} placeholder="Contains…" value={values[key] ?? ""} onChange={(e) => onChange(key, e.target.value)} />
             </div>
           );
         }
 
         return (
           <div className="bi-field" key={`${key}-${index}`}>
-            <span className="bi-field-label">{label}</span>
             {filter.searchable && (
               <input type="text" placeholder="Search…" value={search[key] ?? ""} onChange={(e) => setSearch((prev) => ({ ...prev, [key]: e.target.value }))} />
             )}
-            <select value={values[key] ?? ""} onChange={(e) => onChange(key, e.target.value)}>
+            <select aria-label={label} value={values[key] ?? ""} onChange={(e) => onChange(key, e.target.value)}>
               <option value="">All</option>
               {options.map((option) => <option key={option} value={option}>{option}</option>)}
             </select>
