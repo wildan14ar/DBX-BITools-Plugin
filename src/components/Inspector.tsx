@@ -47,6 +47,7 @@ interface InspectorProps {
   onDefaultConnectionChange: (connectionId: string) => void;
   onFilterValueChange: (key: string, value: string) => void;
   onRefreshDatabases: (connectionId: string) => void;
+  onSavePanel: () => Promise<void> | void;
   onRunPreview: (panel: Panel) => void;
   onCreatePanel: (panel: Panel) => void;
   onPatch: (patch: Partial<Panel>) => void;
@@ -98,6 +99,7 @@ export default function Inspector({
   onDefaultConnectionChange,
   onFilterValueChange,
   onRefreshDatabases,
+  onSavePanel,
   onRunPreview,
   onCreatePanel,
   onPatch,
@@ -150,13 +152,15 @@ export default function Inspector({
         onPatch={applyPatch}
       />
 
-      {isDraft && (
-        <div className="inspector-actions">
-          <button type="button" className="btn primary w-full" onClick={() => onCreatePanel(current)}>
-            Add to Dashboard
-          </button>
-        </div>
-      )}
+      <div className="inspector-actions">
+        <button
+          type="button"
+          className="btn primary w-full"
+          onClick={() => isDraft ? onCreatePanel(current) : void onSavePanel()}
+        >
+          {isDraft ? "Add to Dashboard" : "Save to Dashboard"}
+        </button>
+      </div>
     </aside>
   );
 }

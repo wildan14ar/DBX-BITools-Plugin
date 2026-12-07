@@ -324,8 +324,10 @@ export function useDashboardWorkspace() {
 
   function editPanel(id: string) {
     if (!editing) startEdit();
-    selectPanel(id);
+    setSelectedPanelId(id);
     setEditorTarget("panel");
+    const panel = activeDashboard?.panels.find((item) => item.id === id);
+    panelSnapshot.current = panel ? JSON.stringify(panel) : null;
   }
 
   function focusDashboard(id: string, panelId?: string) {

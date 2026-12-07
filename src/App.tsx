@@ -320,6 +320,7 @@ export default function App() {
               onDefaultConnectionChange={w.setDefaultQueryConnection}
               onFilterValueChange={w.setFilterValue}
               onRefreshDatabases={w.refreshDatabases}
+              onSavePanel={w.savePanelEdit}
               onRunPreview={w.runPanel}
               onCreatePanel={w.createPanelFrom}
               onPatch={w.patchSelected}
