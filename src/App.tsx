@@ -11,7 +11,7 @@ import PanelCard from "./components/PanelCard";
 import RefreshMenu from "./components/RefreshMenu";
 import Sidebar from "./components/Sidebar";
 import { useDashboardWorkspace } from "./hooks/useDashboardWorkspace";
-import { dashboardPdf, dashboardPng } from "./lib/export-dashboard";
+import { dashboardPdf, dashboardPng, dataUrlBytes, saveExport } from "./lib/export-dashboard";
 import { dataFile, resultTable } from "./lib/export-data";
 import type { DataFormat } from "./lib/export-data";
 import type { Panel } from "./types";
@@ -110,14 +110,10 @@ export default function App() {
     setExporting(true);
     try {
       const slug = w.activeDashboard.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "dashboard";
-      if (format === "png") {
-        downloadUrl(await dashboardPng(node), `${slug}.png`);
-      } else {
-        const url = URL.createObjectURL(await dashboardPdf(node));
-        downloadUrl(url, `${slug}.pdf`);
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }
-      toast.success(`Dashboard exported as ${format.toUpperCase()}.`, { id: "bitools-notice" });
+      const saved = format === "png"
+        ? await saveExport(`${slug}.png`, dataUrlBytes(await dashboardPng(node)), "image/png")
+        : await saveExport(`${slug}.pdf`, new Uint8Array(await (await dashboardPdf(node)).arrayBuffer()), "application/pdf");
+      if (saved) toast.success(`Dashboard exported as ${format.toUpperCase()}.`, { id: "bitools-notice" });
     } catch {
       toast.error("Dashboard export failed.", { id: "bitools-notice" });
     } finally {
@@ -136,7 +132,7 @@ export default function App() {
       try {
         const url = await toPng(node, options);
         const slug = panel.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "panel";
-        downloadUrl(url, `${slug}.png`);
+        await saveExport(`${slug}.png`, dataUrlBytes(url), "image/png");
         return;
       } catch {
         // try the next capture strategy
@@ -157,13 +153,6 @@ export default function App() {
     link.download = `${slug}.${format}`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
-  function downloadUrl(url: string, name: string) {
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = name;
-    link.click();
   }
 
   return (
@@ -228,6 +217,24 @@ export default function App() {
           ) : null}
           <div className="top-actions">
             {w.activeDashboard && (
+              <>
+                <button
+                  type="button"
+                  className="btn subtle"
+                  disabled={exporting}
+                  title="Export the whole dashboard as a PNG image"
+                  onClick={() => void handleExportImage("png")}
+                >{exporting ? "Exporting…" : "PNG"}</button>
+                <button
+                  type="button"
+                  className="btn subtle"
+                  disabled={exporting}
+                  title="Export the whole dashboard as a PDF"
+                  onClick={() => void handleExportImage("pdf")}
+                >PDF</button>
+              </>
+            )}
+            {w.activeDashboard && (
               w.editing ? (
                 <>
                   <button type="button" className="btn subtle" onClick={w.cancelEdit}>Cancel</button>
@@ -256,24 +263,6 @@ export default function App() {
                   />
                 </>
               )
-            )}
-            {w.activeDashboard && (
-              <>
-                <button
-                  type="button"
-                  className="btn subtle"
-                  disabled={exporting}
-                  title="Export the whole dashboard as a PNG image"
-                  onClick={() => void handleExportImage("png")}
-                >{exporting ? "Exporting…" : "PNG"}</button>
-                <button
-                  type="button"
-                  className="btn subtle"
-                  disabled={exporting}
-                  title="Export the whole dashboard as a PDF"
-                  onClick={() => void handleExportImage("pdf")}
-                >PDF</button>
-              </>
             )}
           </div>
         </header>

@@ -89,3 +89,43 @@ export function jpegToPdf(jpeg: Uint8Array, width: number, height: number): Blob
   push(encoder.encode(xref));
   return new Blob(parts as BlobPart[], { type: "application/pdf" });
 }
+
+export function dataUrlBytes(dataUrl: string): Uint8Array {
+  const binary = atob(dataUrl.slice(dataUrl.indexOf(",") + 1));
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
+/** Uses DBX's native save dialog when available; returns false when the user cancels. */
+export async function saveExport(name: string, bytes: Uint8Array, contentType: string): Promise<boolean> {
+  const host = window.dbxPlugin;
+  const transfer = host.capabilities?.fileTransfer?.beginSave ? host.fileTransfer : undefined;
+  if (transfer?.beginSave && transfer.write && transfer.finish) {
+    const target = await transfer.beginSave({ name, contentType, size: bytes.length });
+    if (!target) return false;
+    const chunkBytes = target.chunkBytes || bytes.length;
+    try {
+      let offset = 0;
+      while (offset < bytes.length) {
+        const slice = bytes.subarray(offset, offset + chunkBytes);
+        const result = await transfer.write(target.handleId, offset, slice);
+        const next = result?.nextOffset ?? offset + slice.length;
+        if (next <= offset) break;
+        offset = next;
+      }
+      await transfer.finish(target.handleId);
+    } catch (error) {
+      await transfer.cancel?.(target.handleId);
+      throw error;
+    }
+    return true;
+  }
+
+  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+  const url = URL.createObjectURL(new Blob([buffer], { type: contentType }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
+}

@@ -124,6 +124,14 @@ export interface HostCapabilities {
   connectionsApi?: boolean;
   dataApi?: boolean;
   storage?: boolean;
+  fileTransfer?: { beginSave?: boolean };
+}
+
+export interface DbxFileTransfer {
+  beginSave?: (args: { name: string; contentType?: string; size?: number }) => Promise<{ handleId: string; chunkBytes?: number } | null>;
+  write?: (handleId: string, offset: number, data: Uint8Array) => Promise<{ written?: number; nextOffset?: number }>;
+  finish?: (handleId: string) => Promise<void>;
+  cancel?: (handleId: string) => Promise<void>;
 }
 
 export interface DbxHost {
@@ -141,6 +149,7 @@ export interface DbxHost {
     get: (key: string) => Promise<unknown>;
     set: (key: string, value: unknown) => Promise<void>;
   };
+  fileTransfer?: DbxFileTransfer;
 }
 
 declare global {

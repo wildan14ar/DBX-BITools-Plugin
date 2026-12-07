@@ -759,7 +759,7 @@ export function useDashboardWorkspace() {
       } catch {
         // Storage may briefly be unavailable; the next tick retries.
       }
-    }, 2000);
+    }, 250);
     return () => window.clearInterval(timer);
   }, [ready, editing, connections, defaultConnection]);
 
