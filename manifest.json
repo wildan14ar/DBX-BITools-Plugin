@@ -3,7 +3,7 @@
   "manifest_version": 1,
   "id": "io.github.wildan14ar.bitools",
   "name": "BITools",
-  "version": "0.20.40",
+  "version": "0.20.41",
   "publisher": "wildan14ar",
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
@@ -77,8 +77,14 @@
         "bitools_move_dashboard": { "toolset": "bitools", "access": "write" },
         "bitools_get_settings": { "toolset": "bitools", "access": "read" },
         "bitools_set_filter_value": { "toolset": "bitools", "access": "write" },
+        "bitools_set_filter_values": { "toolset": "bitools", "access": "write" },
+        "bitools_clear_filters": { "toolset": "bitools", "access": "write" },
         "bitools_set_refresh_interval": { "toolset": "bitools", "access": "write" },
-        "bitools_set_folder_collapsed": { "toolset": "bitools", "access": "write" }
+        "bitools_set_folder_collapsed": { "toolset": "bitools", "access": "write" },
+        "bitools_list_resources": { "toolset": "bitools", "access": "read" },
+        "bitools_read_resource": { "toolset": "bitools", "access": "read" },
+        "bitools_list_prompts": { "toolset": "bitools", "access": "read" },
+        "bitools_get_prompt": { "toolset": "bitools", "access": "read" }
       }
     }
   ],

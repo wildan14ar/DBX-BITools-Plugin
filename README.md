@@ -107,7 +107,7 @@ State lives in `host.storage` under key `dashboard`, at `plugin-data/io.github.w
 
 | Access | Tools |
 | --- | --- |
-| Read-only | `bitools_ping`, `bitools_connection_info`, `bitools_list_dashboards`, `bitools_get_dashboard`, `bitools_list_folders`, `bitools_get_settings` |
+| Read-only | `bitools_ping`, `bitools_connection_info`, `bitools_list_dashboards`, `bitools_get_dashboard`, `bitools_export_dashboard`, `bitools_list_folders`, `bitools_get_settings`, `bitools_list_resources`, `bitools_read_resource`, `bitools_list_prompts`, `bitools_get_prompt` |
 | Needs approval | `bitools_create_dashboard`, `bitools_rename_dashboard`, `bitools_delete_dashboard`, `bitools_add_panel`, `bitools_update_panel`, `bitools_delete_panel`, `bitools_set_panel_layout`, `bitools_reorder_panels`, `bitools_create_folder`, `bitools_rename_folder`, `bitools_delete_folder`, `bitools_move_dashboard`, `bitools_set_filter_value`, `bitools_set_filter_values`, `bitools_clear_filters`, `bitools_set_refresh_interval`, `bitools_set_folder_collapsed` |
 
 Enable **Plugin Center → Installed → Built-in AI tools**, create and open a **BITools** connection, attach it to the conversation, and enable the plugin toolset in **Settings → MCP → Capabilities**.
@@ -119,6 +119,15 @@ Write tools stay hidden until they are approved in **Settings → MCP → Capabi
 `connectionId` is a DBX *host-bound argument*: MCP cannot choose a database connection for a panel — the host always injects the bound plugin connection. To target a specific DB, pass `targetConnection` with the connection **name** (for example `Warehouse`) to `add_panel` / `update_panel`, plus `database` for the schema. The workbench resolves the name to the saved connection at load and query time; without it, panels fall back to the default query connection. You can also change the connection and database in the Inspector — the database list reloads as soon as the connection changes.
 
 Tool writes change plugin storage directly. The workbench polls storage 4×/second, so the sidebar updates without a manual reload; polling is skipped while Edit mode is active. Panels created by `add_panel` use the same complete config defaults as the workbench, and `add_panel` accepts a `config` object to set chart options (table mode, axes, pivot columns, title styling, etc.). Older/incomplete panel configs are filled from those defaults when the workbench loads.
+
+## 🧩 MCP resources & prompts
+
+DBX's plugin MCP bridge currently exposes only tools (`mcp/tools` + `mcp/call`), so resources and prompts are provided as read-only tools rather than MCP `resources/*` / `prompts/*` methods:
+
+- `bitools_list_resources` / `bitools_read_resource` — saved dashboards as `bitools://dashboard/<id>`, plus `bitools://settings` and `bitools://chart-config`.
+- `bitools_list_prompts` / `bitools_get_prompt` — reusable templates: `dashboard-summary`, `panel-insight`, `build-dashboard`, `filter-guide`.
+
+The `chartType` enum in `add_panel`/`update_panel` now includes all 17 chart types.
 
 ## 🔎 Dashboard filters
 

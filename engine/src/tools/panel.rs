@@ -3,7 +3,7 @@ use serde_json::{json, Value};
 use crate::core::storage::{find_dashboard_mut, mutate_state, uid};
 use crate::core::util::{arg_i64, optional_str, required_str, tool_text, tool_value};
 
-const CHART_TYPES: &[&str] = &[
+pub const CHART_TYPES: &[&str] = &[
     "text", "kpi", "table", "bar", "line", "area", "pie",
     "combo", "scatter", "gauge", "funnel", "treemap", "waterfall",
     "heatmap", "histogram", "progress", "filter",

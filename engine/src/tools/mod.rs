@@ -2,12 +2,12 @@ use serde_json::{json, Value};
 
 pub mod dashboard;
 pub mod folder;
+pub mod mcp;
 pub mod panel;
 pub mod settings;
 
 use crate::core::util::tool_text;
-
-const CHART_TYPES: &[&str] = &["text", "kpi", "table", "bar", "line", "area", "pie", "filter"];
+use crate::tools::panel::CHART_TYPES;
 
 pub fn mcp_tools() -> Value {
     let read = |name: &str, description: &str, properties: Value, required: Value| {
@@ -98,7 +98,13 @@ pub fn mcp_tools() -> Value {
                 json!({ "intervalMs": { "type": "integer", "enum": [5000, 10000, 30000, 60000] } }), json!(["intervalMs"])),
             write("bitools_set_folder_collapsed", "Expand or collapse a folder in the sidebar.",
                 json!({ "folderId": { "type": "string" }, "collapsed": { "type": "boolean" } }),
-                json!(["folderId", "collapsed"]))
+                json!(["folderId", "collapsed"])),
+            read("bitools_list_resources", "List BITools resources (dashboards, settings, chart config).", json!({}), json!([])),
+            read("bitools_read_resource", "Read one BITools resource by URI.",
+                json!({ "uri": { "type": "string" } }), json!(["uri"])),
+            read("bitools_list_prompts", "List reusable BITools prompt templates.", json!({}), json!([])),
+            read("bitools_get_prompt", "Render a BITools prompt template with arguments.",
+                json!({ "name": { "type": "string" }, "arguments": { "type": "object" } }), json!(["name"]))
         ]
     })
 }
@@ -143,6 +149,10 @@ pub fn call_tool(params: &Value) -> Value {
         "bitools_clear_filters" => settings::clear_filters(&arguments),
         "bitools_set_refresh_interval" => settings::set_refresh_interval(&arguments),
         "bitools_set_folder_collapsed" => settings::set_folder_collapsed(&arguments),
+        "bitools_list_resources" => mcp::list_resources(),
+        "bitools_read_resource" => mcp::read_resource(&arguments),
+        "bitools_list_prompts" => mcp::list_prompts(),
+        "bitools_get_prompt" => mcp::get_prompt(&arguments),
         other => tool_text(&format!("Unknown tool: {other}"), true),
     }
 }
@@ -155,7 +165,7 @@ mod tests {
     #[test]
     fn tool_catalog_has_unique_names_and_schemas() {
         let tools = mcp_tools().get("tools").and_then(Value::as_array).expect("tools array").clone();
-        assert_eq!(tools.len(), 24);
+        assert_eq!(tools.len(), 28);
         let mut names = HashSet::new();
         for tool in &tools {
             let name = tool.get("name").and_then(Value::as_str).expect("tool name");
