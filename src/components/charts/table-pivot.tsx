@@ -46,7 +46,8 @@ export default function PivotTable({ config, result }: { config: PanelConfig; re
     Number(config.pivotValueCol) || 2,
     config.pivotAgg ?? "sum"
   );
-  const rows = pageSlice(view.rowVals, page);
+  const pageSize = Math.max(1, Math.min(200, Number(config.pageSize) || 50));
+  const rows = pageSlice(view.rowVals, page, pageSize);
 
   return (
     <div className="bi-table-pane">
@@ -63,7 +64,7 @@ export default function PivotTable({ config, result }: { config: PanelConfig; re
             {rows.items.map((rowValue, i) => {
               const source = rows.start + i;
               return (
-                <tr key={rowValue}>
+                <tr key={rowValue} style={{ height: config.rowHeight ? `${config.rowHeight}px` : undefined }}>
                   <td className="bi-strong">{rowValue}</td>
                   {view.cells[source].map((cell, j) => <td key={j} className="bi-num">{fmt(cell)}</td>)}
                   <td className="bi-num bi-strong">{fmt(view.rowTotals[source])}</td>
@@ -71,13 +72,15 @@ export default function PivotTable({ config, result }: { config: PanelConfig; re
               );
             })}
           </tbody>
-          <tfoot>
-            <tr>
-              <th>Total</th>
-              {view.colTotals.map((total, i) => <td key={i} className="bi-num">{fmt(total)}</td>)}
-              <td className="bi-num bi-strong">{fmt(view.grandTotal)}</td>
-            </tr>
-          </tfoot>
+          {config.showTotals !== false && (
+            <tfoot>
+              <tr>
+                <th>Total</th>
+                {view.colTotals.map((total, i) => <td key={i} className="bi-num">{fmt(total)}</td>)}
+                <td className="bi-num bi-strong">{fmt(view.grandTotal)}</td>
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
       <TablePager {...rows} onChange={setPage} />

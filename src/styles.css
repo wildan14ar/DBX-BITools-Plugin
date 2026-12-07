@@ -155,6 +155,7 @@ body {
   .inspector-empty { @apply text-xs leading-relaxed; color: var(--color-muted-foreground); }
   .config-preview { @apply h-32 shrink-0 overflow-hidden rounded border; border-color: var(--color-border, #e4e8ee); background: var(--color-background, #fff); }
   .config-preview > div { @apply h-full; }
+  .preview-empty { @apply flex h-full flex-col items-center justify-center gap-2 py-2; }
   .inspector-divider { @apply my-1 h-px; background: var(--color-border, #e4e8ee); }
   .config-fields { @apply flex flex-col gap-3.5; border: 0; margin: 0; padding: 0; min-width: 0; }
   .config-fields:disabled { @apply opacity-60; }

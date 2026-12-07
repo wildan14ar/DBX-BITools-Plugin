@@ -27,6 +27,9 @@ export interface PanelFilterDef {
   label?: string;
   type: "enum" | "multi_enum" | "date_range" | "number_range" | "text_contains";
   options?: string[];
+  defaultValue?: string;
+  searchable?: boolean;
+  dependsOn?: string;
 }
 
 export interface PanelConfig {
@@ -65,6 +68,43 @@ export interface PanelConfig {
   min?: number;
   max?: number;
   bins?: number;
+  colors?: string[];
+  legend?: boolean;
+  showLabels?: boolean;
+  axisTitleX?: string;
+  axisTitleY?: string;
+  sort?: "asc" | "desc" | "none";
+  limit?: number;
+  opacity?: number;
+  smooth?: boolean;
+  areaOpacity?: number;
+  labelMode?: "name" | "value" | "percent";
+  minAngle?: number;
+  barColor?: string;
+  lineColor?: string;
+  lineSmooth?: boolean;
+  barOpacity?: number;
+  symbolSizeRange?: [number, number];
+  colorScale?: string[];
+  trendLine?: boolean;
+  unit?: string;
+  precision?: number;
+  showPointer?: boolean;
+  gap?: number;
+  breadcrumb?: boolean;
+  roam?: boolean;
+  levels?: number;
+  positiveColor?: string;
+  negativeColor?: string;
+  showTotal?: boolean;
+  cellLabels?: boolean;
+  colorRange?: string[];
+  densityMode?: boolean;
+  targetLabel?: string;
+  showPercent?: boolean;
+  pageSize?: number;
+  showTotals?: boolean;
+  rowHeight?: number;
   filters?: PanelFilterDef[];
   titlePosition?: string;
   titleAlign?: string;

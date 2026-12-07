@@ -243,26 +243,20 @@ export default function App() {
                   <button type="button" className="btn subtle" onClick={w.cancelEdit}>Cancel</button>
                   <button type="button" className="btn primary" onClick={w.saveEdit}>Save</button>
                   <RefreshMenu
-                    panels={w.activeDashboard.panels}
-                    selectedPanelId={w.selectedPanelId}
                     disabled={!w.ready}
                     intervalMs={w.refreshIntervalMs}
                     onIntervalChange={w.setRefreshIntervalMs}
                     onRefreshAll={w.runAll}
-                    onRefreshPanel={w.runPanel}
                   />
                 </>
               ) : (
                 <>
                   <button type="button" className="btn subtle" onClick={w.startEdit} disabled={!w.ready}>Edit</button>
                   <RefreshMenu
-                    panels={w.activeDashboard.panels}
-                    selectedPanelId={w.selectedPanelId}
                     disabled={!w.ready}
                     intervalMs={w.refreshIntervalMs}
                     onIntervalChange={w.setRefreshIntervalMs}
                     onRefreshAll={w.runAll}
-                    onRefreshPanel={w.runPanel}
                   />
                 </>
               )
@@ -357,6 +351,7 @@ export default function App() {
               onDefaultConnectionChange={w.setDefaultQueryConnection}
               onFilterValueChange={w.setFilterValue}
               onRefreshDatabases={w.refreshDatabases}
+              onRunPreview={w.runPanel}
               onCreatePanel={w.createPanelFrom}
               onPatch={w.patchSelected}
             />

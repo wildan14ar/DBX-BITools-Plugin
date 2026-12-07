@@ -1,15 +1,11 @@
-import { useEffect, useRef, useState } from "react";
-import type { Panel } from "../types";
+import { useEffect, useState } from "react";
 import { ChevronDownIcon, RefreshIcon } from "./icons";
 
 interface RefreshMenuProps {
-  panels: Panel[];
-  selectedPanelId: string;
   disabled?: boolean;
   intervalMs: number;
   onIntervalChange: (ms: number) => void;
   onRefreshAll: () => Promise<void> | void;
-  onRefreshPanel: (panel: Panel) => Promise<void> | void;
 }
 
 const INTERVALS = [
@@ -20,19 +16,13 @@ const INTERVALS = [
 ];
 
 export default function RefreshMenu({
-  panels,
-  selectedPanelId,
   disabled,
   intervalMs,
   onIntervalChange,
   onRefreshAll,
-  onRefreshPanel,
 }: RefreshMenuProps) {
   const [open, setOpen] = useState(false);
   const [spinning, setSpinning] = useState(false);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const refreshable = panels.filter((panel) => panel.chartType !== "text");
-  const selected = refreshable.find((panel) => panel.id === selectedPanelId);
 
   useEffect(() => {
     function onOutside(event: PointerEvent) {
@@ -50,11 +40,11 @@ export default function RefreshMenu({
     };
   }, []);
 
-  async function refresh(action: () => Promise<void> | void) {
+  async function refresh() {
     setSpinning(true);
     const started = Date.now();
     try {
-      await action();
+      await onRefreshAll();
     } finally {
       const remaining = 400 - (Date.now() - started);
       if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
@@ -63,7 +53,7 @@ export default function RefreshMenu({
   }
 
   return (
-    <div className="refresh-group" ref={rootRef}>
+    <div className="refresh-group">
       <button
         type="button"
         className="btn primary refresh-main"
@@ -79,30 +69,15 @@ export default function RefreshMenu({
         type="button"
         className="btn primary refresh-icon"
         disabled={disabled || spinning}
-        aria-label="Refresh this dashboard"
-        title="Refresh this dashboard"
-        onClick={() => void refresh(onRefreshAll)}
+        aria-label="Refresh all panels in this dashboard"
+        title="Refresh all panels in this dashboard"
+        onClick={() => void refresh()}
       >
         <span className={spinning ? "refresh-spin" : ""}><RefreshIcon /></span>
       </button>
 
       {open && (
         <div className="refresh-menu">
-          {selected && (
-            <button type="button" onClick={() => { void refresh(() => onRefreshPanel(selected)); setOpen(false); }}>
-              Selected panel
-            </button>
-          )}
-          {refreshable.map((panel) => (
-            <button
-              type="button"
-              key={panel.id}
-              onClick={() => { void refresh(() => onRefreshPanel(panel)); setOpen(false); }}
-            >
-              <span className="refresh-menu-label">{panel.title || "Untitled panel"}</span>
-              <span className="refresh-menu-type">{panel.chartType}</span>
-            </button>
-          ))}
           {INTERVALS.map((option) => (
             <button
               type="button"

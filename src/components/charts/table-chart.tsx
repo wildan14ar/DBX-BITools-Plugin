@@ -11,7 +11,8 @@ export default function TableChart({ config, result }: { config: PanelConfig; re
   if (config.tableMode === "pivot") return <PivotTable config={config} result={result} />;
 
   const columns = resultColumns(result);
-  const view = pageSlice(resultRows(result), page);
+  const pageSize = Math.max(1, Math.min(200, Number(config.pageSize) || 50));
+  const view = pageSlice(resultRows(result), page, pageSize);
   const selected = config.columns ?? [];
   const indices = selected.length ? selected : columns.map((_, i) => i);
 
@@ -24,13 +25,26 @@ export default function TableChart({ config, result }: { config: PanelConfig; re
           </thead>
           <tbody>
             {view.items.map((row, i) => (
-              <tr key={i} style={{ animationDelay: `${Math.min(i * 20, 400)}ms` }}>
+              <tr key={i} style={{ animationDelay: `${Math.min(i * 20, 400)}ms`, height: config.rowHeight ? `${config.rowHeight}px` : undefined }}>
                 {indices.map((j) => (
                   <td key={j}>{row[j] === null || row[j] === undefined ? "—" : String(row[j])}</td>
                 ))}
               </tr>
             ))}
           </tbody>
+          {config.showTotals && (
+            <tfoot>
+              <tr>
+                {indices.map((j, position) => (
+                  <td key={j} className="bi-strong">
+                    {position === 0
+                      ? "Total"
+                      : view.items.reduce((sum, row) => sum + (parseFloat(String(row[j] ?? "")) || 0), 0)}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          )}
         </table>
       </div>
       <TablePager {...view} onChange={setPage} />

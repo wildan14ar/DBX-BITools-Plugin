@@ -144,6 +144,10 @@ Explicit placeholders are still supported when you need custom placement:
 
 Changing a filter re-runs all panels on that dashboard automatically. MCP can drive the same state with `bitools_set_filter_value`, `bitools_set_filter_values` and `bitools_clear_filters` (all accept an optional `dashboardId`).
 
+## 🎛️ Chart configuration
+
+Every ECharts panel accepts shared options: `colors`, `legend`, `showLabels`, `axisTitleX`, `axisTitleY`, `sort` (`none`/`asc`/`desc`), `limit` and `opacity`. Per-type options: `smooth`/`areaOpacity` (line/area), `labelMode`/`minAngle` (pie/funnel), `barColor`/`lineColor`/`lineSmooth`/`barOpacity` (combo), `symbolSizeRange`/`colorScale`/`trendLine` (scatter), `unit`/`precision`/`showPointer`/`thresholds` (gauge/progress), `gap` (funnel), `breadcrumb`/`roam`/`levels` (treemap), `positiveColor`/`negativeColor`/`showTotal` (waterfall), `colorRange`/`cellLabels`/`min`/`max` (heatmap), `densityMode` (histogram), and `pageSize`/`showTotals`/`rowHeight` (table). Filters also support `defaultValue`, `searchable` and `dependsOn` for cascading options.
+
 ## ⚖️ Ethics & Attribution
 
 BITools is an **independent, community-maintained** plugin. It is **not affiliated with, endorsed by, or sponsored by DBX or t8y2**, and does not claim to be an official DBX product.

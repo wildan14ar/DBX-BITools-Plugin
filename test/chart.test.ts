@@ -56,6 +56,33 @@ test("builds every additional chart type", () => {
   }
 });
 
+test("applies shared chart config options", () => {
+  const option = buildChartOption({
+    colors: ["#111111"], legend: true, showLabels: true,
+    sort: "desc", limit: 2, axisTitleX: "Month", axisTitleY: "Total", opacity: 0.5,
+  }, "bar", multi) as Record<string, unknown>;
+  expect(option.color).toEqual(["#111111"]);
+  expect((option.legend as { show: boolean }).show).toBe(true);
+  expect((option.xAxis as { data: string[] }).data).toEqual(["B", "A"]);
+  expect((option.yAxis as { name: string }).name).toBe("Total");
+});
+
+test("applies chart-specific config options", () => {
+  const pie = buildChartOption({ labelMode: "percent", minAngle: 10 }, "pie", multi) as Record<string, unknown>;
+  expect(JSON.stringify(pie)).toContain('"minAngle":10');
+  expect(JSON.stringify(pie)).toContain('{d}%');
+  const funnel = buildChartOption({ gap: 4 }, "funnel", multi) as Record<string, unknown>;
+  expect(JSON.stringify(funnel)).toContain('"gap":4');
+  const treemap = buildChartOption({ levels: 3, roam: true }, "treemap", multi) as Record<string, unknown>;
+  expect(JSON.stringify(treemap)).toContain('"roam":true');
+  const waterfall = buildChartOption({ showTotal: true }, "waterfall", multi) as Record<string, unknown>;
+  expect(JSON.stringify(waterfall)).toContain("Total");
+  const heatmap = buildChartOption({ colorRange: ["#000000"], cellLabels: true }, "heatmap", multi) as Record<string, unknown>;
+  expect(JSON.stringify(heatmap)).toContain("#000000");
+  const progress = buildChartOption({ targetLabel: "Goal", showPercent: true }, "progress", multi) as Record<string, unknown>;
+  expect(JSON.stringify(progress)).toContain("Goal");
+});
+
 test("slices rows into pages and clamps out-of-range pages", () => {
   const items = Array.from({ length: 120 }, (_, i) => i);
   const first = pageSlice(items, 0, 50);
