@@ -53,6 +53,7 @@ export interface Panel {
   chartType: ChartType;
   title: string;
   connectionId: string;
+  targetConnection?: string;
   database?: string;
   sql: string;
   config: PanelConfig;

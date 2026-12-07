@@ -12,7 +12,6 @@ import type {
 } from "../types";
 import ChartVisual from "./charts/chart-visual";
 import PanelTitle from "./charts/panel-title";
-import { RefreshIcon } from "./icons";
 import { ColorField, Field, RangeField, Segmented } from "./editor/controls";
 
 const CHART_LABELS: Record<ChartType, string> = {
@@ -338,7 +337,10 @@ function ConfigFields({
       <Field label="DBX connection">
         <select
           value={panel.connectionId}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) => onPatch({ connectionId: e.currentTarget.value, database: "" })}
+          onChange={(e: ChangeEvent<HTMLSelectElement>) => {
+            onPatch({ connectionId: e.currentTarget.value, database: "" });
+            if (e.currentTarget.value) onRefreshDatabases(e.currentTarget.value);
+          }}
         >
           <option value="">Select a connection</option>
           {connections.map((conn) => (
@@ -350,24 +352,14 @@ function ConfigFields({
       </Field>
 
       <Field label="Database">
-        <div className="ed-style-row">
-          <select
-            value={panel.database ?? ""}
-            disabled={!panel.connectionId || connectionOffline}
-            onChange={(e: ChangeEvent<HTMLSelectElement>) => onPatch({ database: e.currentTarget.value })}
-          >
-            <option value="">{connectionOffline ? "Open connection in DBX…" : "Default database"}</option>
-            {databases.map((name) => <option key={name} value={name}>{name}</option>)}
-          </select>
-          <button
-            type="button"
-            className="ed-option"
-            aria-label="Refresh databases"
-            title="Refresh databases"
-            disabled={!panel.connectionId}
-            onClick={() => onRefreshDatabases(panel.connectionId)}
-          ><RefreshIcon /></button>
-        </div>
+        <select
+          value={panel.database ?? ""}
+          disabled={!panel.connectionId || connectionOffline}
+          onChange={(e: ChangeEvent<HTMLSelectElement>) => onPatch({ database: e.currentTarget.value })}
+        >
+          <option value="">{connectionOffline ? "Open connection in DBX…" : "Default database"}</option>
+          {databases.map((name) => <option key={name} value={name}>{name}</option>)}
+        </select>
         {connectionOffline && (
           <p className="bi-hint">DBX does not open connections for plugins. Open this connection in DBX, then press refresh.</p>
         )}

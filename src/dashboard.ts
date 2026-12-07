@@ -163,6 +163,7 @@ function normalizePanel(item: Record<string, unknown>, used: Set<string>, index:
     title: typeof item.title === "string" ? item.title : "",
     connectionId: typeof item.connectionId === "string" ? item.connectionId : "",
     database: typeof item.database === "string" ? item.database : undefined,
+    targetConnection: typeof item.targetConnection === "string" ? item.targetConnection : undefined,
     sql: typeof item.sql === "string" ? item.sql : undefined,
     config: isRecord(item.config) ? (item.config as PanelConfig) : undefined,
     x: typeof item.x === "number" && Number.isFinite(item.x) ? item.x : 0,

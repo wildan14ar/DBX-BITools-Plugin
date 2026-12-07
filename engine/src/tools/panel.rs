@@ -23,13 +23,14 @@ fn default_config(chart_type: &str) -> Value {
     config
 }
 
-fn new_panel(chart_type: &str, title: &str, sql: Option<&str>, index: usize, connection_id: &str, database: &str) -> Value {
+fn new_panel(chart_type: &str, title: &str, sql: Option<&str>, index: usize, connection_id: &str, database: &str, target_connection: &str) -> Value {
     json!({
         "id": uid("panel"),
         "chartType": chart_type,
         "title": title,
         "connectionId": connection_id,
         "database": database,
+        "targetConnection": target_connection,
         "sql": sql.unwrap_or("SELECT 1 AS value"),
         "config": default_config(chart_type),
         "x": 0,
@@ -50,12 +51,13 @@ pub fn add_panel(args: &Value) -> Value {
     let sql = optional_str(args, "sql").map(str::to_string);
     let connection_id = optional_str(args, "connectionId").unwrap_or("").to_string();
     let database = optional_str(args, "database").unwrap_or("").to_string();
+    let target_connection = optional_str(args, "targetConnection").unwrap_or("").to_string();
     match mutate_state(|state| {
         let Some(dashboard) = find_dashboard_mut(state, &dashboard_id) else {
             return Err(format!("Dashboard not found: {dashboard_id}"));
         };
         let index = dashboard.get("panels").and_then(Value::as_array).map(Vec::len).unwrap_or(0);
-        let panel = new_panel(&chart_type, &title, sql.as_deref(), index, &connection_id, &database);
+        let panel = new_panel(&chart_type, &title, sql.as_deref(), index, &connection_id, &database, &target_connection);
         dashboard["panels"].as_array_mut().expect("panels array").push(panel.clone());
         Ok(panel)
     }) {
@@ -79,6 +81,7 @@ pub fn update_panel(args: &Value) -> Value {
         if let Some(sql) = optional_str(args, "sql") { panel["sql"] = json!(sql); }
         if let Some(connection_id) = optional_str(args, "connectionId") { panel["connectionId"] = json!(connection_id); }
         if let Some(database) = optional_str(args, "database") { panel["database"] = json!(database); }
+        if let Some(target) = optional_str(args, "targetConnection") { panel["targetConnection"] = json!(target); }
         if let Some(chart_type) = optional_str(args, "chartType") {
             if !CHART_TYPES.contains(&chart_type) { return Err(format!("Unsupported chart type: {chart_type}")); }
             panel["chartType"] = json!(chart_type);

@@ -113,7 +113,7 @@ On the external `dbx-mcp` server the tools are named `dbx_bitools__<tool>`. They
 
 Write tools stay hidden until they are approved in **Settings → MCP → Capabilities → BITools → Review**. Raising the access ceiling alone is not enough; `approvedTools` must contain them. The BITools connection must be open and attached to the conversation.
 
-`connectionId` is a DBX *host-bound argument*: MCP cannot choose a database connection for a panel — the host always injects the bound plugin connection. Use `database` on `add_panel` / `update_panel`; the workbench then resolves the panel to the first real database connection when it loads. Pick a different database in the Inspector if needed.
+`connectionId` is a DBX *host-bound argument*: MCP cannot choose a database connection for a panel — the host always injects the bound plugin connection. To target a specific DB, pass `targetConnection` with the connection **name** (for example `Warehouse`) to `add_panel` / `update_panel`, plus `database` for the schema. The workbench resolves the name to the saved connection at load and query time; without it, panels fall back to the default query connection. You can also change the connection and database in the Inspector — the database list reloads as soon as the connection changes.
 
 Tool writes change plugin storage directly. The workbench polls storage every 2 seconds (v0.20.19+), so the sidebar updates without a manual reload; polling is skipped while Edit mode is active.
 

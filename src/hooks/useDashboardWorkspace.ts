@@ -74,13 +74,16 @@ export function useDashboardWorkspace() {
       : first;
     const restored = state.dashboards.map((dashboard) => ({
       ...dashboard,
-      panels: dashboard.panels.map((panel) => ({
-        ...panel,
-        connectionId:
-          panel.connectionId && list.some((conn) => conn.id === panel.connectionId)
-            ? panel.connectionId
-            : preferred,
-      })),
+      panels: dashboard.panels.map((panel) => {
+        const byName = panel.targetConnection
+          ? list.find((conn) => conn.name.toLowerCase() === panel.targetConnection!.toLowerCase())
+          : undefined;
+        const valid = panel.connectionId && list.some((conn) => conn.id === panel.connectionId);
+        return {
+          ...panel,
+          connectionId: byName?.id ?? (valid ? panel.connectionId : preferred),
+        };
+      }),
     }));
     setDefaultQueryConnectionId(preferred);
     setDefaultConnection(preferred);
@@ -605,9 +608,11 @@ export function useDashboardWorkspace() {
       toast("Read-only queries need DBX 0.6+ (Host API 1.4).", { id: "dbx-data-api" });
       return;
     }
-    const connectionId = connections.some((conn) => conn.id === panel.connectionId)
-      ? panel.connectionId
-      : defaultConnection;
+    const byName = panel.targetConnection
+      ? connections.find((conn) => conn.name.toLowerCase() === panel.targetConnection!.toLowerCase())
+      : undefined;
+    const connectionId = byName?.id ??
+      (connections.some((conn) => conn.id === panel.connectionId) ? panel.connectionId : defaultConnection);
     if (!connectionId) {
       setErrors((prev) => ({ ...prev, [panel.id]: "Select an open DBX connection first." }));
       return;
@@ -689,8 +694,13 @@ export function useDashboardWorkspace() {
   }
 
   useEffect(() => {
-    if (ready && selectedPanel?.connectionId) void loadDatabases(selectedPanel.connectionId);
-  }, [ready, selectedPanel?.connectionId]);
+    if (!ready || !selectedPanel) return;
+    const byName = selectedPanel.targetConnection
+      ? connections.find((conn) => conn.name.toLowerCase() === selectedPanel.targetConnection!.toLowerCase())
+      : undefined;
+    const id = byName?.id ?? selectedPanel.connectionId;
+    if (id) void loadDatabases(id);
+  }, [ready, selectedPanel?.connectionId, selectedPanel?.targetConnection, connections]);
 
   useEffect(() => {
     runAllRef.current = () => { void runAll(); };
