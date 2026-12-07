@@ -16,7 +16,7 @@ export interface PanelFilterDef {
   /** Column used to derive enum options when `options` is empty. */
   column: string;
   label?: string;
-  type: "date_range" | "enum";
+  type: "enum" | "multi_enum" | "date_range" | "number_range" | "text_contains";
   options?: string[];
 }
 

@@ -329,10 +329,13 @@ function ConfigFields({
                   <input value={filter.column} placeholder="options column" onChange={(e: ChangeEvent<HTMLInputElement>) => updateFilter(index, { column: e.currentTarget.value })} />
                   <select value={filter.type} onChange={(e: ChangeEvent<HTMLSelectElement>) => updateFilter(index, { type: e.currentTarget.value as PanelFilterDef["type"] })}>
                     <option value="enum">Enum</option>
+                    <option value="multi_enum">Multi select</option>
                     <option value="date_range">Date range</option>
+                    <option value="number_range">Number range</option>
+                    <option value="text_contains">Text contains</option>
                   </select>
                 </div>
-                {filter.type === "enum" && (
+                {(filter.type === "enum" || filter.type === "multi_enum") && (
                   <input
                     value={(filter.options ?? []).join(", ")}
                     placeholder="options, comma separated (blank = from result)"

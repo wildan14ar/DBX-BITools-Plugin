@@ -40,14 +40,24 @@ export function applyFilters(sql: string, filters: PanelFilterDef[], values: Rec
     }
 
     const key = filter.key || column;
+    const value = values[key] ?? "";
     if (filter.type === "date_range") {
       const from = values[`${key}_from`];
       const to = values[`${key}_to`];
       if (from) conditions.push(`${column} >= ${escapeSqlLiteral(from)}`);
       if (to) conditions.push(`${column} <= ${escapeSqlLiteral(to)}`);
-    } else {
-      const value = values[key];
-      if (value) conditions.push(`${column} = ${escapeSqlLiteral(value)}`);
+    } else if (filter.type === "number_range") {
+      const from = values[`${key}_from`] ?? "";
+      const to = values[`${key}_to`] ?? "";
+      if (from.trim() && Number.isFinite(Number(from))) conditions.push(`${column} >= ${Number(from)}`);
+      if (to.trim() && Number.isFinite(Number(to))) conditions.push(`${column} <= ${Number(to)}`);
+    } else if (filter.type === "multi_enum") {
+      const items = value.split(",").map((item) => item.trim()).filter(Boolean);
+      if (items.length) conditions.push(`${column} IN (${items.map(escapeSqlLiteral).join(", ")})`);
+    } else if (filter.type === "text_contains") {
+      if (value) conditions.push(`lower(${column}) LIKE lower(${escapeSqlLiteral(`%${value}%`)})`);
+    } else if (value) {
+      conditions.push(`${column} = ${escapeSqlLiteral(value)}`);
     }
   }
   if (!conditions.length) return sql;

@@ -58,3 +58,15 @@ test("escapes values injected into filters", () => {
   expect(applyFilters("SELECT status FROM t", [{ key: "status", column: "status", type: "enum" }], { status: "x' OR 1=1 --" }))
     .toBe("SELECT status FROM t WHERE status = 'x'' OR 1=1 --'");
 });
+
+test("injects number range, multi select and text contains filters", () => {
+  const sql = "SELECT * FROM t";
+  expect(applyFilters(sql, [{ key: "salary", column: "salary", type: "number_range" }], { salary_from: "100", salary_to: "500" }))
+    .toBe("SELECT * FROM t WHERE salary >= 100 AND salary <= 500");
+  expect(applyFilters(sql, [{ key: "salary", column: "salary", type: "number_range" }], { salary_from: "abc" }))
+    .toBe("SELECT * FROM t");
+  expect(applyFilters(sql, [{ key: "dept", column: "dept", type: "multi_enum" }], { dept: "Sales, HR" }))
+    .toBe("SELECT * FROM t WHERE dept IN ('Sales', 'HR')");
+  expect(applyFilters(sql, [{ key: "name", column: "name", type: "text_contains" }], { name: "x' OR 1=1 --" }))
+    .toBe("SELECT * FROM t WHERE lower(name) LIKE lower('%x'' OR 1=1 --%')");
+});

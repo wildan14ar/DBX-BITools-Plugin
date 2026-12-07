@@ -122,9 +122,19 @@ Tool writes change plugin storage directly. The workbench polls storage 4×/seco
 
 ## 🔎 Dashboard filters
 
-Add a `filter` panel, then define filters in its Inspector config: `key`, `label`, `column`, `type` (`enum` or `date_range`) and optional static `options`. Values are stored per dashboard.
+Add a `filter` panel, then define filters in its Inspector config: `key`, `label`, `column`, `type` and optional static `options`. Values are stored per dashboard.
 
-Filters are **injected automatically** into every non-filter panel whose SQL references the filter's `column`: an enum becomes `column = 'value'`, a date range adds `>=` / `<=`. The condition is inserted before `GROUP BY` / `ORDER BY` / `LIMIT`, or appended when there is no `WHERE`. Values are escaped and columns validated. The filter panel's own result stays unfiltered so its dropdown options remain complete.
+Filter panels render as a compact **toolbar above the canvas**, not as grid cards. Supported types:
+
+| Type | Control | Injected SQL |
+| --- | --- | --- |
+| `enum` | Select | `column = 'value'` |
+| `multi_enum` | Checkboxes | `column IN ('a', 'b')` |
+| `date_range` | Two date inputs | `column >= 'from'` / `column <= 'to'` |
+| `number_range` | Two number inputs | `column >= 100` / `column <= 500` |
+| `text_contains` | Text input | `lower(column) LIKE lower('%value%')` |
+
+Filters are **injected automatically** into every non-filter panel whose SQL references the filter's `column` (or every panel using `SELECT *`). The condition is inserted before `GROUP BY` / `ORDER BY` / `LIMIT`, or appended when there is no `WHERE`. Values are escaped and columns validated. The filter panel's own result stays unfiltered so its options remain complete. The toolbar is included in PNG/PDF exports.
 
 Explicit placeholders are still supported when you need custom placement:
 

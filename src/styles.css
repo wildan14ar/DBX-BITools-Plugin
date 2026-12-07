@@ -105,7 +105,18 @@ body {
   .home-card h1 { @apply mb-2 text-xl font-bold; }
   .home-card p { @apply mb-5 text-[13px] leading-relaxed; color: var(--color-muted-foreground); }
 
+  .dashboard-canvas { @apply w-full; }
   .rgl-wrap { @apply relative mx-auto w-full overflow-hidden; min-height: 0; }
+  .filter-bar { @apply mb-3 flex w-full flex-wrap items-end gap-4 rounded-md border px-3 py-2; background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
+  .filter-group { @apply flex min-w-[180px] flex-col gap-1; }
+  .filter-group-head { @apply flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider; color: var(--color-muted-foreground); }
+  .filter-edit { @apply border-0 bg-transparent px-1 text-xs; color: var(--color-muted-foreground); cursor: pointer; }
+  .filter-group .bi-filters { @apply flex flex-wrap items-end gap-3 py-0; }
+  .filter-group .bi-field { @apply min-w-[150px] gap-0.5; }
+  .filter-group .bi-field input, .filter-group .bi-field select { @apply h-8 w-full rounded border px-2 py-0 text-xs; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
+  .bi-multi-options { @apply flex max-h-16 flex-wrap gap-1 overflow-auto; }
+  .bi-multi-option { @apply flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px]; border-color: var(--color-border, #e4e8ee); cursor: pointer; }
+  .bi-multi-option input { @apply m-0 size-3; }
   .rgl-panel { @apply h-full w-full overflow-hidden; }
   .rgl-panel .card { @apply h-full min-h-0 overflow-hidden; }
   .rgl-panel .visual { @apply min-h-0 overflow-hidden; }

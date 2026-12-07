@@ -15,24 +15,69 @@ export default function FilterChart({ filters, values, columns, rows, onChange }
         const key = filter.key || filter.column;
         const label = filter.label || key;
         if (!key) return null;
-        if (filter.type === "date_range") {
+        const source = filter.column || key;
+        const columnIndex = columns.indexOf(source);
+        const options = filter.options?.length
+          ? filter.options
+          : columnIndex >= 0
+            ? [...new Set(rows.map((row) => row[columnIndex]).filter(Boolean).map(String))]
+            : [];
+
+        if (filter.type === "date_range" || filter.type === "number_range") {
+          const type = filter.type === "date_range" ? "date" : "number";
           return (
             <div className="bi-field" key={`${key}-${index}`}>
               <span className="bi-field-label">{label}</span>
               <div className="bi-date-range">
-                <input type="date" value={values[`${key}_from`] ?? ""} onChange={(e) => onChange(`${key}_from`, e.target.value)} />
+                <input type={type} value={values[`${key}_from`] ?? ""} onChange={(e) => onChange(`${key}_from`, e.target.value)} />
                 <span>—</span>
-                <input type="date" value={values[`${key}_to`] ?? ""} onChange={(e) => onChange(`${key}_to`, e.target.value)} />
+                <input type={type} value={values[`${key}_to`] ?? ""} onChange={(e) => onChange(`${key}_to`, e.target.value)} />
               </div>
             </div>
           );
         }
-        const source = filter.column || key;
-        const columnIndex = columns.indexOf(source);
-        const derived = columnIndex >= 0
-          ? [...new Set(rows.map((row) => row[columnIndex]).filter(Boolean).map(String))]
-          : [];
-        const options = filter.options?.length ? filter.options : derived;
+
+        if (filter.type === "multi_enum") {
+          const selected = (values[key] ?? "").split(",").map((item) => item.trim()).filter(Boolean);
+          return (
+            <div className="bi-field" key={`${key}-${index}`}>
+              <span className="bi-field-label">{label}</span>
+              <div className="bi-multi-options">
+                {options.map((option) => {
+                  const checked = selected.includes(option);
+                  return (
+                    <label key={option} className="bi-multi-option">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => onChange(
+                          key,
+                          (checked ? selected.filter((item) => item !== option) : [...selected, option]).join(",")
+                        )}
+                      />
+                      {option}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        }
+
+        if (filter.type === "text_contains") {
+          return (
+            <div className="bi-field" key={`${key}-${index}`}>
+              <span className="bi-field-label">{label}</span>
+              <input
+                type="text"
+                placeholder="Contains…"
+                value={values[key] ?? ""}
+                onChange={(e) => onChange(key, e.target.value)}
+              />
+            </div>
+          );
+        }
+
         return (
           <div className="bi-field" key={`${key}-${index}`}>
             <span className="bi-field-label">{label}</span>
