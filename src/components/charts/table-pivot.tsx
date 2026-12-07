@@ -1,7 +1,8 @@
-import { aggregate } from "../../lib/chart";
+import { useState } from "react";
+import { aggregate, pageSlice, resultColumns, resultRows } from "../../lib/chart";
 import type { PanelConfig, QueryResult } from "../../types";
-import { resultColumns, resultRows } from "../../lib/chart";
 import EmptyState from "./empty-state";
+import TablePager from "./table-pager";
 
 const text = (value: unknown) => (value === null || value === undefined ? "" : String(value));
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -36,6 +37,7 @@ export function computePivot(
 }
 
 export default function PivotTable({ config, result }: { config: PanelConfig; result?: QueryResult }) {
+  const [page, setPage] = useState(0);
   if (!result) return <EmptyState />;
   const view = computePivot(
     result,
@@ -44,33 +46,41 @@ export default function PivotTable({ config, result }: { config: PanelConfig; re
     Number(config.pivotValueCol) || 2,
     config.pivotAgg ?? "sum"
   );
+  const rows = pageSlice(view.rowVals, page);
+
   return (
-    <div className={`bi-table-wrap${config.tableScroll === "horizontal" ? " horizontal" : ""}`}>
-      <table className="bi-table">
-        <thead>
-          <tr>
-            <th>{view.rowLabel || "Rows"}</th>
-            {view.colVals.map((value) => <th key={value}>{value}</th>)}
-            <th>Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {view.rowVals.map((rowValue, i) => (
-            <tr key={rowValue}>
-              <td className="bi-strong">{rowValue}</td>
-              {view.cells[i].map((cell, j) => <td key={j} className="bi-num">{fmt(cell)}</td>)}
-              <td className="bi-num bi-strong">{fmt(view.rowTotals[i])}</td>
+    <div className="bi-table-pane">
+      <div className={`bi-table-wrap${config.tableScroll === "horizontal" ? " horizontal" : ""}`}>
+        <table className="bi-table">
+          <thead>
+            <tr>
+              <th>{view.rowLabel || "Rows"}</th>
+              {view.colVals.map((value) => <th key={value}>{value}</th>)}
+              <th>Total</th>
             </tr>
-          ))}
-        </tbody>
-        <tfoot>
-          <tr>
-            <th>Total</th>
-            {view.colTotals.map((total, i) => <td key={i} className="bi-num">{fmt(total)}</td>)}
-            <td className="bi-num bi-strong">{fmt(view.grandTotal)}</td>
-          </tr>
-        </tfoot>
-      </table>
+          </thead>
+          <tbody>
+            {rows.items.map((rowValue, i) => {
+              const source = rows.start + i;
+              return (
+                <tr key={rowValue}>
+                  <td className="bi-strong">{rowValue}</td>
+                  {view.cells[source].map((cell, j) => <td key={j} className="bi-num">{fmt(cell)}</td>)}
+                  <td className="bi-num bi-strong">{fmt(view.rowTotals[source])}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th>Total</th>
+              {view.colTotals.map((total, i) => <td key={i} className="bi-num">{fmt(total)}</td>)}
+              <td className="bi-num bi-strong">{fmt(view.grandTotal)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <TablePager {...rows} onChange={setPage} />
     </div>
   );
 }

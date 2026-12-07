@@ -6,16 +6,9 @@ import { CanvasRenderer } from "echarts/renderers";
 
 echarts.use([EBar, ELine, EPie, GridComponent, TitleComponent, TooltipComponent, CanvasRenderer]);
 
-export default function EChart({
-  option,
-  refreshTick = 0,
-}: {
-  option: Record<string, unknown>;
-  refreshTick?: number;
-}) {
+export default function EChart({ option }: { option: Record<string, unknown> }) {
   const element = useRef<HTMLDivElement | null>(null);
   const chart = useRef<echarts.EChartsType | null>(null);
-  const previousTick = useRef(refreshTick);
 
   useEffect(() => {
     if (!element.current) return;
@@ -34,13 +27,8 @@ export default function EChart({
 
   useEffect(() => {
     if (!chart.current) return;
-    if (previousTick.current !== refreshTick) {
-      // Clear so ECharts replays the enter animation with the new result.
-      chart.current.clear();
-      previousTick.current = refreshTick;
-    }
     chart.current.setOption(option as Parameters<echarts.EChartsType["setOption"]>[0], true);
-  }, [option, refreshTick]);
+  }, [option]);
 
   return <div className="bi-echart" ref={element} />;
 }

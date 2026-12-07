@@ -130,7 +130,7 @@ export default function PanelCard({
 
       {titlePosition === "top" ? header(true) : (editable && titlePosition === "none" ? header(false) : null)}
 
-      <div className="visual" key={refreshTick} style={{ padding: panel.config.padding ?? 4 }}>
+      <div className="visual" style={{ padding: panel.config.padding ?? 4 }}>
         <ChartVisual
           panel={panel}
           result={result}

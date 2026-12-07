@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { buildChartOption } from "../src/lib/chart";
+import { buildChartOption, pageSlice } from "../src/lib/chart";
 import type { QueryResult } from "../src/types";
 
 const result: QueryResult = {
@@ -24,4 +24,13 @@ test("builds line, area and pie options", () => {
 
 test("returns null without rows", () => {
   expect(buildChartOption({}, "bar", undefined)).toBeNull();
+});
+
+test("slices rows into pages and clamps out-of-range pages", () => {
+  const items = Array.from({ length: 120 }, (_, i) => i);
+  const first = pageSlice(items, 0, 50);
+  expect([first.start, first.end, first.pageCount]).toEqual([0, 50, 3]);
+  const last = pageSlice(items, 9, 50);
+  expect([last.start, last.end, last.page]).toEqual([100, 120, 2]);
+  expect(pageSlice(items, 1, 50).items[0]).toBe(50);
 });

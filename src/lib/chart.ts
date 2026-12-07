@@ -5,6 +5,22 @@ export const CHART_COLORS = [
   "#73c0de", "#3ba272", "#fc8452", "#9a60b4",
 ];
 
+export const TABLE_PAGE_SIZE = 50;
+
+export function pageSlice<T>(items: T[], page: number, size = TABLE_PAGE_SIZE) {
+  const pageCount = Math.max(1, Math.ceil(items.length / size));
+  const current = Math.min(Math.max(page, 0), pageCount - 1);
+  const start = current * size;
+  return {
+    items: items.slice(start, start + size),
+    page: current,
+    pageCount,
+    start,
+    end: Math.min(start + size, items.length),
+    total: items.length,
+  };
+}
+
 export function aggregate(values: unknown[], agg: Aggregation | string): number {
   const nums = values.map((value) => parseFloat(String(value))).filter((n) => !Number.isNaN(n));
   switch (agg) {

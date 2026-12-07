@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { buildChartOption, resultColumns, resultRows } from "../../lib/chart";
 import type { Panel, QueryResult } from "../../types";
 import EChart from "./echart";
@@ -22,9 +23,12 @@ export default function ChartVisual({
   filterValues: Record<string, string>;
   onFilterValueChange: (key: string, value: string) => void;
 }) {
-  const option = CHART_TYPES_WITH_DATA.includes(panel.chartType)
-    ? buildChartOption(panel.config, panel.chartType, result)
-    : null;
+  const option = useMemo(
+    () => CHART_TYPES_WITH_DATA.includes(panel.chartType)
+      ? buildChartOption(panel.config, panel.chartType, result)
+      : null,
+    [panel.config, panel.chartType, result]
+  );
 
   switch (panel.chartType) {
     case "text": return <TextChart config={panel.config} />;
@@ -41,6 +45,6 @@ export default function ChartVisual({
         />
       );
     default:
-      return option ? <EChart option={option} refreshTick={refreshTick} /> : <EmptyState />;
+      return option ? <EChart option={option} /> : <EmptyState />;
   }
 }

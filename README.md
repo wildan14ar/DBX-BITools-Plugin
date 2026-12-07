@@ -32,6 +32,7 @@ BITools is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds 
 - 🎨 **Theme-aware**: consumes DBX `--color-*`, `--radius-*`, and `--font-*` tokens, with fallbacks for the CLI dev host.
 - ⏱️ **Auto-refresh** every 5s / 10s / 30s / 60s, scoped to the selected dashboard.
 - 💾 **Portable backup**: export one dashboard from a card menu, import via the sidebar `+` menu.
+- 📄 **Table pagination**: plain and pivot tables show 50 rows per page with `Prev`/`Next` controls; the page survives auto-refresh.
 - 🖼️ **Full-dashboard export**: topbar `PNG` or `PDF` (before `Edit`) captures the whole canvas; DBX's native save dialog lets you choose the local destination, with a browser download fallback. Per-panel image, XLSX and CSV downloads remain in the card menu.
 - ⚡ **Near-instant MCP sync**: workbench state is re-read 4×/second, so tool writes show up immediately without a manual reload.
 - 🤖 **20 MCP tools** for dashboards, panels, folders and settings via a Rust sidecar.
