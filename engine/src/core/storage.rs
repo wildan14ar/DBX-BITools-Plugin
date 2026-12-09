@@ -1,11 +1,13 @@
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{json, Value};
 
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+static STATE_LOCK: Mutex<()> = Mutex::new(());
 
 pub fn storage_path() -> PathBuf {
     let dir = std::env::var("DBX_PLUGIN_DATA_DIR").unwrap_or_else(|_| ".".to_string());
@@ -13,10 +15,16 @@ pub fn storage_path() -> PathBuf {
 }
 
 pub fn read_raw() -> Value {
-    fs::read_to_string(storage_path())
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok())
-        .unwrap_or_else(default_state)
+    let Ok(text) = fs::read_to_string(storage_path()) else { return default_state() };
+    if let Ok(value) = serde_json::from_str::<Value>(&text) {
+        return value;
+    }
+    // Tolerate trailing garbage from an older interrupted write.
+    let mut stream = serde_json::Deserializer::from_str(&text).into_iter::<Value>();
+    if let Some(Ok(value)) = stream.next() {
+        return value;
+    }
+    default_state()
 }
 
 pub fn save_raw(raw: &Value) -> Result<(), String> {
@@ -25,7 +33,21 @@ pub fn save_raw(raw: &Value) -> Result<(), String> {
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
     let text = serde_json::to_string_pretty(raw).map_err(|error| error.to_string())?;
-    fs::write(&path, text).map_err(|error| error.to_string())
+    // Write a complete temp file first, then rename atomically: readers never
+    // observe a half-written JSON document.
+    let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
+    let temp = path.with_file_name(format!(
+        ".{}.tmp-{}-{}",
+        path.file_name().and_then(|name| name.to_str()).unwrap_or("ui-storage.json"),
+        std::process::id(),
+        sequence
+    ));
+    fs::write(&temp, &text).map_err(|error| error.to_string())?;
+    if let Err(error) = fs::rename(&temp, &path) {
+        let _ = fs::remove_file(&temp);
+        return Err(error.to_string());
+    }
+    Ok(())
 }
 
 pub fn default_state() -> Value {
@@ -63,6 +85,7 @@ pub fn mutate_state<F>(change: F) -> Result<Value, String>
 where
     F: FnOnce(&mut Value) -> Result<Value, String>,
 {
+    let _guard = STATE_LOCK.lock().map_err(|error| format!("storage lock unavailable: {error}"))?;
     let mut raw = read_raw();
     let wrapped = raw.get("dashboard").is_some();
     let state = if wrapped { raw.get_mut("dashboard").unwrap() } else { &mut raw };

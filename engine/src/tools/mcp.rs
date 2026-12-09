@@ -6,6 +6,7 @@ use crate::tools::panel::CHART_TYPES;
 
 const SETTINGS_URI: &str = "bitools://settings";
 const CONFIG_URI: &str = "bitools://chart-config";
+const LAYOUT_URI: &str = "bitools://layout-guide";
 const DASHBOARD_PREFIX: &str = "bitools://dashboard/";
 
 pub fn list_resources() -> Value {
@@ -22,6 +23,12 @@ pub fn list_resources() -> Value {
             "uri": CONFIG_URI,
             "name": "BITools chart config",
             "description": "Chart types and supported configuration keys.",
+            "mimeType": "application/json"
+        }),
+        json!({
+            "uri": LAYOUT_URI,
+            "name": "BITools layout guide",
+            "description": "Mandatory grid rules and a proven panel recipe before creating dashboards.",
             "mimeType": "application/json"
         }),
     ];
@@ -64,6 +71,27 @@ pub fn read_resource(args: &Value) -> Value {
             "filterConfig": ["key", "label", "column", "type", "options", "defaultValue", "searchable", "dependsOn"]
         }));
     }
+    if uri == LAYOUT_URI {
+        return tool_value(&json!({
+            "grid": { "columns": 12, "rowHeightPx": 56, "marginPx": 12, "maxHPerPanel": 12 },
+            "rules": [
+                "Plan x/y/w/h for every panel BEFORE calling add_panel; never leave it to chance.",
+                "Keep x + w <= 12, w 1..12, h 1..12, y >= 0. Omitting layout creates overlapping panels.",
+                "View mode compacts vertically, so gaps in y are wasted space — stack panels in reading order.",
+                "Call set_panel_layout right after each add_panel to pin position and size.",
+                "Do NOT call add_panel in parallel: concurrent writes to ui-storage.json corrupt the file. Call tools sequentially and verify with get_dashboard.",
+                "Bind data with targetConnection (connection NAME) plus database; connectionId from MCP is always the plugin connection and cannot select a DB."
+            ],
+            "recipe": [
+                { "row": 0, "panels": "3 filters, w=4 each, h=2" },
+                { "row": 2, "panels": "4 KPIs, w=3 each, h=3" },
+                { "row": 5, "panels": "2 trend charts, w=6 each, h=5" },
+                { "row": 10, "panels": "pie w=4 + bar w=8, h=5" },
+                { "row": 15, "panels": "full-width table, w=12, h=6" },
+                { "row": 21, "panels": "2 side-by-side tables, w=6 each, h=7" }
+            ]
+        }));
+    }
     if let Some(id) = uri.strip_prefix(DASHBOARD_PREFIX) {
         let state = read_raw();
         let state = state.get("dashboard").unwrap_or(&state);
@@ -95,7 +123,8 @@ pub fn list_prompts() -> Value {
         prompt_entry("build-dashboard", "Plan a new dashboard from a business question.", json!([
             { "name": "goal", "description": "Business question or goal", "required": true }
         ])),
-        prompt_entry("filter-guide", "Explain how to configure dashboard filters.", json!([]))
+        prompt_entry("filter-guide", "Explain how to configure dashboard filters.", json!([])),
+        prompt_entry("layout-guide", "Mandatory 12-column grid layout rules before building a dashboard.", json!([]))
     ] }))
 }
 
@@ -131,9 +160,12 @@ pub fn get_prompt(args: &Value) -> Value {
         "build-dashboard" => {
             let goal = arguments.get("goal").and_then(Value::as_str).unwrap_or("");
             format!(
-                "Design a BITools dashboard for this goal: {goal}. First list the metrics and dimensions, then call bitools_create_dashboard and bitools_add_panel for each panel. Use only read-only SQL and the connections the user has granted."
+                "Design a BITools dashboard for this goal: {goal}. FIRST read bitools://layout-guide and follow its 12-column recipe exactly. List metrics and dimensions, then call bitools_create_dashboard and bitools_add_panel sequentially (never in parallel) and pin every panel with bitools_set_panel_layout. Use read-only SQL, and bind data with targetConnection (connection name) + database."
             )
         }
+        "layout-guide" => (
+            "Read bitools://layout-guide before creating any panels. Use its 12-column grid, set x/y/w/h for every panel with bitools_set_panel_layout, keep x + w <= 12, avoid gaps, and never call add_panel in parallel — sequential calls prevent ui-storage.json corruption."
+        ).to_string(),
         "filter-guide" => (
             "Explain BITools filter types (enum, multi_enum, date_range, number_range, text_contains). \
              Show how to set config.filters with key/column/type and how values are injected into panel SQL. \
@@ -174,5 +206,25 @@ mod tests {
         let items = resources.pointer("/resources").and_then(Value::as_array).unwrap();
         assert!(items.iter().any(|item| item["uri"] == json!(SETTINGS_URI)));
         assert!(items.iter().any(|item| item["uri"] == json!(CONFIG_URI)));
+        assert!(items.iter().any(|item| item["uri"] == json!(LAYOUT_URI)));
+    }
+
+    #[test]
+    fn layout_guide_has_grid_rules_and_recipe() {
+        let guide = payload(&read_resource(&json!({ "uri": LAYOUT_URI })));
+        assert_eq!(guide["grid"]["columns"], json!(12));
+        assert!(guide["rules"].as_array().unwrap().len() >= 5);
+        assert!(guide["recipe"].as_array().unwrap().len() >= 5);
+    }
+
+    #[test]
+    fn build_dashboard_prompt_points_to_layout_guide() {
+        let prompt = payload(&get_prompt(&json!({
+            "name": "build-dashboard",
+            "arguments": { "goal": "Sales overview" }
+        })));
+        let text = prompt.pointer("/messages/0/content/text").and_then(Value::as_str).unwrap_or("");
+        assert!(text.contains("bitools://layout-guide"));
+        assert!(text.contains("sequentially"));
     }
 }

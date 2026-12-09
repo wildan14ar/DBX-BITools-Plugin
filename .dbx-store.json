@@ -3,7 +3,7 @@
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "Let table rows grow to fill the card so there is no empty space above or below the data."
+  "releaseNotes": "Make plugin storage writes atomic and serialized so concurrent tool calls cannot corrupt it."
   "localizations": {
     "zh-CN": {
       "name": "BITools",

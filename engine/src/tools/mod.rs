@@ -42,7 +42,7 @@ pub fn mcp_tools() -> Value {
                 json!({ "dashboardId": { "type": "string" }, "title": { "type": "string" } }), json!(["dashboardId", "title"])),
             write("bitools_delete_dashboard", "Delete a dashboard and all its panels.",
                 json!({ "dashboardId": { "type": "string" } }), json!(["dashboardId"])),
-            write("bitools_add_panel", "Add a chart panel to a dashboard.",
+            write("bitools_add_panel", "Add a chart panel to a dashboard. Call sequentially, then set layout via bitools_set_panel_layout; see bitools://layout-guide.",
                 json!({
                     "dashboardId": { "type": "string" },
                     "chartType": { "type": "string", "enum": CHART_TYPES },
@@ -68,7 +68,7 @@ pub fn mcp_tools() -> Value {
             write("bitools_delete_panel", "Delete one chart panel from a dashboard.",
                 json!({ "dashboardId": { "type": "string" }, "panelId": { "type": "string" } }),
                 json!(["dashboardId", "panelId"])),
-            write("bitools_set_panel_layout", "Set a panel position and size on the 12-column grid.",
+            write("bitools_set_panel_layout", "Set a panel position and size on the 12-column grid (x+w<=12, w/h 1..12, y>=0). Call after every add_panel; see bitools://layout-guide.",
                 json!({
                     "dashboardId": { "type": "string" },
                     "panelId": { "type": "string" },
