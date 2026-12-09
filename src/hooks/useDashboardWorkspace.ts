@@ -18,6 +18,7 @@ import {
 import { createBackup, parseBackup } from "../lib/backup";
 import { resultColumns } from "../lib/chart";
 import { applyFilters, renderSql } from "../lib/sql";
+import { filterValueSchema, queryResultSchema } from "../lib/validation";
 import type { ChartType, Dashboard, DbConnection, Folder, Panel, PanelFilterDef, PluginState, QueryResult } from "../types";
 
 export function useDashboardWorkspace() {
@@ -81,7 +82,7 @@ export function useDashboardWorkspace() {
     [selectedPanel, results]
   );
 
-  function restoreFromStorage(saved: unknown, list: DbConnection[], first: string) {
+  function restoreFromStorage(saved: unknown, list: DbConnection[], first: string, fromMcp = false) {
     const state = normalizeState(saved) as PluginState;
     const preferred = state.defaultQueryConnectionId && list.some((conn) => conn.id === state.defaultQueryConnectionId)
       ? state.defaultQueryConnectionId
@@ -107,9 +108,22 @@ export function useDashboardWorkspace() {
     setCollapsedFolderIds(state.collapsedFolderIds);
     setRefreshIntervalMs(state.refreshIntervalMs);
     setActiveDashboardId(state.activeDashboardId);
-    setSelectedPanelId(restored.find((item) => item.id === state.activeDashboardId)?.panels[0]?.id ?? "");
+    if (fromMcp) {
+      const known = new Set(dashboards.flatMap((dashboard) => dashboard.panels.map((panel) => panel.id)));
+      const added = restored.flatMap((dashboard) => dashboard.panels).filter((panel) => !known.has(panel.id));
+      const newest = added.at(-1);
+      const stillVisible = restored.some((dashboard) => dashboard.panels.some((panel) => panel.id === selectedPanelId));
+      if (newest) {
+        setSelectedPanelId(newest.id);
+        setEditorTarget("panel");
+        setActiveDashboardId(restored.find((dashboard) => dashboard.panels.some((panel) => panel.id === newest.id))?.id ?? state.activeDashboardId);
+      } else if (!stillVisible) {
+        setSelectedPanelId(restored.find((item) => item.id === state.activeDashboardId)?.panels[0]?.id ?? "");
+      }
+    } else {
+      setSelectedPanelId(restored.find((item) => item.id === state.activeDashboardId)?.panels[0]?.id ?? "");
+    }
     setConnections(list);
-    setDefaultConnection(first);
   }
 
   useEffect(() => {
@@ -188,7 +202,7 @@ export function useDashboardWorkspace() {
 
   function selectPanel(id: string) {
     setSelectedPanelId(id);
-    setEditorTarget("none");
+    if (id) setEditorTarget("panel");
     const panel = activeDashboard?.panels.find((item) => item.id === id);
     panelSnapshot.current = editing && panel ? JSON.stringify(panel) : null;
   }
@@ -447,7 +461,9 @@ export function useDashboardWorkspace() {
   }
 
   function setFilterValue(key: string, value: string) {
-    if (!activeDashboardId) return;
+    const checkedKey = filterValueSchema.safeParse(key);
+    const checkedValue = filterValueSchema.safeParse(value);
+    if (!activeDashboardId || !checkedKey.success || !checkedValue.success) return;
     setFilterValues((prev) => ({
       ...prev,
       [activeDashboardId]: { ...(prev[activeDashboardId] ?? {}), [key]: value },
@@ -626,16 +642,22 @@ export function useDashboardWorkspace() {
       // Keep the filter panel's own result unfiltered so its dropdown options stay complete.
       const sql = panel.chartType === "filter"
         ? rendered
-        : applyFilters(rendered, dashboardFilters, activeFilterValues);
+        : applyFilters(rendered, dashboardFilters, activeFilterValues, panel.config.filters ?? []);
       const result = await host.queryData({
         connectionId,
         database: panel.database || undefined,
         sql,
         maxRows: 200,
       });
-      setResults((prev) => ({ ...prev, [panel.id]: result }));
+      const checked = queryResultSchema.safeParse(result);
+      if (!checked.success) {
+        setErrors((prev) => ({ ...prev, [panel.id]: "Unexpected query result from DBX." }));
+        return;
+      }
+      const validated = checked.data as QueryResult;
+      setResults((prev) => ({ ...prev, [panel.id]: validated }));
       setRefreshTick((tick) => tick + 1);
-      if (result.truncated) setNotice("Some panels were truncated at 200 rows.");
+      if (validated.truncated) setNotice("Some panels were truncated at 200 rows.");
     } catch (e: unknown) {
       setResults((prev) => { const next = { ...prev }; delete next[panel.id]; return next; });
       setErrors((prev) => ({ ...prev, [panel.id]: e instanceof Error ? e.message : String(e) }));
@@ -763,13 +785,13 @@ export function useDashboardWorkspace() {
         const key = JSON.stringify(saved ?? null);
         if (key === syncedStorage.current) return;
         syncedStorage.current = key;
-        restoreFromStorage(saved, connections, defaultConnection);
+        restoreFromStorage(saved, connections, defaultConnection, true);
       } catch {
         // Storage may briefly be unavailable; the next tick retries.
       }
     }, 250);
     return () => window.clearInterval(timer);
-  }, [ready, editing, connections, defaultConnection]);
+  }, [ready, editing, connections, defaultConnection, dashboards, selectedPanelId]);
 
   async function save(silent = false) {
     const host = window.dbxPlugin;

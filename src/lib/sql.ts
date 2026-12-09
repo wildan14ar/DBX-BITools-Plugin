@@ -27,19 +27,25 @@ export function renderSql(sql: string, values: Record<string, string>): string {
 }
 
 /** Injects active dashboard filters into panel SQL without writing placeholders. */
-export function applyFilters(sql: string, filters: PanelFilterDef[], values: Record<string, string>): string {
+export function applyFilters(
+  sql: string,
+  filters: PanelFilterDef[],
+  values: Record<string, string>,
+  panelFilters: PanelFilterDef[] = []
+): string {
+  const declaredHere = new Set(panelFilters.map((filter) => filter.key || filter.column));
   const conditions: string[] = [];
   const selectAll = /\bSELECT\s+(?:DISTINCT\s+)?(?:[A-Za-z_][A-Za-z0-9_.]*\s*\.\s*)?\*/i.test(sql);
   for (const filter of filters) {
     const column = (filter.column || filter.key || "").trim();
+    const key = filter.key || column;
     if (!SAFE_COLUMN.test(column)) continue;
-    // SELECT * panels contain every column; otherwise only filter referenced columns.
-    if (!selectAll) {
+    // SELECT * panels and filters declared on this panel can inject unconditionally.
+    if (!selectAll && !declaredHere.has(key)) {
       const escaped = column.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       if (!new RegExp(`\\b${escaped}\\b`, "i").test(sql)) continue;
     }
 
-    const key = filter.key || column;
     const value = values[key] ?? "";
     if (filter.type === "date_range") {
       const from = values[`${key}_from`];

@@ -3,7 +3,7 @@
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "Let MCP target a connection by name and auto-load database lists when a connection changes."
+  "releaseNotes": "Select newly MCP-created panels so their chart config and preview appear in the Inspector."
   "localizations": {
     "zh-CN": {
       "name": "BITools",

@@ -11,10 +11,11 @@
   "dependencies": {
     "echarts": "^6.1.0",
     "html-to-image": "^1.11.13",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
     "react-grid-layout": "^2.4.0",
     "sonner": "^2.0.8",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",

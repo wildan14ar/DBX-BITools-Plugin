@@ -1,4 +1,5 @@
 import { normalizeState } from "../dashboard";
+import { backupSchema } from "./validation";
 import type { PluginState } from "../types";
 
 export const BACKUP_APP = "io.github.wildan14ar.bitools";
@@ -40,11 +41,11 @@ export function createBackup(state: PluginState, dashboardId?: string): string {
 export function parseBackup(text: string): ParsedBackup | null {
   if (!text || text.length > MAX_BACKUP_BYTES) return null;
   try {
-    const parsed: unknown = JSON.parse(text);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-    const raw = parsed as Record<string, unknown>;
-    if (typeof raw.app === "string" && raw.app !== BACKUP_APP && !LEGACY_BACKUP_APPS.includes(raw.app)) return null;
-    const state = normalizeState(parsed);
+    const checked = backupSchema.safeParse(JSON.parse(text));
+    if (!checked.success) return null;
+    const raw = checked.data as Record<string, unknown>;
+    if (raw.app !== BACKUP_APP && !LEGACY_BACKUP_APPS.includes(String(raw.app))) return null;
+    const state = normalizeState(raw);
     if (!state.dashboards.length) return null;
     const kind: BackupKind = raw.kind === "dashboard" ? "dashboard" : "full";
     return { kind, state };

@@ -54,6 +54,15 @@ test("only injects filters for referenced columns and non-empty values", () => {
     .toBe("SELECT status FROM t");
 });
 
+test("injects filters declared on the panel even when SQL omits the column", () => {
+  const sql = "SELECT round(sum(netto)) AS omzet FROM sales WHERE posting_date >= today()";
+  const region = [{ key: "region", column: "region", type: "enum" }] as PanelFilterDef[];
+  expect(applyFilters(sql, region, { region: "Jawa Timur" }, region)).toBe(
+    "SELECT round(sum(netto)) AS omzet FROM sales WHERE posting_date >= today() AND region = 'Jawa Timur'"
+  );
+  expect(applyFilters(sql, region, { region: "Jawa Timur" })).toBe(sql);
+});
+
 test("escapes values injected into filters", () => {
   expect(applyFilters("SELECT status FROM t", [{ key: "status", column: "status", type: "enum" }], { status: "x' OR 1=1 --" }))
     .toBe("SELECT status FROM t WHERE status = 'x'' OR 1=1 --'");
