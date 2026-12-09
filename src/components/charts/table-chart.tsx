@@ -7,11 +7,12 @@ import TablePager from "./table-pager";
 
 export default function TableChart({ config, result }: { config: PanelConfig; result?: QueryResult }) {
   const [page, setPage] = useState(0);
+  const [overrideSize, setOverrideSize] = useState<number | null>(null);
   if (!result) return <EmptyState />;
   if (config.tableMode === "pivot") return <PivotTable config={config} result={result} />;
 
   const columns = resultColumns(result);
-  const pageSize = Math.max(1, Math.min(200, Number(config.pageSize) || 50));
+  const pageSize = overrideSize ?? Math.max(1, Math.min(200, Number(config.pageSize) || 50));
   const view = pageSlice(resultRows(result), page, pageSize);
   const selected = config.columns ?? [];
   const indices = selected.length ? selected : columns.map((_, i) => i);
@@ -21,7 +22,7 @@ export default function TableChart({ config, result }: { config: PanelConfig; re
       <div className={`bi-table-wrap${config.tableScroll === "horizontal" ? " horizontal" : ""}`}>
         <table className="bi-table">
           <thead>
-            <tr>{indices.map((i) => <th key={i}>{columns[i] ?? `Column ${i + 1}`}</th>)}</tr>
+            <tr>{indices.map((i) => <th key={i}>{columns[i] || `Column ${i + 1}`}</th>)}</tr>
           </thead>
           <tbody>
             {view.items.map((row, i) => (
@@ -47,7 +48,12 @@ export default function TableChart({ config, result }: { config: PanelConfig; re
           )}
         </table>
       </div>
-      <TablePager {...view} onChange={setPage} />
+      <TablePager
+        {...view}
+        pageSize={pageSize}
+        onPageSizeChange={(size) => { setOverrideSize(size); setPage(0); }}
+        onChange={setPage}
+      />
     </div>
   );
 }

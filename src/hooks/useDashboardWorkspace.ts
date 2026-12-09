@@ -21,6 +21,8 @@ import { applyFilters, renderSql } from "../lib/sql";
 import { filterValueSchema, queryResultSchema } from "../lib/validation";
 import type { ChartType, Dashboard, DbConnection, Folder, Panel, PanelFilterDef, PluginState, QueryResult } from "../types";
 
+export const TRANSIENT_QUERY_ERROR = /error sending request|connection reset|timed? ?out|temporarily unavailable|fetch failed|ECONNRESET|ETIMEDOUT|\b50[234]\b/i;
+
 export function useDashboardWorkspace() {
   const [ready, setReady] = useState(false);
   const [folders, setFolders] = useState<Folder[]>([]);
@@ -643,12 +645,23 @@ export function useDashboardWorkspace() {
       const sql = panel.chartType === "filter"
         ? rendered
         : applyFilters(rendered, dashboardFilters, activeFilterValues, panel.config.filters ?? []);
-      const result = await host.queryData({
-        connectionId,
-        database: panel.database || undefined,
-        sql,
-        maxRows: 200,
-      });
+      let result: Awaited<ReturnType<NonNullable<typeof host.queryData>>>;
+      const delays = [400, 1200];
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          result = await host.queryData({
+            connectionId,
+            database: panel.database || undefined,
+            sql,
+            maxRows: 200,
+          });
+          break;
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          if (attempt >= delays.length || !TRANSIENT_QUERY_ERROR.test(message)) throw error;
+          await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+        }
+      }
       const checked = queryResultSchema.safeParse(result);
       if (!checked.success) {
         setErrors((prev) => ({ ...prev, [panel.id]: "Unexpected query result from DBX." }));
@@ -659,8 +672,12 @@ export function useDashboardWorkspace() {
       setRefreshTick((tick) => tick + 1);
       if (validated.truncated) setNotice("Some panels were truncated at 200 rows.");
     } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : String(e);
+      const friendly = TRANSIENT_QUERY_ERROR.test(message)
+        ? "Database is temporarily unreachable — retried twice. Refresh to try again."
+        : message;
       setResults((prev) => { const next = { ...prev }; delete next[panel.id]; return next; });
-      setErrors((prev) => ({ ...prev, [panel.id]: e instanceof Error ? e.message : String(e) }));
+      setErrors((prev) => ({ ...prev, [panel.id]: friendly }));
     } finally {
       setBusy((prev) => ({ ...prev, [panel.id]: false }));
     }

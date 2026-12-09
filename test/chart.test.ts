@@ -1,11 +1,17 @@
 import { expect, test } from "bun:test";
-import { buildChartOption, pageSlice } from "../src/lib/chart";
+import { buildChartOption, pageSlice, resultColumns } from "../src/lib/chart";
 import type { ChartType, PanelConfig, QueryResult } from "../src/types";
 
 const result: QueryResult = {
   columns: [{ name: "month", dataType: "text" }, { name: "value", dataType: "int8" }],
   rows: [["Jan", 12], ["Feb", 19]],
 };
+
+test("always produces visible table column names", () => {
+  expect(resultColumns(result)).toEqual(["month", "value"]);
+  expect(resultColumns({ columns: [{ name: "" }], rows: [["A"]] })).toEqual(["Column 1"]);
+  expect(resultColumns({ columns: [], rows: [["A", "B"]] })).toEqual(["Column 1", "Column 2"]);
+});
 
 test("builds a bar option with category axis", () => {
   const option = buildChartOption({ xColumn: 0, yColumn: 1 }, "bar", result);

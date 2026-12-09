@@ -83,7 +83,7 @@ export default function PivotTable({ config, result }: { config: PanelConfig; re
           )}
         </table>
       </div>
-      <TablePager {...rows} onChange={setPage} />
+      <TablePager {...rows} pageSize={50} onChange={setPage} />
     </div>
   );
 }

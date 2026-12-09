@@ -218,15 +218,18 @@ body {
   .bi-kpi { @apply flex h-full min-h-0 flex-col items-center justify-center; }
   .bi-kpi-label { @apply text-[10px] font-bold uppercase tracking-widest; color: var(--color-muted-foreground); }
   .bi-kpi-value { @apply mt-2 text-[34px] font-bold tabular-nums; color: var(--color-info, var(--color-primary)); }
-  .bi-table-pane { @apply flex min-h-0 flex-1 flex-col; }
+  .visual:has(.bi-table-pane) { @apply flex-col items-stretch justify-stretch; }
+  .bi-table-pane { @apply flex h-full min-h-0 w-full flex-1 flex-col; }
   .bi-table-wrap { @apply min-h-0 flex-1 overflow-auto; }
-  .bi-table { @apply w-max min-w-full border-collapse text-[11px]; }
+  .bi-table { @apply w-max min-w-full min-h-full border-collapse text-[11px]; }
   .bi-table th { @apply sticky top-0 z-10 whitespace-nowrap px-2 py-1.5 text-left font-bold; background: var(--color-muted, #f6f8fa); color: var(--color-muted-foreground); }
   .bi-table td { @apply whitespace-nowrap border-t px-2 py-1.5; border-color: var(--color-border, #eef1f5); }
   .bi-table th, .bi-table td { @apply max-w-[260px] overflow-hidden text-ellipsis; }
   .bi-table tfoot th, .bi-table tfoot td { @apply sticky bottom-0; background: var(--color-muted, #f6f8fa); }
   .bi-pager { @apply flex shrink-0 items-center justify-between gap-2 border-t px-2 py-1 text-[10px]; border-color: var(--color-border, #eef1f5); color: var(--color-muted-foreground); }
   .bi-pager-actions { @apply flex items-center gap-1.5; }
+  .bi-pager-size { @apply flex items-center gap-1; }
+  .bi-pager-size select { @apply h-5 rounded border px-1 text-[10px]; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
   .bi-pager button { @apply rounded border px-1.5 py-0.5; border-color: var(--color-border, #d9dee8); color: var(--color-foreground); cursor: pointer; }
   .bi-pager button:disabled { @apply cursor-default opacity-40; }
   .bi-strong { @apply font-semibold; }
