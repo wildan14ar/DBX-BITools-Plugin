@@ -11,6 +11,7 @@ import PanelCard from "./components/PanelCard";
 import RefreshMenu from "./components/RefreshMenu";
 import Sidebar from "./components/Sidebar";
 import { useDashboardWorkspace } from "./hooks/useDashboardWorkspace";
+import { resizeAllCharts } from "./lib/chart-registry";
 import { dashboardPdf, dashboardPng, dataUrlBytes, saveExport } from "./lib/export-dashboard";
 import { dataFile, resultTable } from "./lib/export-data";
 import type { DataFormat } from "./lib/export-data";
@@ -128,6 +129,8 @@ export default function App() {
   async function handleDownloadPanel(panel: Panel) {
     const node = document.querySelector<HTMLElement>(`[data-panel-id="${panel.id}"]`);
     if (!node) return;
+    resizeAllCharts();
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     for (const options of [{ pixelRatio: 2 }, { pixelRatio: 2, skipFonts: true }]) {
       try {
         const url = await toPng(node, options);

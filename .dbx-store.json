@@ -3,7 +3,7 @@
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "Make plugin storage writes atomic and serialized so concurrent tool calls cannot corrupt it."
+  "releaseNotes": "Instruct MCP agents to add a text panel that explains the dashboard, with updated layout guide and prompts."
   "localizations": {
     "zh-CN": {
       "name": "BITools",

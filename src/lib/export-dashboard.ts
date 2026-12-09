@@ -1,4 +1,5 @@
 import { toJpeg, toPng } from "html-to-image";
+import { resizeAllCharts } from "./chart-registry";
 
 const encoder = new TextEncoder();
 
@@ -9,6 +10,10 @@ function backdrop(node: HTMLElement): string {
 }
 
 async function capture(node: HTMLElement, format: "png" | "jpeg"): Promise<string> {
+  // Off-screen ECharts canvases can still be blank when html-to-image clones
+  // them. Force a repaint of every chart, then let the browser paint once.
+  resizeAllCharts();
+  await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   const backgroundColor = backdrop(node);
   for (const options of [
     { pixelRatio: 2, backgroundColor },

@@ -112,6 +112,8 @@ State lives in `host.storage` under key `dashboard`, at `plugin-data/io.github.w
 
 Enable **Plugin Center → Installed → Built-in AI tools**, create and open a **BITools** connection, attach it to the conversation, and enable the plugin toolset in **Settings → MCP → Capabilities**.
 
+Agents should read `bitools://layout-guide` before building a dashboard: it defines the 12-column grid, a practical panel recipe, and the requirement to call `add_panel` sequentially. The first row should be a `text` panel describing the dashboard's purpose, data source, refresh cadence and filters — text panels need no SQL or connection. Full context is also available through the `layout-guide` prompt, and chart-specific keys through `bitools://chart-config`.
+
 On the external `dbx-mcp` server the tools are named `dbx_bitools__<tool>`. They appear directly only when **Settings → MCP → Capabilities → Advanced settings → External plugin tool delivery** is set to **List directly (default)**. With **Lazy discovery**, only the meta tools `dbx_plugin_list`, `dbx_plugin_tools` and `dbx_plugin_call` are advertised.
 
 Write tools stay hidden until they are approved in **Settings → MCP → Capabilities → BITools → Review**. Raising the access ceiling alone is not enough; `approvedTools` must contain them. The BITools connection must be open and attached to the conversation.

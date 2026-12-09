@@ -68,7 +68,9 @@ pub fn read_resource(args: &Value) -> Value {
             ],
             "filterTypes": ["enum", "multi_enum", "date_range", "number_range", "text_contains"],
             "tableConfig": ["pageSize", "showTotals", "rowHeight", "tableMode", "tableScroll"],
-            "filterConfig": ["key", "label", "column", "type", "options", "defaultValue", "searchable", "dependsOn"]
+            "filterConfig": ["key", "label", "column", "type", "options", "defaultValue", "searchable", "dependsOn"],
+            "textConfig": ["content", "level", "color", "align", "valign", "padding", "titlePosition"],
+            "textNote": "chartType 'text' renders config.content only; it needs no SQL, connection or database. Use it for dashboard descriptions and instructions."
         }));
     }
     if uri == LAYOUT_URI {
@@ -80,15 +82,17 @@ pub fn read_resource(args: &Value) -> Value {
                 "View mode compacts vertically, so gaps in y are wasted space — stack panels in reading order.",
                 "Call set_panel_layout right after each add_panel to pin position and size.",
                 "Do NOT call add_panel in parallel: concurrent writes to ui-storage.json corrupt the file. Call tools sequentially and verify with get_dashboard.",
-                "Bind data with targetConnection (connection NAME) plus database; connectionId from MCP is always the plugin connection and cannot select a DB."
+                "Bind data with targetConnection (connection NAME) plus database; connectionId from MCP is always the plugin connection and cannot select a DB.",
+                "Add a text panel as the first row to explain the dashboard: its purpose, data source, refresh cadence and how to read the filters. Use chartType 'text' with config.content, config.level (p/h1..h6), config.align and config.valign. Text panels need no SQL or connection."
             ],
             "recipe": [
-                { "row": 0, "panels": "3 filters, w=4 each, h=2" },
-                { "row": 2, "panels": "4 KPIs, w=3 each, h=3" },
-                { "row": 5, "panels": "2 trend charts, w=6 each, h=5" },
-                { "row": 10, "panels": "pie w=4 + bar w=8, h=5" },
-                { "row": 15, "panels": "full-width table, w=12, h=6" },
-                { "row": 21, "panels": "2 side-by-side tables, w=6 each, h=7" }
+                { "row": 0, "panels": "1 full-width text panel (w=12, h=2) with the dashboard explanation" },
+                { "row": 2, "panels": "3 filters, w=4 each, h=2" },
+                { "row": 4, "panels": "4 KPIs, w=3 each, h=3" },
+                { "row": 7, "panels": "2 trend charts, w=6 each, h=5" },
+                { "row": 12, "panels": "pie w=4 + bar w=8, h=5" },
+                { "row": 17, "panels": "full-width table, w=12, h=6" },
+                { "row": 23, "panels": "2 side-by-side tables, w=6 each, h=7" }
             ]
         }));
     }
@@ -160,11 +164,11 @@ pub fn get_prompt(args: &Value) -> Value {
         "build-dashboard" => {
             let goal = arguments.get("goal").and_then(Value::as_str).unwrap_or("");
             format!(
-                "Design a BITools dashboard for this goal: {goal}. FIRST read bitools://layout-guide and follow its 12-column recipe exactly. List metrics and dimensions, then call bitools_create_dashboard and bitools_add_panel sequentially (never in parallel) and pin every panel with bitools_set_panel_layout. Use read-only SQL, and bind data with targetConnection (connection name) + database."
+                "Design a BITools dashboard for this goal: {goal}. FIRST read bitools://layout-guide and follow its 12-column recipe exactly, including a first-row text panel that explains the dashboard's purpose, data source, refresh cadence and filters. List metrics and dimensions, then call bitools_create_dashboard and bitools_add_panel sequentially (never in parallel) and pin every panel with bitools_set_panel_layout. Use read-only SQL, and bind data with targetConnection (connection name) + database."
             )
         }
         "layout-guide" => (
-            "Read bitools://layout-guide before creating any panels. Use its 12-column grid, set x/y/w/h for every panel with bitools_set_panel_layout, keep x + w <= 12, avoid gaps, and never call add_panel in parallel — sequential calls prevent ui-storage.json corruption."
+            "Read bitools://layout-guide before creating any panels. Use its 12-column grid, set x/y/w/h for every panel with bitools_set_panel_layout, keep x + w <= 12, avoid gaps, and never call add_panel in parallel — sequential calls prevent ui-storage.json corruption. Put a chartType 'text' panel in the first row to explain what the dashboard shows, where the data comes from, how often it refreshes and how to use the filters; text panels need no SQL or connection."
         ).to_string(),
         "filter-guide" => (
             "Explain BITools filter types (enum, multi_enum, date_range, number_range, text_contains). \
@@ -215,6 +219,7 @@ mod tests {
         assert_eq!(guide["grid"]["columns"], json!(12));
         assert!(guide["rules"].as_array().unwrap().len() >= 5);
         assert!(guide["recipe"].as_array().unwrap().len() >= 5);
+        assert!(guide.to_string().contains("text panel"));
     }
 
     #[test]
