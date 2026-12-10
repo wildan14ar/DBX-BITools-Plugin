@@ -3,7 +3,7 @@
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "Instruct MCP agents to add a text panel that explains the dashboard, with updated layout guide and prompts."
+  "releaseNotes": "Fix filter defaults re-applying after clear and add clear controls to other filter types."
   "localizations": {
     "zh-CN": {
       "name": "BITools",

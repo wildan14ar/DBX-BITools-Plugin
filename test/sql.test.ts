@@ -54,6 +54,13 @@ test("only injects filters for referenced columns and non-empty values", () => {
     .toBe("SELECT status FROM t");
 });
 
+test("ignores malformed date range values", () => {
+  const sql = "SELECT * FROM t";
+  const range = [{ key: "posted", column: "posted", type: "date_range" }] as PanelFilterDef[];
+  expect(applyFilters(sql, range, { posted_from: "2026-12-01", posted_to: "2026-12-31" })).toContain("posted >= '2026-12-01'");
+  expect(applyFilters(sql, range, { posted_from: " yesterday' OR 1=1 --" })).toBe(sql);
+});
+
 test("injects filters declared on the panel even when SQL omits the column", () => {
   const sql = "SELECT round(sum(netto)) AS omzet FROM sales WHERE posting_date >= today()";
   const region = [{ key: "region", column: "region", type: "enum" }] as PanelFilterDef[];

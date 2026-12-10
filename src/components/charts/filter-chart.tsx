@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PanelFilterDef } from "../../types";
 
 interface FilterChartProps {
@@ -11,11 +11,15 @@ interface FilterChartProps {
 
 export default function FilterChart({ filters, values, columns, rows, onChange }: FilterChartProps) {
   const [search, setSearch] = useState<Record<string, string>>({});
+  const appliedDefaults = useRef(new Set<string>());
 
   useEffect(() => {
     for (const filter of filters) {
       const key = filter.key || filter.column;
-      if (key && filter.defaultValue && !values[key]) onChange(key, filter.defaultValue);
+      if (key && filter.defaultValue && !values[key] && !appliedDefaults.current.has(key)) {
+        appliedDefaults.current.add(key);
+        onChange(key, filter.defaultValue);
+      }
     }
   }, [filters, values, onChange]);
 
@@ -49,13 +53,38 @@ export default function FilterChart({ filters, values, columns, rows, onChange }
         }
 
         if (filter.type === "date_range" || filter.type === "number_range") {
-          const type = filter.type === "date_range" ? "date" : "number";
+          const isDate = filter.type === "date_range";
+          const from = values[`${key}_from`] ?? "";
+          const to = values[`${key}_to`] ?? "";
           return (
             <div className="bi-field" key={`${key}-${index}`}>
               <div className="bi-date-range">
-                <input type={type} aria-label={`${label} from`} value={values[`${key}_from`] ?? ""} onChange={(e) => onChange(`${key}_from`, e.target.value)} />
+                <input
+                  type={isDate ? "text" : "number"}
+                  inputMode={isDate ? "numeric" : undefined}
+                  placeholder={isDate ? "YYYY-MM-DD" : "min"}
+                  aria-label={`${label} from`}
+                  value={from}
+                  onChange={(e) => onChange(`${key}_from`, e.target.value)}
+                />
                 <span>—</span>
-                <input type={type} aria-label={`${label} to`} value={values[`${key}_to`] ?? ""} onChange={(e) => onChange(`${key}_to`, e.target.value)} />
+                <input
+                  type={isDate ? "text" : "number"}
+                  inputMode={isDate ? "numeric" : undefined}
+                  placeholder={isDate ? "YYYY-MM-DD" : "max"}
+                  aria-label={`${label} to`}
+                  value={to}
+                  onChange={(e) => onChange(`${key}_to`, e.target.value)}
+                />
+                {(from || to) && (
+                  <button
+                    type="button"
+                    className="bi-date-clear"
+                    aria-label={`Clear ${label}`}
+                    title="Clear range"
+                    onClick={() => { onChange(`${key}_from`, ""); onChange(`${key}_to`, ""); }}
+                  >×</button>
+                )}
               </div>
             </div>
           );
@@ -67,6 +96,9 @@ export default function FilterChart({ filters, values, columns, rows, onChange }
             <div className="bi-field" key={`${key}-${index}`}>
               {filter.searchable && (
                 <input type="text" aria-label={`Search ${label}`} placeholder="Search…" value={search[key] ?? ""} onChange={(e) => setSearch((prev) => ({ ...prev, [key]: e.target.value }))} />
+              )}
+              {selected.length > 0 && (
+                <button type="button" className="bi-filter-clear" onClick={() => onChange(key, "")}>Clear selection</button>
               )}
               <div className="bi-multi-options">
                 {options.map((option) => {
@@ -93,7 +125,10 @@ export default function FilterChart({ filters, values, columns, rows, onChange }
         if (filter.type === "text_contains") {
           return (
             <div className="bi-field" key={`${key}-${index}`}>
-              <input type="text" aria-label={label} placeholder="Contains…" value={values[key] ?? ""} onChange={(e) => onChange(key, e.target.value)} />
+              <div className="bi-date-range">
+                <input type="text" aria-label={label} placeholder="Contains…" value={values[key] ?? ""} onChange={(e) => onChange(key, e.target.value)} />
+                {values[key] && <button type="button" className="bi-date-clear" aria-label={`Clear ${label}`} onClick={() => onChange(key, "")}>×</button>}
+              </div>
             </div>
           );
         }

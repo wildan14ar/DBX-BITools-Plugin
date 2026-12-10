@@ -7,6 +7,7 @@ export function escapeSqlLiteral(value: string): string {
 }
 
 const SAFE_COLUMN = /^[A-Za-z_][A-Za-z0-9_.]*$/;
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const PLACEHOLDER = /\{\{\s*(\?)?\s*([A-Za-z0-9_.]+)\s*(?::\s*([^}]*?))?\s*\}\}/g;
 const CLAUSE_END = /\b(GROUP\s+BY|ORDER\s+BY|HAVING|LIMIT|OFFSET)\b/i;
 
@@ -50,8 +51,8 @@ export function applyFilters(
     if (filter.type === "date_range") {
       const from = values[`${key}_from`];
       const to = values[`${key}_to`];
-      if (from) conditions.push(`${column} >= ${escapeSqlLiteral(from)}`);
-      if (to) conditions.push(`${column} <= ${escapeSqlLiteral(to)}`);
+      if (from && ISO_DATE.test(from)) conditions.push(`${column} >= ${escapeSqlLiteral(from)}`);
+      if (to && ISO_DATE.test(to)) conditions.push(`${column} <= ${escapeSqlLiteral(to)}`);
     } else if (filter.type === "number_range") {
       const from = values[`${key}_from`] ?? "";
       const to = values[`${key}_to`] ?? "";
