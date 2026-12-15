@@ -1,5 +1,5 @@
 import { toJpeg, toPng } from "html-to-image";
-import { resizeAllCharts } from "./chart-registry";
+import { prepareChartsForExport } from "./chart-registry";
 
 const encoder = new TextEncoder();
 
@@ -10,24 +10,26 @@ function backdrop(node: HTMLElement): string {
 }
 
 async function capture(node: HTMLElement, format: "png" | "jpeg"): Promise<string> {
-  // Off-screen ECharts canvases can still be blank when html-to-image clones
-  // them. Force a repaint of every chart, then let the browser paint once.
-  resizeAllCharts();
-  await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   const backgroundColor = backdrop(node);
-  for (const options of [
-    { pixelRatio: 2, backgroundColor },
-    { pixelRatio: 2, backgroundColor, skipFonts: true },
-  ]) {
-    try {
-      return format === "png"
-        ? await toPng(node, options)
-        : await toJpeg(node, { ...options, quality: 0.92 });
-    } catch {
-      // retry with a simpler capture strategy
+  const cleanup = prepareChartsForExport(backgroundColor);
+  try {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    for (const options of [
+      { pixelRatio: 2, backgroundColor },
+      { pixelRatio: 2, backgroundColor, skipFonts: true },
+    ]) {
+      try {
+        return format === "png"
+          ? await toPng(node, options)
+          : await toJpeg(node, { ...options, quality: 0.92 });
+      } catch {
+        // retry with a simpler capture strategy
+      }
     }
+    throw new Error("Dashboard capture failed.");
+  } finally {
+    cleanup();
   }
-  throw new Error("Dashboard capture failed.");
 }
 
 export async function dashboardPng(node: HTMLElement): Promise<string> {

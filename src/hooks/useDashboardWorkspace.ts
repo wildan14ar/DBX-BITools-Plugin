@@ -23,6 +23,50 @@ import type { ChartType, Dashboard, DbConnection, Folder, Panel, PanelFilterDef,
 
 export const TRANSIENT_QUERY_ERROR = /error sending request|connection reset|timed? ?out|temporarily unavailable|fetch failed|ECONNRESET|ETIMEDOUT|\b50[234]\b/i;
 
+const STORAGE_KEY = "dashboard";
+const META_KEY = "dashboard:meta";
+const CHUNK_KEY = "dashboard:chunk:";
+const CHUNK_CHARS = 150_000;
+const MAX_SINGLE_VALUE_BYTES = 200_000;
+
+type HostStorage = NonNullable<NonNullable<typeof window.dbxPlugin>["storage"]>;
+
+async function readStoredState(storage: HostStorage): Promise<unknown> {
+  const meta = await storage.get(META_KEY);
+  const count = meta && typeof meta === "object" ? Number((meta as { count?: number }).count) : 0;
+  if (!Number.isFinite(count) || count <= 0) return storage.get(STORAGE_KEY);
+  const parts: string[] = [];
+  for (let index = 0; index < count; index += 1) {
+    parts.push(String(await storage.get(`${CHUNK_KEY}${index}`) ?? ""));
+  }
+  try {
+    return JSON.parse(parts.join(""));
+  } catch {
+    return storage.get(STORAGE_KEY);
+  }
+}
+
+async function writeStoredState(storage: HostStorage, state: unknown): Promise<void> {
+  const text = JSON.stringify(state);
+  if (new TextEncoder().encode(text).length <= MAX_SINGLE_VALUE_BYTES) {
+    await storage.set(STORAGE_KEY, state);
+    return;
+  }
+  const previous = await storage.get(META_KEY);
+  const previousCount = previous && typeof previous === "object" ? Number((previous as { count?: number }).count) : 0;
+  const chunks: string[] = [];
+  for (let index = 0; index < text.length; index += CHUNK_CHARS) {
+    chunks.push(text.slice(index, index + CHUNK_CHARS));
+  }
+  for (let index = 0; index < chunks.length; index += 1) {
+    await storage.set(`${CHUNK_KEY}${index}`, chunks[index]);
+  }
+  for (let index = chunks.length; index < previousCount; index += 1) {
+    try { await storage.delete?.(`${CHUNK_KEY}${index}`); } catch { /* best effort */ }
+  }
+  await storage.set(META_KEY, { count: chunks.length });
+}
+
 export function useDashboardWorkspace() {
   const [ready, setReady] = useState(false);
   const [folders, setFolders] = useState<Folder[]>([]);
@@ -136,7 +180,7 @@ export function useDashboardWorkspace() {
       if (cancelled) return;
 
       let saved: unknown = null;
-      if (host.capabilities?.storage) saved = await host.storage!.get("dashboard");
+      if (host.capabilities?.storage && host.storage) saved = await readStoredState(host.storage);
       syncedStorage.current = JSON.stringify(saved ?? null);
 
       let list: DbConnection[] = [];
@@ -258,7 +302,7 @@ export function useDashboardWorkspace() {
   }
 
   async function saveEdit() {
-    await save();
+    if (!(await save())) return;
     editSnapshot.current = null;
     panelSnapshot.current = null;
     setEditing(false);
@@ -276,7 +320,7 @@ export function useDashboardWorkspace() {
   }
 
   async function savePanelEdit() {
-    await save();
+    if (!(await save())) return;
     panelSnapshot.current = selectedPanel ? JSON.stringify(selectedPanel) : null;
   }
 
@@ -314,7 +358,7 @@ export function useDashboardWorkspace() {
 
     const host = window.dbxPlugin;
     if (host.capabilities?.storage && host.storage) {
-      await host.storage.set("dashboard", {
+      await writeStoredState(host.storage, {
         folders: nextFolders,
         dashboards: nextDashboards,
         activeDashboardId: nextActive,
@@ -798,7 +842,7 @@ export function useDashboardWorkspace() {
     const timer = window.setInterval(async () => {
       if (editing) return;
       try {
-        const saved = await storage.get("dashboard");
+        const saved = await readStoredState(storage);
         const key = JSON.stringify(saved ?? null);
         if (key === syncedStorage.current) return;
         syncedStorage.current = key;
@@ -810,22 +854,28 @@ export function useDashboardWorkspace() {
     return () => window.clearInterval(timer);
   }, [ready, editing, connections, defaultConnection, dashboards, selectedPanelId]);
 
-  async function save(silent = false) {
+  async function save(silent = false): Promise<boolean> {
     const host = window.dbxPlugin;
     if (!host.capabilities?.storage || !host.storage) {
       if (!silent) setNotice("This host does not support plugin storage.");
-      return;
+      return false;
     }
-    await host.storage.set("dashboard", {
-      folders: JSON.parse(JSON.stringify(folders)),
-      dashboards: JSON.parse(JSON.stringify(dashboards)),
-      activeDashboardId,
-      filterValues,
-      collapsedFolderIds,
-      refreshIntervalMs,
-      defaultQueryConnectionId,
-    });
-    if (!silent) setNotice("Dashboards saved.");
+    try {
+      await writeStoredState(host.storage, {
+        folders: JSON.parse(JSON.stringify(folders)),
+        dashboards: JSON.parse(JSON.stringify(dashboards)),
+        activeDashboardId,
+        filterValues,
+        collapsedFolderIds,
+        refreshIntervalMs,
+        defaultQueryConnectionId,
+      });
+      if (!silent) setNotice("Dashboards saved.");
+      return true;
+    } catch (error) {
+      if (!silent) setNotice(`Save failed: ${error instanceof Error ? error.message : String(error)}`);
+      return false;
+    }
   }
 
   return {

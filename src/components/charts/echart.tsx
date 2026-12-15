@@ -35,7 +35,11 @@ export default function EChart({ option }: { option: Record<string, unknown> }) 
     if (!element.current) return;
     chart.current = echarts.init(element.current);
     const resize = () => chart.current?.resize();
-    const unregister = registerChart({ resize });
+    const unregister = registerChart({
+      resize,
+      getDataURL: (options) => chart.current?.getDataURL(options) ?? "",
+      element: element.current,
+    });
     const observer = new ResizeObserver(resize);
     observer.observe(element.current);
     window.addEventListener("resize", resize);
