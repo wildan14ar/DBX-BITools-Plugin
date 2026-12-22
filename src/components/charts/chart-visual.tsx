@@ -16,13 +16,11 @@ const CHART_TYPES_WITH_DATA = [
 export default function ChartVisual({
   panel,
   result,
-  refreshTick,
   filterValues,
   onFilterValueChange,
 }: {
   panel: Panel;
   result?: QueryResult;
-  refreshTick: number;
   filterValues: Record<string, string>;
   onFilterValueChange: (key: string, value: string) => void;
 }) {

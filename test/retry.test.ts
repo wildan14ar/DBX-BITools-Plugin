@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { TRANSIENT_QUERY_ERROR } from "../src/hooks/useDashboardWorkspace";
+import { TRANSIENT_QUERY_ERROR } from "../src/hooks/usePanelQueries";
 
 test("classifies transport failures as retryable", () => {
   expect(TRANSIENT_QUERY_ERROR.test("ClickHouse request failed: error sending request for url (...)")).toBe(true);

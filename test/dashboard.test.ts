@@ -139,3 +139,14 @@ test("aggregates KPI values", () => {
   expect(aggregate([result.rows[0][1], result.rows[1][1]], "sum")).toBe(15);
   expect(aggregate([result.rows[0][1], result.rows[1][1]], "max")).toBe(12);
 });
+
+test("keeps every filter type and the target connection when loading", () => {
+  const types = ["enum", "multi_enum", "date_range", "number_range", "text_contains"];
+  const state = normalizeState({ dashboards: [{ id: "d", title: "D", panels: [{
+    id: "p", chartType: "filter", targetConnection: "Warehouse",
+    config: { filters: [...types, "bogus"].map((type) => ({ key: type, column: type, type })) },
+  }] }] });
+  const panel = state.dashboards[0].panels[0];
+  expect(panel.config.filters?.map((filter) => filter.type) as string[]).toEqual([...types, "enum"]);
+  expect(panel.targetConnection).toBe("Warehouse");
+});

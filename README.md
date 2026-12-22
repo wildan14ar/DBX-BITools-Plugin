@@ -3,7 +3,7 @@
   <h1>BITools</h1>
   <p><strong>Business Intelligence dashboards built inside DBX — powered by your existing connections.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.20.0-blue.svg" alt="version" />
+    <img src="https://img.shields.io/badge/version-0.20.66-blue.svg" alt="version" />
     <img src="https://img.shields.io/badge/license-Apache--2.0-green.svg" alt="license" />
     <img src="https://img.shields.io/badge/DBX-%3E%3D0.6-orange.svg" alt="DBX version" />
     <img src="https://img.shields.io/badge/stack-React%20%7C%20Rust-575fc9.svg" alt="stack" />
@@ -34,8 +34,8 @@ BITools is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds 
 - 💾 **Portable backup**: export one dashboard from a card menu, import via the sidebar `+` menu.
 - 📄 **Table pagination**: plain and pivot tables show 50 rows per page with `Prev`/`Next` controls; the page survives auto-refresh.
 - 🖼️ **Full-dashboard export**: topbar `PNG` or `PDF` (before `Edit`) captures the whole canvas; DBX's native save dialog lets you choose the local destination, with a browser download fallback. Per-panel image, XLSX and CSV downloads remain in the card menu.
-- ⚡ **Near-instant MCP sync**: workbench state is re-read 4×/second, so tool writes show up immediately without a manual reload.
-- 🤖 **20 MCP tools** for dashboards, panels, folders and settings via a Rust sidecar.
+- ⚡ **Near-instant MCP sync**: workbench state is re-read every second, so tool writes show up without a manual reload.
+- 🤖 **28 MCP tools** for dashboards, panels, folders and settings via a Rust sidecar.
 
 ## 🧰 Stack
 
@@ -67,7 +67,7 @@ bun run build
 npx @dbx-app/plugin-cli package .
 ```
 
-Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.0-linux-x64.dbxp`.
+Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.66-linux-x64.dbxp`.
 
 To install locally:
 
@@ -81,13 +81,13 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development conventions.
 
 ```text
 src/App.tsx                    # layout composition
-src/hooks/                     # state, host init, queries, storage
+src/hooks/                     # workspace state, queries, storage sync, sidebar drag
 src/components/Sidebar.tsx     # folder tree, search, action menu
 src/components/PanelCard.tsx   # panel shell, card menu, layout handle
 src/components/Inspector.tsx   # chart config + live preview
 src/components/charts/         # chart visuals
 src/components/editor/         # shared config controls
-src/lib/                       # chart options, SQL templates, backup
+src/lib/                       # chart options, SQL filters, storage, merge, backup
 src/dashboard.ts               # model + normalization
 engine/src/main.rs             # Rust sidecar server
 engine/src/core/               # storage.rs, util.rs
@@ -101,7 +101,7 @@ State lives in `host.storage` under key `dashboard`, at `plugin-data/io.github.w
 > ⚠️ The plugin ID changed from `io.github.wildan14ar.dbx-bi` to `io.github.wildan14ar.bitools`. Old data lives in the previous plugin-data directory and is not read automatically — export a dashboard from the old plugin before switching, then import it here.
 
 - **Export:** card `⋮` → *Export dashboard*
-- **Import:** sidebar `+` → *Import backup* (full backups replace the workspace; dashboard backups merge)
+- **Import:** sidebar `+` → *Import Dashboard* (full backups replace the workspace; dashboard backups merge and keep your other filters and settings)
 
 ## 🤖 MCP Tools
 
@@ -120,7 +120,7 @@ Write tools stay hidden until they are approved in **Settings → MCP → Capabi
 
 `connectionId` is a DBX *host-bound argument*: MCP cannot choose a database connection for a panel — the host always injects the bound plugin connection. To target a specific DB, pass `targetConnection` with the connection **name** (for example `Warehouse`) to `add_panel` / `update_panel`, plus `database` for the schema. The workbench resolves the name to the saved connection at load and query time; without it, panels fall back to the default query connection. You can also change the connection and database in the Inspector — the database list reloads as soon as the connection changes.
 
-Tool writes change plugin storage directly. The workbench polls storage 4×/second, so the sidebar updates without a manual reload; polling is skipped while Edit mode is active. Panels created by `add_panel` use the same complete config defaults as the workbench, and `add_panel` accepts a `config` object to set chart options (table mode, axes, pivot columns, title styling, etc.). Older/incomplete panel configs are filled from those defaults when the workbench loads.
+Tool writes change plugin storage directly. The workbench polls storage every second, so the sidebar updates without a manual reload. Polling is skipped while Edit mode is active; saving then merges both sides, and your edit wins when the same value changed in both. Panels created by `add_panel` use the same complete config defaults as the workbench, and `add_panel` accepts a `config` object to set chart options (table mode, axes, pivot columns, title styling, etc.). Older/incomplete panel configs are filled from those defaults when the workbench loads.
 
 ## 🧩 MCP resources & prompts
 
@@ -145,7 +145,7 @@ Filter panels live in the grid like other panels, but render without visible car
 | `number_range` | Two number inputs | `column >= 100` / `column <= 500` |
 | `text_contains` | Text input | `lower(column) LIKE lower('%value%')` |
 
-Filters are **injected automatically** into every non-filter panel whose SQL references the filter's `column` (or every panel using `SELECT *`). The condition is inserted before `GROUP BY` / `ORDER BY` / `LIMIT`, or appended when there is no `WHERE`. Values are escaped and columns validated. The filter panel's own result stays unfiltered so its options remain complete. Filters are included in PNG/PDF exports because they are part of the canvas.
+Filters are **injected automatically** into every non-filter panel whose SQL references the filter's `column` (or every panel using `SELECT *`). The condition goes into the outermost `SELECT` that references the column (every branch of a `UNION`), before `GROUP BY` / `ORDER BY` / `LIMIT`; an existing `WHERE` containing `OR` is grouped first. Values are escaped and columns validated. The filter panel's own result stays unfiltered so its options remain complete. Filters are included in PNG/PDF exports because they are part of the canvas.
 
 Explicit placeholders are still supported when you need custom placement:
 
@@ -153,7 +153,7 @@ Explicit placeholders are still supported when you need custom placement:
 - `{{?key:column}}` → `1=1` when empty, otherwise `column = 'value'`.
 - `{{?key_from:column}}` / `{{?key_to:column}}` → `>=` / `<=` for date ranges.
 
-Changing a filter re-runs all panels on that dashboard automatically. MCP can drive the same state with `bitools_set_filter_value`, `bitools_set_filter_values` and `bitools_clear_filters` (all accept an optional `dashboardId`).
+Changing a filter re-runs the panels it affects automatically. MCP can drive the same state with `bitools_set_filter_value`, `bitools_set_filter_values` and `bitools_clear_filters` (all accept an optional `dashboardId`).
 
 ## 🎛️ Chart configuration
 

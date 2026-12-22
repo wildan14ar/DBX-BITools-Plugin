@@ -9,7 +9,11 @@ export function escapeSqlLiteral(value: string): string {
 const SAFE_COLUMN = /^[A-Za-z_][A-Za-z0-9_.]*$/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const PLACEHOLDER = /\{\{\s*(\?)?\s*([A-Za-z0-9_.]+)\s*(?::\s*([^}]*?))?\s*\}\}/g;
-const CLAUSE_END = /\b(GROUP\s+BY|ORDER\s+BY|HAVING|LIMIT|OFFSET)\b/i;
+const CLAUSE_END = /\b(GROUP\s+BY|ORDER\s+BY|HAVING|LIMIT|OFFSET|FETCH\s+(?:FIRST|NEXT)|WINDOW\s+\w+\s+AS|SETTINGS\s+\w+\s*=)/i;
+const SET_OPERATOR = /\b(?:UNION(?:\s+(?:ALL|DISTINCT))?|INTERSECT|EXCEPT)\b/gi;
+const SELECT_STAR = /\bSELECT\s+(?:DISTINCT\s+)?(?:[A-Za-z_][A-Za-z0-9_.]*\s*\.\s*)?\*/i;
+// Quoted strings, quoted identifiers and comments.
+const QUOTED = /'(?:[^'\\]|\\[\s\S]|'')*'|"(?:[^"]|"")*"|`[^`]*`|--[^\n]*|\/\*[\s\S]*?\*\//g;
 
 /**
  * {{key}} renders an escaped literal (legacy behaviour).
@@ -27,7 +31,108 @@ export function renderSql(sql: string, values: Record<string, string>): string {
   });
 }
 
-/** Injects active dashboard filters into panel SQL without writing placeholders. */
+const blank = (text: string) => " ".repeat(text.length);
+// Comments become spaces; quoted text keeps a visible filler so it still counts as content.
+const maskQuoted = (token: string) => (/^['"`]/.test(token) ? "\u0001".repeat(token.length) : blank(token));
+
+interface SelectPart {
+  depth: number;
+  start: number;
+  /** This SELECT only: quotes, comments and everything in parentheses are blanked. */
+  structure: string;
+  /** Like `structure`, but keeps expressions and quoted identifiers; subqueries stay blanked. */
+  references: string;
+}
+
+/** Splits a query into its SELECTs (CTEs, subqueries, UNION branches) without changing offsets. */
+function selectParts(sql: string): SelectPart[] {
+  const clean = sql.replace(QUOTED, maskQuoted);
+  const named = sql.replace(QUOTED, (token) => (/^["`]/.test(token) ? token : maskQuoted(token)));
+  const groups: Array<{ start: number; end: number; depth: number }> = [];
+  const open: number[] = [];
+  for (let index = 0; index < clean.length; index += 1) {
+    if (clean[index] === "(") open.push(index + 1);
+    else if (clean[index] === ")" && open.length) {
+      groups.push({ start: open.pop()!, end: index, depth: open.length + 1 });
+    }
+  }
+  const isQuery = (group: { start: number; end: number }) =>
+    /^\s*(?:SELECT|WITH)\b/i.test(clean.slice(group.start, group.end));
+
+  const parts: SelectPart[] = [];
+  for (const scope of [{ start: 0, end: sql.length, depth: 0 }, ...groups.filter(isQuery)]) {
+    let structure = clean.slice(scope.start, scope.end);
+    let references = named.slice(scope.start, scope.end);
+    for (const group of groups) {
+      if (group.depth <= scope.depth || group.start < scope.start || group.end > scope.end) continue;
+      const from = group.start - scope.start;
+      const to = group.end - scope.start;
+      structure = structure.slice(0, from) + blank(structure.slice(from, to)) + structure.slice(to);
+      if (isQuery(group)) {
+        references = references.slice(0, from) + blank(references.slice(from, to)) + references.slice(to);
+      }
+    }
+    let from = 0;
+    for (const match of [...structure.matchAll(SET_OPERATOR), null]) {
+      const to = match ? match.index : structure.length;
+      const part = structure.slice(from, to);
+      if (/\bSELECT\b/i.test(part) && /\bFROM\b/i.test(part)) {
+        parts.push({
+          depth: scope.depth,
+          start: scope.start + from,
+          structure: part,
+          references: references.slice(from, to),
+        });
+      }
+      if (match) from = to + match[0].length;
+    }
+  }
+  return parts;
+}
+
+/** Adds a condition to one SELECT, before its GROUP BY / ORDER BY / LIMIT. */
+function addCondition(sql: string, part: SelectPart, condition: string): string {
+  const stop = part.structure.search(CLAUSE_END);
+  const length = (stop >= 0 ? part.structure.slice(0, stop) : part.structure).trimEnd().length;
+  const end = part.start + length;
+  const where = /\bWHERE\b/i.exec(part.structure.slice(0, length));
+  const tail = sql.slice(end);
+  const gap = tail && !/^[\s)]/.test(tail) ? " " : "";
+  if (!where) return `${sql.slice(0, end)} WHERE ${condition}${gap}${tail}`;
+  const bodyStart = part.start + where.index + where[0].length;
+  const body = sql.slice(bodyStart, end).trim();
+  // AND binds tighter than OR, so an existing OR has to be grouped first.
+  const grouped = /\bOR\b/i.test(part.structure.slice(where.index, length)) ? `(${body})` : body;
+  return `${sql.slice(0, bodyStart)} ${grouped} AND ${condition}${gap}${tail}`;
+}
+
+function filterConditions(filter: PanelFilterDef, column: string, key: string, values: Record<string, string>): string[] {
+  const value = values[key] ?? "";
+  const from = values[`${key}_from`] ?? "";
+  const to = values[`${key}_to`] ?? "";
+  const conditions: string[] = [];
+  if (filter.type === "date_range") {
+    if (ISO_DATE.test(from)) conditions.push(`${column} >= ${escapeSqlLiteral(from)}`);
+    if (ISO_DATE.test(to)) conditions.push(`${column} <= ${escapeSqlLiteral(to)}`);
+  } else if (filter.type === "number_range") {
+    if (from.trim() && Number.isFinite(Number(from))) conditions.push(`${column} >= ${Number(from)}`);
+    if (to.trim() && Number.isFinite(Number(to))) conditions.push(`${column} <= ${Number(to)}`);
+  } else if (filter.type === "multi_enum") {
+    const items = value.split(",").map((item) => item.trim()).filter(Boolean);
+    if (items.length) conditions.push(`${column} IN (${items.map(escapeSqlLiteral).join(", ")})`);
+  } else if (filter.type === "text_contains") {
+    if (value) conditions.push(`lower(${column}) LIKE lower(${escapeSqlLiteral(`%${value}%`)})`);
+  } else if (value) {
+    conditions.push(`${column} = ${escapeSqlLiteral(value)}`);
+  }
+  return conditions;
+}
+
+/**
+ * Injects active dashboard filters into panel SQL without writing placeholders.
+ * A filter goes into the outermost SELECT that references its column, and into
+ * every branch at that level so UNION queries stay consistent.
+ */
 export function applyFilters(
   sql: string,
   filters: PanelFilterDef[],
@@ -35,44 +140,25 @@ export function applyFilters(
   panelFilters: PanelFilterDef[] = []
 ): string {
   const declaredHere = new Set(panelFilters.map((filter) => filter.key || filter.column));
-  const conditions: string[] = [];
-  const selectAll = /\bSELECT\s+(?:DISTINCT\s+)?(?:[A-Za-z_][A-Za-z0-9_.]*\s*\.\s*)?\*/i.test(sql);
+  let output = sql;
   for (const filter of filters) {
     const column = (filter.column || filter.key || "").trim();
     const key = filter.key || column;
     if (!SAFE_COLUMN.test(column)) continue;
+    const conditions = filterConditions(filter, column, key, values);
+    if (!conditions.length) continue;
+
+    if (output === sql) output = sql.trim().replace(/;\s*$/, "");
+    const parts = selectParts(output);
+    const reference = new RegExp(`\\b${column.replace(/\./g, "\\.")}\\b`, "i");
+    let targets = parts.filter((part) => reference.test(part.references));
     // SELECT * panels and filters declared on this panel can inject unconditionally.
-    if (!selectAll && !declaredHere.has(key)) {
-      const escaped = column.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      if (!new RegExp(`\\b${escaped}\\b`, "i").test(sql)) continue;
-    }
-
-    const value = values[key] ?? "";
-    if (filter.type === "date_range") {
-      const from = values[`${key}_from`];
-      const to = values[`${key}_to`];
-      if (from && ISO_DATE.test(from)) conditions.push(`${column} >= ${escapeSqlLiteral(from)}`);
-      if (to && ISO_DATE.test(to)) conditions.push(`${column} <= ${escapeSqlLiteral(to)}`);
-    } else if (filter.type === "number_range") {
-      const from = values[`${key}_from`] ?? "";
-      const to = values[`${key}_to`] ?? "";
-      if (from.trim() && Number.isFinite(Number(from))) conditions.push(`${column} >= ${Number(from)}`);
-      if (to.trim() && Number.isFinite(Number(to))) conditions.push(`${column} <= ${Number(to)}`);
-    } else if (filter.type === "multi_enum") {
-      const items = value.split(",").map((item) => item.trim()).filter(Boolean);
-      if (items.length) conditions.push(`${column} IN (${items.map(escapeSqlLiteral).join(", ")})`);
-    } else if (filter.type === "text_contains") {
-      if (value) conditions.push(`lower(${column}) LIKE lower(${escapeSqlLiteral(`%${value}%`)})`);
-    } else if (value) {
-      conditions.push(`${column} = ${escapeSqlLiteral(value)}`);
-    }
+    if (!targets.length) targets = parts.filter((part) => SELECT_STAR.test(part.structure));
+    if (!targets.length && declaredHere.has(key)) targets = parts;
+    const depth = Math.min(...targets.map((part) => part.depth));
+    targets = targets.filter((part) => part.depth === depth).sort((a, b) => b.start - a.start);
+    // Last SELECT first, so earlier offsets stay valid.
+    for (const part of targets) output = addCondition(output, part, conditions.join(" AND "));
   }
-  if (!conditions.length) return sql;
-
-  const inner = sql.trim().replace(/;\s*$/, "");
-  const stop = inner.search(CLAUSE_END);
-  const prefix = (stop >= 0 ? inner.slice(0, stop) : inner).trimEnd();
-  const suffix = stop >= 0 ? inner.slice(stop).trimStart() : "";
-  const connector = /\bWHERE\b/i.test(prefix) ? "AND" : "WHERE";
-  return `${prefix} ${connector} ${conditions.join(" AND ")}${suffix ? ` ${suffix}` : ""}`;
+  return output;
 }

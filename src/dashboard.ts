@@ -29,6 +29,7 @@ export const CHART_TYPES: ChartType[] = [
   "progress",
   "filter",
 ];
+const FILTER_TYPES: PanelFilterDef["type"][] = ["enum", "multi_enum", "date_range", "number_range", "text_contains"];
 export const DEFAULT_TITLE = "Untitled dashboard";
 export const AGGREGATIONS: Aggregation[] = ["sum", "avg", "count", "min", "max"];
 
@@ -109,6 +110,7 @@ export function createPanel(chartType: ChartType = "bar", overrides: Partial<Pan
     chartType: kind,
     title: overrides.title ?? "",
     connectionId: overrides.connectionId ?? "",
+    targetConnection: overrides.targetConnection,
     database: overrides.database,
     sql: overrides.sql ?? SAMPLE_SQL[kind],
     config: overrides.config ?? defaultConfig(kind),
@@ -211,7 +213,7 @@ function normalizePanel(item: Record<string, unknown>, used: Set<string>, index:
         ...value,
         key,
         column: String(value.column ?? key),
-        type: value.type === "date_range" ? "date_range" : "enum",
+        type: FILTER_TYPES.includes(value.type) ? value.type : "enum",
       };
     });
   }

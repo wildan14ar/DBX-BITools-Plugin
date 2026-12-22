@@ -3,7 +3,7 @@
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "Overlay ECharts getDataURL snapshots before PNG/PDF export so charts always render."
+  "releaseNotes": "Fix data loss when large workspaces are changed by MCP tools, keep all filter types and target connections, merge concurrent edits, apply filters correctly to OR, UNION and subqueries, and run panel queries in parallel.",
   "localizations": {
     "zh-CN": {
       "name": "BITools",

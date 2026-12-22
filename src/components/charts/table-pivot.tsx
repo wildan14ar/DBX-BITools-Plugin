@@ -41,9 +41,9 @@ export default function PivotTable({ config, result }: { config: PanelConfig; re
   if (!result) return <EmptyState />;
   const view = computePivot(
     result,
-    Number(config.pivotRowCol) || 0,
-    Number(config.pivotColCol) || 1,
-    Number(config.pivotValueCol) || 2,
+    config.pivotRowCol ?? 0,
+    config.pivotColCol ?? 1,
+    config.pivotValueCol ?? 2,
     config.pivotAgg ?? "sum"
   );
   const pageSize = Math.max(1, Math.min(200, Number(config.pageSize) || 50));
@@ -83,7 +83,7 @@ export default function PivotTable({ config, result }: { config: PanelConfig; re
           )}
         </table>
       </div>
-      <TablePager {...rows} pageSize={50} onChange={setPage} />
+      <TablePager {...rows} pageSize={pageSize} onChange={setPage} />
     </div>
   );
 }

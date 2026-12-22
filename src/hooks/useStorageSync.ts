@@ -1,0 +1,131 @@
+import { useEffect, useLayoutEffect, useRef } from "react";
+import { mergeStates, stableKey } from "../lib/merge";
+import { readStoredState, writeStoredState } from "../lib/storage";
+import type { HostStorage } from "../lib/storage";
+import type { PluginState } from "../types";
+
+const POLL_MS = 1000;
+const AUTOSAVE_MS = 400;
+
+interface StorageSyncOptions {
+  ready: boolean;
+  editing: boolean;
+  current: PluginState;
+  /** Turns a raw stored value into a workspace state. */
+  resolve: (saved: unknown) => PluginState;
+  /** Shows a state that a save merged with changes from storage. */
+  apply: (state: PluginState) => void;
+  /** Shows changes that MCP tools wrote to storage. */
+  onExternalChange: (state: PluginState) => void;
+  setNotice: (notice: string) => void;
+}
+
+function hostStorage(): HostStorage | undefined {
+  const host = window.dbxPlugin;
+  return host.capabilities?.storage ? host.storage : undefined;
+}
+
+const hasDashboards = (saved: unknown) =>
+  !!saved && typeof saved === "object" && Array.isArray((saved as { dashboards?: unknown }).dashboards);
+
+/**
+ * Keeps the workspace and plugin storage in step. MCP tools write the same
+ * storage, so every save first merges what changed there since the last sync.
+ */
+export function useStorageSync(options: StorageSyncOptions) {
+  const { ready, editing, current } = options;
+  const latest = useRef(options);
+  useLayoutEffect(() => { latest.current = options; });
+
+  /** What storage held at the last sync: its raw key, and the state it stands for. */
+  const synced = useRef<{ key: string; state: PluginState } | null>(null);
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+
+  // Reads and writes take several host calls, so they must not interleave.
+  function enqueue<T>(task: () => Promise<T>): Promise<T> {
+    const result = queue.current.then(task);
+    queue.current = result.catch(() => undefined);
+    return result;
+  }
+
+  async function load(): Promise<unknown> {
+    const storage = hostStorage();
+    return storage ? enqueue(() => readStoredState(storage)) : null;
+  }
+
+  function markLoaded(saved: unknown, state: PluginState) {
+    synced.current = { key: stableKey(saved), state };
+  }
+
+  /** Overwrites storage, for example with an imported backup. */
+  async function replace(state: PluginState): Promise<void> {
+    const storage = hostStorage();
+    if (!storage) return;
+    await enqueue(async () => {
+      await writeStoredState(storage, state);
+      synced.current = { key: stableKey(state), state };
+    });
+  }
+
+  async function save(silent = false): Promise<boolean> {
+    const storage = hostStorage();
+    if (!storage) {
+      if (!silent) latest.current.setNotice("This host does not support plugin storage.");
+      return false;
+    }
+    try {
+      await enqueue(async () => {
+        const saved = await readStoredState(storage);
+        const local = latest.current.current;
+        const base = synced.current;
+        const changed = base && hasDashboards(saved) && stableKey(saved) !== base.key;
+        const next = changed ? mergeStates(base.state, local, latest.current.resolve(saved)) : local;
+        await writeStoredState(storage, next);
+        synced.current = { key: stableKey(next), state: next };
+        // Keep anything the user changed while the save was running.
+        if (changed) latest.current.apply(mergeStates(local, latest.current.current, next));
+      });
+      if (!silent) latest.current.setNotice("Dashboards saved.");
+      return true;
+    } catch (error) {
+      if (!silent) latest.current.setNotice(`Save failed: ${error instanceof Error ? error.message : String(error)}`);
+      return false;
+    }
+  }
+
+  // Persist sidebar/create/rename/drag changes without needing Edit → Save.
+  const stateKey = stableKey(current);
+  useEffect(() => {
+    if (!ready || editing) return;
+    const timer = window.setTimeout(() => {
+      if (synced.current?.key !== stateKey) void save(true);
+    }, AUTOSAVE_MS);
+    return () => window.clearTimeout(timer);
+  }, [ready, editing, stateKey]);
+
+  // MCP tools write plugin storage directly; pick up their changes in the UI.
+  useEffect(() => {
+    const storage = hostStorage();
+    if (!ready || editing || !storage) return;
+    let polling = false;
+    const timer = window.setInterval(() => {
+      if (polling || document.hidden) return;
+      polling = true;
+      enqueue(async () => {
+        const saved = await readStoredState(storage);
+        const base = synced.current;
+        if (!base || latest.current.editing || !hasDashboards(saved)) return;
+        const key = stableKey(saved);
+        if (key === base.key) return;
+        const remote = latest.current.resolve(saved);
+        synced.current = { key, state: remote };
+        latest.current.onExternalChange(mergeStates(base.state, latest.current.current, remote));
+      }).catch(() => {
+        // Storage may briefly be unavailable; the next tick retries.
+      }).finally(() => { polling = false; });
+    }, POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [ready, editing]);
+
+  return { load, markLoaded, replace, save, savedState: () => synced.current?.state ?? latest.current.current };
+}

@@ -86,3 +86,40 @@ test("injects number range, multi select and text contains filters", () => {
   expect(applyFilters(sql, [{ key: "name", column: "name", type: "text_contains" }], { name: "x' OR 1=1 --" }))
     .toBe("SELECT * FROM t WHERE lower(name) LIKE lower('%x'' OR 1=1 --%')");
 });
+
+const status: PanelFilterDef[] = [{ key: "status", column: "status", type: "enum" }];
+const paid = { status: "paid" };
+const inject = (sql: string) => applyFilters(sql, status, paid);
+
+test("groups an existing OR before adding a filter", () => {
+  expect(inject("SELECT status FROM o WHERE a=1 OR b=2 ORDER BY a"))
+    .toBe("SELECT status FROM o WHERE (a=1 OR b=2) AND status = 'paid' ORDER BY a");
+  expect(inject("SELECT status FROM o WHERE (a=1 OR b=2)"))
+    .toBe("SELECT status FROM o WHERE (a=1 OR b=2) AND status = 'paid'");
+});
+
+test("filters the outer query instead of a clause inside a subquery", () => {
+  expect(inject("SELECT status FROM (SELECT status FROM o ORDER BY id LIMIT 10) t"))
+    .toBe("SELECT status FROM (SELECT status FROM o ORDER BY id LIMIT 10) t WHERE status = 'paid'");
+  expect(inject("SELECT status, row_number() OVER (ORDER BY id) FROM o"))
+    .toBe("SELECT status, row_number() OVER (ORDER BY id) FROM o WHERE status = 'paid'");
+});
+
+test("filters inside a CTE when only the CTE knows the column", () => {
+  expect(inject("WITH x AS (SELECT count(*) n FROM o WHERE status <> 'void') SELECT n FROM x"))
+    .toBe("WITH x AS (SELECT count(*) n FROM o WHERE status <> 'void' AND status = 'paid') SELECT n FROM x");
+  expect(inject("WITH x AS (SELECT status, count(*) n FROM o GROUP BY status) SELECT * FROM x"))
+    .toBe("WITH x AS (SELECT status, count(*) n FROM o WHERE status = 'paid' GROUP BY status) SELECT * FROM x");
+});
+
+test("filters every UNION branch", () => {
+  expect(inject("SELECT status FROM a UNION ALL SELECT status FROM b ORDER BY 1"))
+    .toBe("SELECT status FROM a WHERE status = 'paid' UNION ALL SELECT status FROM b WHERE status = 'paid' ORDER BY 1");
+});
+
+test("ignores strings and comments when looking for columns and clauses", () => {
+  expect(inject("SELECT 'status' AS x FROM o")).toBe("SELECT 'status' AS x FROM o");
+  expect(inject("SELECT status FROM o WHERE note = 'order by (' -- limit"))
+    .toBe("SELECT status FROM o WHERE note = 'order by (' AND status = 'paid' -- limit");
+  expect(inject("SELECT 'paid' AS status, 1 AS n")).toBe("SELECT 'paid' AS status, 1 AS n");
+});

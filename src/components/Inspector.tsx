@@ -41,7 +41,6 @@ interface InspectorProps {
   columns: string[];
   databaseOptions: string[];
   result?: QueryResult;
-  refreshTick: number;
   filterValues: Record<string, string>;
   defaultConnectionId: string;
   onDefaultConnectionChange: (connectionId: string) => void;
@@ -93,7 +92,6 @@ export default function Inspector({
   columns,
   databaseOptions,
   result,
-  refreshTick,
   filterValues,
   defaultConnectionId,
   onDefaultConnectionChange,
@@ -135,7 +133,6 @@ export default function Inspector({
             <ChartVisual
               panel={current}
               result={result}
-              refreshTick={refreshTick}
               filterValues={filterValues}
               onFilterValueChange={onFilterValueChange}
             />
@@ -669,7 +666,8 @@ function ConfigFields({
         <select
           value={panel.connectionId}
           onChange={(e: ChangeEvent<HTMLSelectElement>) => {
-            onPatch({ connectionId: e.currentTarget.value, database: "" });
+            // A connection picked here replaces the name an MCP tool may have set.
+            onPatch({ connectionId: e.currentTarget.value, targetConnection: "", database: "" });
             if (e.currentTarget.value) onRefreshDatabases(e.currentTarget.value);
           }}
         >

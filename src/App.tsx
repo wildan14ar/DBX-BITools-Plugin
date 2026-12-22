@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { toPng } from "html-to-image";
 import { GridLayout, useContainerWidth } from "react-grid-layout";
@@ -8,6 +8,7 @@ import "react-resizable/css/styles.css";
 import Inspector from "./components/Inspector";
 import { BrandIcon, SidebarIcon } from "./components/icons";
 import PanelCard from "./components/PanelCard";
+import type { PanelActions } from "./components/PanelCard";
 import RefreshMenu from "./components/RefreshMenu";
 import Sidebar from "./components/Sidebar";
 import { useDashboardWorkspace } from "./hooks/useDashboardWorkspace";
@@ -63,29 +64,33 @@ export default function App() {
     toast.error(`${title}: ${first[1]}`, { id: "bitools-panel-error" });
   }, [w.errors, w.activeDashboard?.panels]);
 
+  const handlers = {
+    edit: (panel: Panel) => w.editPanel(panel.id),
+    remove: w.removePanelById,
+    downloadImage: (panel: Panel) => void handleDownloadPanel(panel),
+    downloadData: handleDownloadData,
+    setFilterValue: w.setFilterValue,
+  };
+  const latestHandlers = useRef<PanelActions>(handlers);
+  useLayoutEffect(() => { latestHandlers.current = handlers; });
+  const panelActions = useMemo<PanelActions>(() => ({
+    edit: (panel) => latestHandlers.current.edit(panel),
+    remove: (panel) => latestHandlers.current.remove(panel),
+    downloadImage: (panel) => latestHandlers.current.downloadImage(panel),
+    downloadData: (panel, format) => latestHandlers.current.downloadData(panel, format),
+    setFilterValue: (key, value) => latestHandlers.current.setFilterValue(key, value),
+  }), []);
+
   function renderPanel(panel: Panel) {
     return (
       <PanelCard
         panel={panel}
         editable={w.editing}
-        canvasGrid={w.editing}
         result={w.results[panel.id]}
-        refreshTick={w.refreshTick}
         filterValues={w.activeFilterValues}
         busy={w.busy[panel.id]}
         selected={w.selectedPanelId === panel.id}
-        dragging={w.draggedId === panel.id}
-        dropTarget={w.dropTargetId === panel.id}
-        onSelect={() => w.selectPanel(panel.id)}
-        onFilterValueChange={w.setFilterValue}
-        onEdit={() => w.editPanel(panel.id)}
-        onDelete={() => w.removePanelById(panel)}
-        onDownload={() => void handleDownloadPanel(panel)}
-        onDownloadData={(format) => handleDownloadData(panel, format)}
-        onDragStart={(event) => w.dragStart(event, panel.id)}
-        onDragOver={(event) => w.dragOver(event, panel.id)}
-        onDrop={(event) => w.drop(event, panel.id)}
-        onDragEnd={w.endDrag}
+        actions={panelActions}
       />
     );
   }
@@ -321,7 +326,6 @@ export default function App() {
               columns={w.selectedColumns}
               databaseOptions={inspectorPanel ? (w.databaseOptions[inspectorPanel.connectionId] ?? []) : []}
               result={inspectorPanel ? w.results[inspectorPanel.id] : undefined}
-              refreshTick={w.refreshTick}
               filterValues={w.activeFilterValues}
               defaultConnectionId={w.defaultConnection}
               onDefaultConnectionChange={w.setDefaultQueryConnection}

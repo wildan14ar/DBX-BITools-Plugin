@@ -97,3 +97,17 @@ test("slices rows into pages and clamps out-of-range pages", () => {
   expect([last.start, last.end, last.page]).toEqual([100, 120, 2]);
   expect(pageSlice(items, 1, 50).items[0]).toBe(50);
 });
+
+test("aggregates repeated categories with the selected aggregation", () => {
+  const rows = { columns: [], rows: [["A", 1, "x"], ["B", 5, "x"], ["A", 3, "x"]] };
+  const data = (config: PanelConfig) => (buildChartOption(config, "bar", rows) as {
+    xAxis: { data: string[] }; series: Array<{ data: number[] }>;
+  });
+  expect(data({ yAgg: "sum" }).xAxis.data).toEqual(["A", "B"]);
+  expect(data({ yAgg: "sum" }).series[0].data).toEqual([4, 5]);
+  expect(data({ yAgg: "avg" }).series[0].data).toEqual([2, 5]);
+  expect(data({ yAgg: "count" }).series[0].data).toEqual([2, 1]);
+  const stacked = data({ yAgg: "max", stacked: true, seriesColumn: 2 });
+  expect(stacked.xAxis.data).toEqual(["A", "B"]);
+  expect(stacked.series[0].data).toEqual([3, 5]);
+});

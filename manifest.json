@@ -7,7 +7,7 @@
   "publisher": "wildan14ar",
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
-  "permissions": ["host.connections:read", "host.data:read", "host.storage", "host.ai"],
+  "permissions": ["host.connections:read", "host.data:read", "host.storage"],
   "engines": { "dbx": ">=0.6.0", "host_api": "1" },
   "entrypoints": {
     "backend": { "executable": "bin/bitools-engine" },

@@ -53,3 +53,27 @@ export function parseBackup(text: string): ParsedBackup | null {
     return null;
   }
 }
+
+/**
+ * A full backup replaces the workspace. A dashboard backup only adds what is
+ * missing and leaves other dashboards' filters and the settings alone.
+ */
+export function mergeBackup(current: PluginState, backup: ParsedBackup): PluginState {
+  const incoming = backup.state;
+  if (backup.kind === "full") return incoming;
+  const added = incoming.dashboards.filter((dashboard) => !current.dashboards.some((item) => item.id === dashboard.id));
+  const filterValues = { ...current.filterValues };
+  for (const { id } of added) {
+    if (incoming.filterValues[id]) filterValues[id] = incoming.filterValues[id];
+  }
+  return {
+    ...current,
+    folders: [
+      ...current.folders,
+      ...incoming.folders.filter((folder) => !current.folders.some((item) => item.id === folder.id)),
+    ],
+    dashboards: [...current.dashboards, ...added],
+    activeDashboardId: incoming.dashboards[0]?.id ?? current.activeDashboardId,
+    filterValues,
+  };
+}

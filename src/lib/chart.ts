@@ -76,6 +76,21 @@ function ordered(config: PanelConfig, rows: unknown[][], valueIdx: number): unkn
   return result;
 }
 
+/** One row per category, with the value column aggregated. Keeps first-seen order. */
+function aggregateRows(rows: unknown[][], xIdx: number, yIdx: number, agg: Aggregation): unknown[][] {
+  const groups = new Map<string, unknown[][]>();
+  for (const row of rows) {
+    const group = groups.get(text(row[xIdx]));
+    if (group) group.push(row);
+    else groups.set(text(row[xIdx]), [row]);
+  }
+  return [...groups.values()].map((group) => {
+    const row = [...group[0]];
+    row[yIdx] = aggregate(group.map((item) => item[yIdx]), agg);
+    return row;
+  });
+}
+
 function axisTitle(axis: Record<string, unknown>, title?: string): Record<string, unknown> {
   return title ? { ...axis, name: title, nameTextStyle: { fontSize: 9 } } : axis;
 }
@@ -87,21 +102,22 @@ function labels(config: PanelConfig, formatter?: string): Record<string, unknown
 function lineBarOption(config: PanelConfig, chartType: ChartType, rows: unknown[][]) {
   const xIdx = config.xColumn ?? 0;
   const yIdx = config.yColumn ?? 1;
-  const dataRows = ordered(config, rows, yIdx);
-  const categories = dataRows.map((row) => text(row[xIdx]));
+  const seriesIdx = config.stacked ? config.seriesColumn : undefined;
+  const agg = config.yAgg ?? "sum";
+  const dataRows = ordered(config, seriesIdx == null ? aggregateRows(rows, xIdx, yIdx, agg) : rows, yIdx);
+  const categories = [...new Set(dataRows.map((row) => text(row[xIdx])))];
   const isLine = chartType === "line" || chartType === "area";
   const type = isLine ? "line" : "bar";
   const horizontal = type === "bar" && config.barOrientation === "horizontal";
-  const seriesIdx = config.seriesColumn;
   const opacity = config.opacity ?? 1;
-  const series = config.stacked && seriesIdx != null
+  const series = seriesIdx != null
     ? [...new Set(dataRows.map((row) => text(row[seriesIdx])))].sort().map((name) => ({
         name,
         type,
         stack: "total",
-        data: categories.map((category) => dataRows
+        data: categories.map((category) => aggregate(dataRows
           .filter((row) => text(row[xIdx]) === category && text(row[seriesIdx]) === name)
-          .reduce((sum, row) => sum + num(row[yIdx]), 0)),
+          .map((row) => row[yIdx]), agg)),
         ...animation,
         smooth: config.smooth ?? isLine,
         areaStyle: isLine || config.lineFill ? { opacity: config.areaOpacity ?? 0.3 } : undefined,

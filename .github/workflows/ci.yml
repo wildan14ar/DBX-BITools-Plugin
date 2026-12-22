@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: bun test
+      - run: bun run typecheck
+      - run: bun run build
+
+  engine:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # dbx-plugin-sdk is not on crates.io; it ships inside the plugin CLI.
+      - run: npm install --prefix "$RUNNER_TEMP/cli" @dbx-app/plugin-cli@0.1.11
+      - name: cargo test
+        working-directory: engine
+        run: >
+          cargo test --config
+          "patch.crates-io.dbx-plugin-sdk.path='$RUNNER_TEMP/cli/node_modules/@dbx-app/plugin-cli/sdk-root/plugins/sdk/rust/dbx-plugin-sdk'"
