@@ -52,13 +52,16 @@ export function usePanelQueries({
   function requestFor(panel: Panel) {
     if (panel.chartType === "text") return null;
     const rendered = renderSql(panel.sql, filterValues);
+    const connectionId = findConnectionId(panel, connections, defaultConnection);
+    const connection = connections.find((item) => item.id === connectionId);
+    const dialect = (connection?.dialect ?? connection?.dbType ?? "").toLowerCase();
     return {
-      connectionId: findConnectionId(panel, connections, defaultConnection),
+      connectionId,
       database: panel.database || undefined,
       // Keep the filter panel's own result unfiltered so its dropdown options stay complete.
       sql: panel.chartType === "filter"
         ? rendered
-        : applyFilters(rendered, dashboardFilters, filterValues, panel.config.filters ?? []),
+        : applyFilters(rendered, dashboardFilters, filterValues, panel.config.filters ?? [], dialect),
     };
   }
 

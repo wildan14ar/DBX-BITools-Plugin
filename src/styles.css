@@ -115,11 +115,12 @@ body {
   .filter-card .bi-panel-title { @apply mb-1.5; }
   .filter-card .visual { @apply flex min-h-0 w-full flex-1 flex-col justify-center overflow-visible p-0; }
   .filter-card .bi-filters { @apply grid w-full gap-1.5 py-0; }
-  .filter-card .bi-field { @apply w-full min-w-0 gap-1; }
+  .filter-card .bi-field { @apply w-full min-w-0; }
   .filter-card .bi-date-range { @apply w-full gap-1; }
   .filter-card .bi-field input, .filter-card .bi-field select { @apply h-7 w-full rounded border px-1.5 py-0 text-[11px]; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
   .filter-card .bi-multi-options { @apply max-h-12 gap-0.5; }
-  .filter-card .bi-multi-option { @apply px-1 py-0 text-[9px]; }
+  .filter-card .bi-multi-option { @apply whitespace-nowrap px-1 py-0.5 text-[9px]; }
+  .filter-card .bi-multi-option input { @apply size-3 shrink-0 p-0; }
   .bi-multi-options { @apply flex max-h-16 flex-wrap gap-1 overflow-auto; }
   .bi-multi-option { @apply flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px]; border-color: var(--color-border, #e4e8ee); cursor: pointer; }
   .bi-multi-option input { @apply m-0 size-3; }
@@ -236,7 +237,11 @@ body {
   .bi-strong { @apply font-semibold; }
   .bi-num { @apply text-right tabular-nums; }
   .bi-filters { @apply grid gap-2.5 py-1; }
-  .bi-field { @apply grid gap-1; }
+  .bi-field { @apply grid items-center gap-x-2 gap-y-1; grid-template-columns: minmax(48px, 24%) minmax(0, 1fr); }
+  .bi-field-label { @apply truncate; }
+  .bi-field-body { @apply grid min-w-0 gap-1; }
+  .bi-field-note { @apply text-[9px]; color: var(--color-muted-foreground); }
+  .bi-filters input[aria-invalid="true"], .bi-filter-def input[aria-invalid="true"] { border-color: var(--color-destructive, #dc2626) !important; }
   .bi-date-range { @apply flex items-center gap-1.5; }
   .bi-date-range input { @apply min-w-0; }
   .bi-date-range span { color: var(--color-muted-foreground); }

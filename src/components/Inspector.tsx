@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ChangeEvent } from "react";
-import { AGGREGATIONS, CHART_TYPES, createPanel, defaultConfig } from "../dashboard";
+import { AGGREGATIONS, CHART_TYPES, createPanel } from "../dashboard";
 import type {
   Aggregation,
   ChartType,
@@ -13,7 +13,9 @@ import type {
 import ChartVisual from "./charts/chart-visual";
 import EmptyState from "./charts/empty-state";
 import PanelTitle from "./charts/panel-title";
-import { ColorField, Field, RangeField, Segmented } from "./editor/controls";
+import { ColorField, Field, ListField, NumberField, RangeField, Segmented, TextField, ThresholdField } from "./editor/controls";
+import { configForType, showsLabels, showsLegend, supportsConfig } from "../lib/chart-config";
+import { isSafeColumn } from "../lib/filters";
 
 const CHART_LABELS: Record<ChartType, string> = {
   text: "Text", kpi: "KPI", table: "Table", bar: "Bar",
@@ -22,10 +24,6 @@ const CHART_LABELS: Record<ChartType, string> = {
   treemap: "Treemap", waterfall: "Waterfall", heatmap: "Heatmap",
   histogram: "Histogram", progress: "Progress", filter: "Filter",
 };
-const ECHART_TYPES: ChartType[] = [
-  "bar", "line", "area", "pie", "combo", "scatter", "gauge",
-  "funnel", "treemap", "waterfall", "heatmap", "histogram", "progress",
-];
 const LEVELS = ["p", "h1", "h2", "h3", "h4", "h5", "h6"] as const;
 const ALIGNMENTS = [
   { value: "left", label: "Left" }, { value: "center", label: "Center" }, { value: "right", label: "Right" },
@@ -182,6 +180,7 @@ function ConfigFields({
   const connectionOffline = selectedConnection?.connected === false;
   const databases = [...new Set([...databaseOptions, ...(selectedConnection?.database ? [selectedConnection.database] : [])])].filter(Boolean);
   const chartType = panel.chartType;
+  const supports = (key: keyof PanelConfig) => supportsConfig(chartType, key);
   const patchConfig = (patch: Partial<PanelConfig>) => onPatch({ config: { ...config, ...patch } });
 
   function updateFilter(index: number, patch: Partial<PanelFilterDef>) {
@@ -207,58 +206,57 @@ function ConfigFields({
               type="button"
               key={type}
               className={`ed-option${chartType === type ? " active" : ""}`}
-              onClick={() => onPatch({
-                chartType: type,
-                config: {
-                  ...defaultConfig(type),
-                  ...config,
-                  titlePosition: type === "text"
-                    ? "none"
-                    : (config.titlePosition === "none" ? "top" : config.titlePosition),
-                },
-              })}
+              onClick={() => { if (type !== chartType) onPatch({ chartType: type, config: configForType(type, config) }); }}
             >{CHART_LABELS[type]}</button>
           ))}
         </div>
       </Field>
 
-      {ECHART_TYPES.includes(chartType) && (
-        <>
-          <Field label="Colors">
-            <input
-              value={(config.colors ?? []).join(", ")}
-              placeholder="#5470c6, #91cc75, …"
-              onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({
-                colors: e.currentTarget.value.split(",").map((item) => item.trim()).filter(Boolean),
-              })}
-            />
-          </Field>
-          <div className="ed-style-row">
-            <Toggle label="Legend" value={config.legend ?? false} onChange={(value) => patchConfig({ legend: value })} />
-            <Toggle label="Labels" value={config.showLabels ?? false} onChange={(value) => patchConfig({ showLabels: value })} />
-          </div>
-          <Field label="Sort">
-            <Segmented
-              value={config.sort ?? "none"}
-              onChange={(value) => patchConfig({ sort: value })}
-              options={[{ value: "none", label: "None" }, { value: "asc", label: "Asc" }, { value: "desc", label: "Desc" }]}
-            />
-          </Field>
-          <Field label="Row limit">
-            <input type="number" min={1} max={2000} value={config.limit ?? ""} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({
-              limit: Number(e.currentTarget.value) || undefined,
-            })} />
-          </Field>
-          <Field label="X axis title">
-            <input value={config.axisTitleX ?? ""} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ axisTitleX: e.currentTarget.value })} />
-          </Field>
-          <Field label="Y axis title">
-            <input value={config.axisTitleY ?? ""} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ axisTitleY: e.currentTarget.value })} />
-          </Field>
-          <Field label="Opacity">
-            <RangeField value={config.opacity ?? 1} onChange={(value) => patchConfig({ opacity: value })} min={0.1} max={1} step={0.1} />
-          </Field>
-        </>
+      {supports("colors") && (
+        <Field label="Colors">
+          <ListField value={config.colors} placeholder="#5470c6, #91cc75, …" onChange={(colors) => patchConfig({ colors })} />
+        </Field>
+      )}
+      {(supports("legend") || supports("showLabels")) && (
+        <div className="ed-style-row">
+          {supports("legend") && (
+            <Toggle label="Legend" value={showsLegend(chartType, config, config.stacked || (config.colorColumn ?? -1) >= 0 ? 2 : 1)} onChange={(value) => patchConfig({ legend: value })} />
+          )}
+          {supports("showLabels") && (
+            <Toggle label="Labels" value={showsLabels(chartType, config)} onChange={(value) => patchConfig({ showLabels: value })} />
+          )}
+        </div>
+      )}
+      {supports("sort") && (
+        <Field label="Sort">
+          <Segmented
+            value={config.sort ?? "none"}
+            onChange={(value) => patchConfig({ sort: value })}
+            options={[{ value: "none", label: "None" }, { value: "asc", label: "Asc" }, { value: "desc", label: "Desc" }]}
+          />
+        </Field>
+      )}
+      {supports("limit") && (
+        <Field label="Row limit">
+          <input type="number" min={1} max={2000} value={config.limit ?? ""} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({
+            limit: Number(e.currentTarget.value) || undefined,
+          })} />
+        </Field>
+      )}
+      {supports("axisTitleX") && (
+        <Field label="X axis title">
+          <input value={config.axisTitleX ?? ""} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ axisTitleX: e.currentTarget.value })} />
+        </Field>
+      )}
+      {supports("axisTitleY") && (
+        <Field label="Y axis title">
+          <input value={config.axisTitleY ?? ""} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ axisTitleY: e.currentTarget.value })} />
+        </Field>
+      )}
+      {supports("opacity") && (
+        <Field label="Opacity">
+          <RangeField value={config.opacity ?? 1} onChange={(value) => patchConfig({ opacity: value })} min={0.1} max={1} step={0.1} />
+        </Field>
       )}
 
       {chartType !== "text" && (
@@ -322,7 +320,7 @@ function ConfigFields({
               <Segmented value={config.barOrientation ?? "vertical"} onChange={(value) => patchConfig({ barOrientation: value })} options={[{ value: "vertical", label: "Vertical" }, { value: "horizontal", label: "Horizontal" }]} />
             </Field>
           )}
-          {(chartType === "line" || chartType === "area") && (
+          {chartType === "line" && (
             <Field label="Style">
               <Segmented value={config.lineFill ? "area" : "line"} onChange={(value) => patchConfig({ lineFill: value === "area" })} options={[{ value: "line", label: "Line" }, { value: "area", label: "Area" }]} />
             </Field>
@@ -401,18 +399,16 @@ function ConfigFields({
           <ColumnSelect columns={columns} value={config.sizeColumn ?? -1} onChange={(value) => patchConfig({ sizeColumn: value })} label="Size" allowNone />
           <ColumnSelect columns={columns} value={config.colorColumn ?? -1} onChange={(value) => patchConfig({ colorColumn: value })} label="Color group" allowNone />
           <Field label="Symbol size (min, max)">
-            <input
+            <TextField
               value={`${config.symbolSizeRange?.[0] ?? 6}, ${config.symbolSizeRange?.[1] ?? 30}`}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => {
-                const [min, max] = e.currentTarget.value.split(",").map((item) => Number(item.trim()) || 0);
-                patchConfig({ symbolSizeRange: [min || 6, max || 30] });
+              onChange={(text) => {
+                const [min, max] = text.split(",").map((item) => Number(item.trim()) || 0);
+                if (min > 0 && max >= min) patchConfig({ symbolSizeRange: [min, max] });
               }}
             />
           </Field>
           <Field label="Group colors">
-            <input value={(config.colorScale ?? []).join(", ")} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({
-              colorScale: e.currentTarget.value.split(",").map((item) => item.trim()).filter(Boolean),
-            })} />
+            <ListField value={config.colorScale} onChange={(colorScale) => patchConfig({ colorScale })} />
           </Field>
           <div className="ed-style-row">
             <Toggle label="Trend line" value={config.trendLine ?? false} onChange={(value) => patchConfig({ trendLine: value })} />
@@ -444,9 +440,6 @@ function ConfigFields({
                 <Toggle label="Breadcrumb" value={config.breadcrumb ?? false} onChange={(value) => patchConfig({ breadcrumb: value })} />
                 <Toggle label="Zoom" value={config.roam ?? false} onChange={(value) => patchConfig({ roam: value })} />
               </div>
-              <Field label="Levels">
-                <input type="number" min={1} max={5} value={config.levels ?? 2} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ levels: Number(e.currentTarget.value) || 2 })} />
-              </Field>
             </>
           )}
           {chartType === "waterfall" && (
@@ -467,15 +460,13 @@ function ConfigFields({
           <ColumnSelect columns={columns} value={config.yColumn ?? 1} onChange={(value) => patchConfig({ yColumn: value })} label="Y-Axis" />
           <ColumnSelect columns={columns} value={config.valueColumn ?? 2} onChange={(value) => patchConfig({ valueColumn: value })} label="Heat value" />
           <Field label="Color range">
-            <input value={(config.colorRange ?? []).join(", ")} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({
-              colorRange: e.currentTarget.value.split(",").map((item) => item.trim()).filter(Boolean),
-            })} />
+            <ListField value={config.colorRange} onChange={(colorRange) => patchConfig({ colorRange })} />
           </Field>
           <Field label="Min">
-            <input type="number" value={config.min ?? ""} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ min: Number(e.currentTarget.value) || undefined })} />
+            <NumberField value={config.min} onChange={(min) => patchConfig({ min })} />
           </Field>
           <Field label="Max">
-            <input type="number" value={config.max ?? ""} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ max: Number(e.currentTarget.value) || undefined })} />
+            <NumberField value={config.max} onChange={(max) => patchConfig({ max })} />
           </Field>
           <div className="ed-style-row">
             <Toggle label="Cell labels" value={config.cellLabels ?? false} onChange={(value) => patchConfig({ cellLabels: value })} />
@@ -488,6 +479,12 @@ function ConfigFields({
           <ColumnSelect columns={columns} value={config.valueColumn ?? 0} onChange={(value) => patchConfig({ valueColumn: value })} label="Value" />
           <Field label="Bins">
             <input type="number" min={2} max={50} value={config.bins ?? 10} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ bins: Math.max(2, Math.min(50, Number(e.currentTarget.value) || 10)) })} />
+          </Field>
+          <Field label="Min">
+            <NumberField value={config.min} onChange={(min) => patchConfig({ min })} />
+          </Field>
+          <Field label="Max">
+            <NumberField value={config.max} onChange={(max) => patchConfig({ max })} />
           </Field>
           <Field label="Color">
             <input value={config.colorRange?.[0] ?? ""} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ colorRange: e.currentTarget.value ? [e.currentTarget.value] : undefined })} />
@@ -502,10 +499,10 @@ function ConfigFields({
         <>
           <ColumnSelect columns={columns} value={config.valueColumn ?? 0} onChange={(value) => patchConfig({ valueColumn: value })} label="Value" />
           <Field label="Min">
-            <input type="number" value={config.min ?? 0} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ min: Number(e.currentTarget.value) || 0 })} />
+            <NumberField value={config.min} placeholder="0" onChange={(min) => patchConfig({ min })} />
           </Field>
           <Field label="Max">
-            <input type="number" value={config.max ?? 100} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ max: Number(e.currentTarget.value) || 100 })} />
+            <NumberField value={config.max} placeholder="100" onChange={(max) => patchConfig({ max })} />
           </Field>
           <Field label="Unit">
             <input value={config.unit ?? ""} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ unit: e.currentTarget.value })} />
@@ -513,16 +510,8 @@ function ConfigFields({
           <Field label="Precision">
             <input type="number" min={0} max={4} value={config.precision ?? 0} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ precision: Number(e.currentTarget.value) || 0 })} />
           </Field>
-          <Field label="Thresholds (0.6:#f00, 0.8:#fa0)">
-            <input
-              value={(config.thresholds ?? []).map((item) => `${item.value}:${item.color}`).join(", ")}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({
-                thresholds: e.currentTarget.value.split(",").map((part) => {
-                  const [value, color] = part.split(":").map((item) => item.trim());
-                  return color ? { value: Number(value) || 0, color } : null;
-                }).filter((item): item is { value: number; color: string } => !!item),
-              })}
-            />
+          <Field label="Thresholds (color up to 0–1)">
+            <ThresholdField value={config.thresholds} onChange={(thresholds) => patchConfig({ thresholds })} />
           </Field>
           <div className="ed-style-row">
             <Toggle label="Pointer" value={config.showPointer ?? true} onChange={(value) => patchConfig({ showPointer: value })} />
@@ -535,7 +524,7 @@ function ConfigFields({
           <ColumnSelect columns={columns} value={config.valueColumn ?? 0} onChange={(value) => patchConfig({ valueColumn: value })} label="Value" />
           <ColumnSelect columns={columns} value={config.targetColumn ?? 1} onChange={(value) => patchConfig({ targetColumn: value })} label="Target" />
           <Field label="Max">
-            <input type="number" value={config.max ?? 100} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ max: Number(e.currentTarget.value) || 100 })} />
+            <NumberField value={config.max} placeholder="100" onChange={(max) => patchConfig({ max })} />
           </Field>
           <Field label="Target label">
             <input value={config.targetLabel ?? ""} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ targetLabel: e.currentTarget.value })} />
@@ -543,16 +532,8 @@ function ConfigFields({
           <div className="ed-style-row">
             <Toggle label="Show percent" value={config.showPercent ?? false} onChange={(value) => patchConfig({ showPercent: value })} />
           </div>
-          <Field label="Thresholds (0.6:#f00, 0.8:#fa0)">
-            <input
-              value={(config.thresholds ?? []).map((item) => `${item.value}:${item.color}`).join(", ")}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({
-                thresholds: e.currentTarget.value.split(",").map((part) => {
-                  const [value, color] = part.split(":").map((item) => item.trim());
-                  return color ? { value: Number(value) || 0, color } : null;
-                }).filter((item): item is { value: number; color: string } => !!item),
-              })}
-            />
+          <Field label="Thresholds (color up to 0–1)">
+            <ThresholdField value={config.thresholds} onChange={(thresholds) => patchConfig({ thresholds })} />
           </Field>
         </>
       )}
@@ -612,12 +593,15 @@ function ConfigFields({
             return (
               <div className="bi-filter-def" key={index}>
                 <div className="ed-filter">
-                  <input value={key} placeholder="key ({{key}})" onChange={(e: ChangeEvent<HTMLInputElement>) => updateFilter(index, { key: e.currentTarget.value })} />
+                  <TextField commitOnBlur value={key} placeholder="key ({{key}})" aria-label="Filter key" onChange={(text) => updateFilter(index, { key: text.trim() })} />
                   <input value={filter.label ?? ""} placeholder="label" onChange={(e: ChangeEvent<HTMLInputElement>) => updateFilter(index, { label: e.currentTarget.value })} />
                   <button type="button" aria-label="Remove filter" onClick={() => patchConfig({ filters: (config.filters ?? []).filter((_, i) => i !== index) })}>×</button>
                 </div>
+                {!isSafeColumn(filter.column || key) && (
+                  <p className="bi-hint">This column is not applied. Quote names with spaces or symbols, for example <code>"order date"</code>.</p>
+                )}
                 <div className="bi-filter-row">
-                  <input value={filter.column} placeholder="options column" onChange={(e: ChangeEvent<HTMLInputElement>) => updateFilter(index, { column: e.currentTarget.value })} />
+                  <TextField commitOnBlur value={filter.column} placeholder="SQL column" aria-label="Filter column" aria-invalid={!isSafeColumn(filter.column || key)} onChange={(text) => updateFilter(index, { column: text.trim() })} />
                   <select value={filter.type} onChange={(e: ChangeEvent<HTMLSelectElement>) => updateFilter(index, { type: e.currentTarget.value as PanelFilterDef["type"] })}>
                     <option value="enum">Enum</option>
                     <option value="multi_enum">Multi select</option>
@@ -627,16 +611,15 @@ function ConfigFields({
                   </select>
                 </div>
                 {(filter.type === "enum" || filter.type === "multi_enum") && (
-                  <input
-                    value={(filter.options ?? []).join(", ")}
+                  <ListField
+                    value={filter.options}
+                    label="Filter options"
                     placeholder="options, comma separated (blank = from result)"
-                    onChange={(e: ChangeEvent<HTMLInputElement>) => updateFilter(index, {
-                      options: e.currentTarget.value.split(",").map((item) => item.trim()).filter(Boolean),
-                    })}
+                    onChange={(options) => updateFilter(index, { options })}
                   />
                 )}
                 <div className="ed-filter">
-                  <input value={filter.defaultValue ?? ""} placeholder="default value" onChange={(e: ChangeEvent<HTMLInputElement>) => updateFilter(index, { defaultValue: e.currentTarget.value })} />
+                  <TextField commitOnBlur value={filter.defaultValue ?? ""} placeholder={filter.type.endsWith("_range") ? "default from..to" : "default value"} aria-label="Default value" onChange={(text) => updateFilter(index, { defaultValue: text.trim() })} />
                   <input value={filter.dependsOn ?? ""} placeholder="depends on key" onChange={(e: ChangeEvent<HTMLInputElement>) => updateFilter(index, { dependsOn: e.currentTarget.value })} />
                   <button
                     type="button"

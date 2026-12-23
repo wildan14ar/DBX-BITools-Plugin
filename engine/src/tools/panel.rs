@@ -14,7 +14,8 @@ fn default_config(chart_type: &str) -> Value {
         "text" => json!({ "content": "New text", "level": "p", "align": "left", "valign": "top", "titlePosition": "none" }),
         "kpi" => json!({ "column": 0, "agg": "sum", "padding": 4, "titlePosition": "top" }),
         "bar" => json!({ "xColumn": 0, "yColumn": 1, "yAgg": "sum", "barOrientation": "vertical", "padding": 4, "titlePosition": "top" }),
-        "line" | "area" => json!({ "xColumn": 0, "yColumn": 1, "yAgg": "sum", "lineFill": false, "padding": 4, "titlePosition": "top" }),
+        "area" => json!({ "xColumn": 0, "yColumn": 1, "yAgg": "sum", "padding": 4, "titlePosition": "top" }),
+        "line" => json!({ "xColumn": 0, "yColumn": 1, "yAgg": "sum", "lineFill": false, "padding": 4, "titlePosition": "top" }),
         "pie" => json!({ "xColumn": 0, "yColumn": 1, "pieMode": "donut", "donutThickness": 45, "padding": 4, "titlePosition": "top" }),
         "table" => json!({
             "columns": [], "tableMode": "plain", "tableScroll": "vertical",
@@ -99,6 +100,12 @@ pub fn update_panel(args: &Value) -> Value {
         if let Some(target) = optional_str(args, "targetConnection") { panel["targetConnection"] = json!(target); }
         if let Some(chart_type) = optional_str(args, "chartType") {
             if !CHART_TYPES.contains(&chart_type) { return Err(format!("Unsupported chart type: {chart_type}")); }
+            if panel["chartType"] != json!(chart_type) {
+                // These keys mean something else in another chart type.
+                if let Some(config) = panel.get_mut("config").and_then(Value::as_object_mut) {
+                    for key in ["min", "max", "thresholds", "colorRange"] { config.remove(key); }
+                }
+            }
             panel["chartType"] = json!(chart_type);
         }
         if let Some(config) = args.get("config").and_then(Value::as_object) {

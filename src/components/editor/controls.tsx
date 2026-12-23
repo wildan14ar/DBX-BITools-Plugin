@@ -1,4 +1,6 @@
+import { useState } from "react";
 import type { ChangeEvent, ReactNode } from "react";
+import { formatList, parseList } from "../../lib/filters";
 
 export function Field({ label, children }: { label?: string; children: ReactNode }) {
   return (
@@ -6,6 +8,89 @@ export function Field({ label, children }: { label?: string; children: ReactNode
       {label && <span className="ed-label">{label}</span>}
       {children}
     </div>
+  );
+}
+
+/**
+ * Text input for a value that is parsed, such as a list. Keeps the typed text
+ * while focused, so separators and unfinished entries are not lost.
+ */
+export function TextField({
+  value, onChange, commitOnBlur, ...input
+}: {
+  value: string;
+  onChange: (text: string) => void;
+  /** Report the text when editing ends instead of on every keystroke. */
+  commitOnBlur?: boolean;
+  type?: string;
+  placeholder?: string;
+  "aria-label"?: string;
+  "aria-invalid"?: boolean;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <input
+      {...input}
+      value={draft ?? value}
+      onChange={(event: ChangeEvent<HTMLInputElement>) => {
+        setDraft(event.currentTarget.value);
+        if (!commitOnBlur) onChange(event.currentTarget.value);
+      }}
+      onKeyDown={(event) => { if (commitOnBlur && event.key === "Enter") event.currentTarget.blur(); }}
+      onBlur={() => {
+        if (commitOnBlur && draft !== null && draft !== value) onChange(draft);
+        setDraft(null);
+      }}
+    />
+  );
+}
+
+export function ListField({ value, onChange, placeholder, label }: {
+  value?: string[];
+  onChange: (items: string[]) => void;
+  placeholder?: string;
+  label?: string;
+}) {
+  return (
+    <TextField
+      value={formatList(value ?? [], ", ")}
+      placeholder={placeholder}
+      aria-label={label}
+      onChange={(text) => onChange(parseList(text))}
+    />
+  );
+}
+
+/** Optional number: empty means "automatic", and 0 is a real value. */
+export function NumberField({ value, onChange, placeholder = "auto" }: {
+  value?: number;
+  onChange: (value: number | undefined) => void;
+  placeholder?: string;
+}) {
+  return (
+    <TextField
+      type="number"
+      placeholder={placeholder}
+      value={value === undefined ? "" : String(value)}
+      onChange={(text) => onChange(text.trim() && Number.isFinite(Number(text)) ? Number(text) : undefined)}
+    />
+  );
+}
+
+export function ThresholdField({ value, onChange }: {
+  value?: Array<{ value: number; color: string }>;
+  onChange: (value: Array<{ value: number; color: string }>) => void;
+}) {
+  return (
+    <TextField
+      value={(value ?? []).map((item) => `${item.value}:${item.color}`).join(", ")}
+      placeholder="0.6:#f00, 0.8:#fa0, 1:#0a0"
+      aria-label="Thresholds"
+      onChange={(text) => onChange(text.split(",").flatMap((part) => {
+        const [limit, color] = part.split(":").map((item) => item.trim());
+        return limit && color && Number.isFinite(Number(limit)) ? [{ value: Number(limit), color }] : [];
+      }))}
+    />
   );
 }
 

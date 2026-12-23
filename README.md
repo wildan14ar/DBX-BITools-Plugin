@@ -141,7 +141,7 @@ Filter panels live in the grid like other panels, but render without visible car
 | --- | --- | --- |
 | `enum` | Select | `column = 'value'` |
 | `multi_enum` | Checkboxes | `column IN ('a', 'b')` |
-| `date_range` | Two date inputs | `column >= 'from'` / `column <= 'to'` |
+| `date_range` | Two date inputs | `column >= 'from'` / `column < 'day after to'` |
 | `number_range` | Two number inputs | `column >= 100` / `column <= 500` |
 | `text_contains` | Text input | `lower(column) LIKE lower('%value%')` |
 
@@ -151,13 +151,15 @@ Explicit placeholders are still supported when you need custom placement:
 
 - `{{key}}` → escaped literal (legacy behaviour).
 - `{{?key:column}}` → `1=1` when empty, otherwise `column = 'value'`.
-- `{{?key_from:column}}` / `{{?key_to:column}}` → `>=` / `<=` for date ranges.
+- `{{?key_from:column}}` / `{{?key_to:column}}` → `>=` / `<=`; a date in `_to` includes that whole day.
 
 Changing a filter re-runs the panels it affects automatically. MCP can drive the same state with `bitools_set_filter_value`, `bitools_set_filter_values` and `bitools_clear_filters` (all accept an optional `dashboardId`).
 
 ## 🎛️ Chart configuration
 
-Every ECharts panel accepts shared options: `colors`, `legend`, `showLabels`, `axisTitleX`, `axisTitleY`, `sort` (`none`/`asc`/`desc`), `limit` and `opacity`. Per-type options: `smooth`/`areaOpacity` (line/area), `labelMode`/`minAngle` (pie/funnel), `barColor`/`lineColor`/`lineSmooth`/`barOpacity` (combo), `symbolSizeRange`/`colorScale`/`trendLine` (scatter), `unit`/`precision`/`showPointer`/`thresholds` (gauge/progress), `gap` (funnel), `breadcrumb`/`roam`/`levels` (treemap), `positiveColor`/`negativeColor`/`showTotal` (waterfall), `colorRange`/`cellLabels`/`min`/`max` (heatmap), `densityMode` (histogram), and `pageSize`/`showTotals`/`rowHeight` (table). Filters also support `defaultValue`, `searchable` and `dependsOn` for cascading options.
+ECharts panels share these options where they apply: `colors`, `legend`, `showLabels`, `axisTitleX`, `axisTitleY`, `sort` (`none`/`asc`/`desc`), `limit` and `opacity`. Per-type options: `smooth`/`areaOpacity` (line/area), `labelMode`/`minAngle` (pie/funnel), `barColor`/`lineColor`/`lineSmooth`/`barOpacity` (combo), `symbolSizeRange`/`colorScale`/`trendLine` (scatter), `unit`/`precision`/`showPointer`/`thresholds` (gauge/progress), `gap` (funnel), `breadcrumb`/`roam` (treemap), `positiveColor`/`negativeColor`/`showTotal` (waterfall), `colorRange`/`cellLabels`/`min`/`max` (heatmap), `densityMode` (histogram), and `pageSize`/`showTotals`/`rowHeight` (table). `thresholds` color the range up to each value (0–1). The Inspector shows only the options a chart type supports; the full list per type is in `engine/src/chart-config.json` and is served to agents as `bitools://chart-config`.
+
+Filters also support `defaultValue` (`from..to` for ranges), `searchable` and `dependsOn` for cascading options. Quote columns that contain spaces, such as `"order date"`. Options or multi-select values that contain commas are written as a JSON array: `["PT Maju, Tbk", "CV A"]`.
 
 ## ⚖️ Ethics & Attribution
 

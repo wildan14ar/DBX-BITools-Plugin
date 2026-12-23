@@ -24,7 +24,7 @@ test("renders optional filter clauses", () => {
   const sql = "SELECT * FROM t WHERE {{?status:status}} AND {{?created_from:created_at}} AND {{?created_to:created_at}}";
   expect(renderSql(sql, {})).toBe("SELECT * FROM t WHERE 1=1 AND 1=1 AND 1=1");
   expect(renderSql(sql, { status: "paid", created_from: "2026-01-01", created_to: "2026-01-31" })).toBe(
-    "SELECT * FROM t WHERE status = 'paid' AND created_at >= '2026-01-01' AND created_at <= '2026-01-31'"
+    "SELECT * FROM t WHERE status = 'paid' AND created_at >= '2026-01-01' AND created_at < '2026-02-01'"
   );
 });
 
@@ -41,7 +41,7 @@ test("injects filters into panel SQL without manual placeholders", () => {
     posting_date_to: "2026-01-31",
   })).toBe(
     "SELECT distributor, posting_date, sum(x) AS n FROM t WHERE distributor = 'Auctus' " +
-    "AND posting_date >= '2026-01-01' AND posting_date <= '2026-01-31' GROUP BY distributor ORDER BY n"
+    "AND posting_date >= '2026-01-01' AND posting_date < '2026-02-01' GROUP BY distributor ORDER BY n"
   );
 });
 
@@ -122,4 +122,33 @@ test("ignores strings and comments when looking for columns and clauses", () => 
   expect(inject("SELECT status FROM o WHERE note = 'order by (' -- limit"))
     .toBe("SELECT status FROM o WHERE note = 'order by (' AND status = 'paid' -- limit");
   expect(inject("SELECT 'paid' AS status, 1 AS n")).toBe("SELECT 'paid' AS status, 1 AS n");
+});
+
+test("a date range covers the whole last day and skips impossible dates", () => {
+  const range: PanelFilterDef[] = [{ key: "d", column: "d", type: "date_range" }];
+  expect(applyFilters("SELECT * FROM t", range, { d_to: "2026-12-31" })).toBe("SELECT * FROM t WHERE d < '2027-01-01'");
+  expect(applyFilters("SELECT * FROM t", range, { d_to: "2026-02-31" })).toBe("SELECT * FROM t");
+});
+
+test("multi select keeps values that contain commas", () => {
+  const multi: PanelFilterDef[] = [{ key: "c", column: "c", type: "multi_enum" }];
+  expect(applyFilters("SELECT * FROM t", multi, { c: '["PT Maju, Tbk","CV A"]' }))
+    .toBe("SELECT * FROM t WHERE c IN ('PT Maju, Tbk', 'CV A')");
+});
+
+test("accepts quoted and qualified columns", () => {
+  const run = (column: string, sql: string) => applyFilters(sql, [{ key: "k", column, type: "enum" }], { k: "x" });
+  expect(run('"order date"', 'SELECT "order date" FROM t')).toBe(`SELECT "order date" FROM t WHERE "order date" = 'x'`);
+  expect(run("o.`a b`", "SELECT o.`a b` FROM o")).toBe("SELECT o.`a b` FROM o WHERE o.`a b` = 'x'");
+  for (const bad of ["order date", '"a" OR 1=1', '"a""b"', "a.", "x)--"]) {
+    expect(run(bad, "SELECT * FROM t"), bad).toBe("SELECT * FROM t");
+  }
+});
+
+test("text contains treats % and _ literally", () => {
+  const text: PanelFilterDef[] = [{ key: "c", column: "c", type: "text_contains" }];
+  expect(applyFilters("SELECT * FROM t", text, { c: "50%_!" }))
+    .toBe("SELECT * FROM t WHERE lower(c) LIKE lower('%50!%!_!!%') ESCAPE '!'");
+  expect(applyFilters("SELECT * FROM t", text, { c: "50%" }, [], "clickhouse"))
+    .toBe("SELECT * FROM t WHERE lower(c) LIKE lower('%50\\\\%%')");
 });

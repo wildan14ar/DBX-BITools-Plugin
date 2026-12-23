@@ -1,4 +1,5 @@
 import type { PanelFilterDef } from "../types";
+import { filterKey, isIsoDate, isSafeColumn, nextDay, parseList } from "./filters";
 
 // queryData has no parameter binding, so values injected into a SQL template
 // must be escaped as literals. The host still enforces a read-only classifier.
@@ -6,8 +7,6 @@ export function escapeSqlLiteral(value: string): string {
   return `'${value.replace(/\\/g, "\\\\").replace(/'/g, "''")}'`;
 }
 
-const SAFE_COLUMN = /^[A-Za-z_][A-Za-z0-9_.]*$/;
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const PLACEHOLDER = /\{\{\s*(\?)?\s*([A-Za-z0-9_.]+)\s*(?::\s*([^}]*?))?\s*\}\}/g;
 const CLAUSE_END = /\b(GROUP\s+BY|ORDER\s+BY|HAVING|LIMIT|OFFSET|FETCH\s+(?:FIRST|NEXT)|WINDOW\s+\w+\s+AS|SETTINGS\s+\w+\s*=)/i;
 const SET_OPERATOR = /\b(?:UNION(?:\s+(?:ALL|DISTINCT))?|INTERSECT|EXCEPT)\b/gi;
@@ -15,17 +14,30 @@ const SELECT_STAR = /\bSELECT\s+(?:DISTINCT\s+)?(?:[A-Za-z_][A-Za-z0-9_.]*\s*\.\
 // Quoted strings, quoted identifiers and comments.
 const QUOTED = /'(?:[^'\\]|\\[\s\S]|'')*'|"(?:[^"]|"")*"|`[^`]*`|--[^\n]*|\/\*[\s\S]*?\*\//g;
 
+/** `<= date` would drop everything after midnight on a timestamp column. */
+const dateUntil = (column: string, date: string) => `${column} < ${escapeSqlLiteral(nextDay(date))}`;
+
+function likeCondition(column: string, value: string, dialect: string): string {
+  if (!/[%_]/.test(value)) return `lower(${column}) LIKE lower(${escapeSqlLiteral(`%${value}%`)})`;
+  // ClickHouse has no ESCAPE clause; its escape character is always a backslash.
+  if (dialect.includes("clickhouse")) {
+    return `lower(${column}) LIKE lower(${escapeSqlLiteral(`%${value.replace(/[\\%_]/g, "\\$&")}%`)})`;
+  }
+  return `lower(${column}) LIKE lower(${escapeSqlLiteral(`%${value.replace(/[!%_]/g, "!$&")}%`)}) ESCAPE '!'`;
+}
+
 /**
  * {{key}} renders an escaped literal (legacy behaviour).
  * {{?key:column}} renders `1=1` when empty, otherwise `column = 'value'`.
- * Keys ending in _from/_to use >= / <= for date ranges.
+ * Keys ending in _from/_to use >= / <=; a date in _to includes that whole day.
  */
 export function renderSql(sql: string, values: Record<string, string>): string {
   return sql.replace(PLACEHOLDER, (_match, optional: string | undefined, key: string, column: string | undefined) => {
     const value = values[key] ?? "";
     if (!optional) return escapeSqlLiteral(value);
     const safeColumn = (column ?? "").trim();
-    if (!value || !SAFE_COLUMN.test(safeColumn)) return "1=1";
+    if (!value || !isSafeColumn(safeColumn)) return "1=1";
+    if (key.endsWith("_to") && isIsoDate(value)) return dateUntil(safeColumn, value);
     const operator = key.endsWith("_from") ? " >= " : key.endsWith("_to") ? " <= " : " = ";
     return `${safeColumn}${operator}${escapeSqlLiteral(value)}`;
   });
@@ -106,22 +118,22 @@ function addCondition(sql: string, part: SelectPart, condition: string): string 
   return `${sql.slice(0, bodyStart)} ${grouped} AND ${condition}${gap}${tail}`;
 }
 
-function filterConditions(filter: PanelFilterDef, column: string, key: string, values: Record<string, string>): string[] {
+function filterConditions(filter: PanelFilterDef, column: string, key: string, values: Record<string, string>, dialect: string): string[] {
   const value = values[key] ?? "";
   const from = values[`${key}_from`] ?? "";
   const to = values[`${key}_to`] ?? "";
   const conditions: string[] = [];
   if (filter.type === "date_range") {
-    if (ISO_DATE.test(from)) conditions.push(`${column} >= ${escapeSqlLiteral(from)}`);
-    if (ISO_DATE.test(to)) conditions.push(`${column} <= ${escapeSqlLiteral(to)}`);
+    if (isIsoDate(from)) conditions.push(`${column} >= ${escapeSqlLiteral(from)}`);
+    if (isIsoDate(to)) conditions.push(dateUntil(column, to));
   } else if (filter.type === "number_range") {
     if (from.trim() && Number.isFinite(Number(from))) conditions.push(`${column} >= ${Number(from)}`);
     if (to.trim() && Number.isFinite(Number(to))) conditions.push(`${column} <= ${Number(to)}`);
   } else if (filter.type === "multi_enum") {
-    const items = value.split(",").map((item) => item.trim()).filter(Boolean);
+    const items = parseList(value);
     if (items.length) conditions.push(`${column} IN (${items.map(escapeSqlLiteral).join(", ")})`);
   } else if (filter.type === "text_contains") {
-    if (value) conditions.push(`lower(${column}) LIKE lower(${escapeSqlLiteral(`%${value}%`)})`);
+    if (value) conditions.push(likeCondition(column, value, dialect));
   } else if (value) {
     conditions.push(`${column} = ${escapeSqlLiteral(value)}`);
   }
@@ -137,20 +149,22 @@ export function applyFilters(
   sql: string,
   filters: PanelFilterDef[],
   values: Record<string, string>,
-  panelFilters: PanelFilterDef[] = []
+  panelFilters: PanelFilterDef[] = [],
+  dialect = ""
 ): string {
-  const declaredHere = new Set(panelFilters.map((filter) => filter.key || filter.column));
+  const declaredHere = new Set(panelFilters.map(filterKey));
   let output = sql;
   for (const filter of filters) {
     const column = (filter.column || filter.key || "").trim();
     const key = filter.key || column;
-    if (!SAFE_COLUMN.test(column)) continue;
-    const conditions = filterConditions(filter, column, key, values);
+    if (!isSafeColumn(column)) continue;
+    const conditions = filterConditions(filter, column, key, values, dialect);
     if (!conditions.length) continue;
 
     if (output === sql) output = sql.trim().replace(/;\s*$/, "");
     const parts = selectParts(output);
-    const reference = new RegExp(`\\b${column.replace(/\./g, "\\.")}\\b`, "i");
+    const escaped = column.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const reference = new RegExp(`(?<![\\w])${escaped}(?![\\w])`, "i");
     let targets = parts.filter((part) => reference.test(part.references));
     // SELECT * panels and filters declared on this panel can inject unconditionally.
     if (!targets.length) targets = parts.filter((part) => SELECT_STAR.test(part.structure));

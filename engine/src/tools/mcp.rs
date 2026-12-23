@@ -9,6 +9,11 @@ const CONFIG_URI: &str = "bitools://chart-config";
 const LAYOUT_URI: &str = "bitools://layout-guide";
 const DASHBOARD_PREFIX: &str = "bitools://dashboard/";
 
+/// Config keys per chart type, shared with the workbench Inspector.
+pub fn chart_catalog() -> Value {
+    serde_json::from_str(include_str!("../chart-config.json")).expect("chart-config.json is valid")
+}
+
 pub fn list_resources() -> Value {
     let state = read_raw();
     let state = state.get("dashboard").unwrap_or(&state);
@@ -60,16 +65,16 @@ pub fn read_resource(args: &Value) -> Value {
         }));
     }
     if uri == CONFIG_URI {
+        let catalog = chart_catalog();
         return tool_value(&json!({
             "chartTypes": CHART_TYPES,
-            "commonConfig": [
-                "colors", "legend", "showLabels", "axisTitleX", "axisTitleY",
-                "sort", "limit", "opacity", "padding", "titlePosition"
-            ],
+            "commonConfig": catalog["commonConfig"],
+            "chartConfig": catalog["chartConfig"],
+            "columnNote": "Every *Column and pivot*Col key is a zero-based index into the SQL result columns.",
+            "thresholdNote": "thresholds: [{ value, color }] with value 0..1; each color applies up to its value.",
             "filterTypes": ["enum", "multi_enum", "date_range", "number_range", "text_contains"],
-            "tableConfig": ["pageSize", "showTotals", "rowHeight", "tableMode", "tableScroll"],
             "filterConfig": ["key", "label", "column", "type", "options", "defaultValue", "searchable", "dependsOn"],
-            "textConfig": ["content", "level", "color", "align", "valign", "padding", "titlePosition"],
+            "filterNote": "multi_enum values are 'a,b', or a JSON array string when a value contains a comma. Ranges store <key>_from and <key>_to; their defaultValue is 'from..to'. Quote column names that contain spaces.",
             "textNote": "chartType 'text' renders config.content only; it needs no SQL, connection or database. Use it for dashboard descriptions and instructions."
         }));
     }
@@ -211,6 +216,15 @@ mod tests {
         assert!(items.iter().any(|item| item["uri"] == json!(SETTINGS_URI)));
         assert!(items.iter().any(|item| item["uri"] == json!(CONFIG_URI)));
         assert!(items.iter().any(|item| item["uri"] == json!(LAYOUT_URI)));
+    }
+
+    #[test]
+    fn chart_config_lists_keys_for_every_chart_type() {
+        let config = payload(&read_resource(&json!({ "uri": CONFIG_URI })));
+        for chart_type in CHART_TYPES {
+            assert!(config["chartConfig"][*chart_type].is_array(), "missing {chart_type}");
+        }
+        assert!(config["chartConfig"]["combo"].to_string().contains("barColumn"));
     }
 
     #[test]

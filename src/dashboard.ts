@@ -79,8 +79,9 @@ export function defaultConfig(chartType: ChartType): PanelConfig {
       return { xColumn: 0, yColumn: 1, pieMode: "donut", donutThickness: 45, padding: 4, titlePosition: "top" };
     case "filter":
       return { filters: [], padding: 4, titlePosition: "top" };
-    case "line":
     case "area":
+      return { xColumn: 0, yColumn: 1, yAgg: "sum", padding: 4, titlePosition: "top" };
+    case "line":
       return { xColumn: 0, yColumn: 1, yAgg: "sum", lineFill: false, padding: 4, titlePosition: "top" };
     case "combo":
       return { xColumn: 0, barColumn: 1, lineColumn: 2, secondaryAxis: true, padding: 4, titlePosition: "top" };

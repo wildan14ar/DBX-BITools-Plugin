@@ -3,7 +3,7 @@
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "Fix data loss when large workspaces are changed by MCP tools, keep all filter types and target connections, merge concurrent edits, apply filters correctly to OR, UNION and subqueries, and run panel queries in parallel.",
+  "releaseNotes": "Fix data loss when large workspaces are changed by MCP tools, keep all filter types and target connections, merge concurrent edits, apply filters correctly to OR, UNION and subqueries, and run panel queries in parallel. Show filter labels, support commas and default ranges in filters, fix negative waterfall steps and thresholds, follow the DBX theme in charts, and show only supported chart options.",
   "localizations": {
     "zh-CN": {
       "name": "BITools",

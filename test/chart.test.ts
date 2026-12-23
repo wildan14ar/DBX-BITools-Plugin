@@ -1,5 +1,8 @@
 import { expect, test } from "bun:test";
 import { buildChartOption, pageSlice, resultColumns } from "../src/lib/chart";
+import { configForType } from "../src/lib/chart-config";
+import { CHART_TYPES, defaultConfig } from "../src/dashboard";
+import catalog from "../engine/src/chart-config.json";
 import type { ChartType, PanelConfig, QueryResult } from "../src/types";
 
 const result: QueryResult = {
@@ -110,4 +113,51 @@ test("aggregates repeated categories with the selected aggregation", () => {
   const stacked = data({ yAgg: "max", stacked: true, seriesColumn: 2 });
   expect(stacked.xAxis.data).toEqual(["A", "B"]);
   expect(stacked.series[0].data).toEqual([3, 5]);
+});
+
+type Series = { label: { show: boolean }; data: unknown[]; itemStyle: { color: string }; stackStrategy?: string; markLine?: unknown };
+const firstSeries = (type: ChartType, config: PanelConfig, rows: unknown[][]) =>
+  (buildChartOption(config, type, { columns: [], rows }) as { series: Series[] }).series[0];
+
+test("charts without axes name their categories by default", () => {
+  for (const type of ["pie", "funnel", "treemap"] as const) {
+    expect(firstSeries(type, {}, multi.rows).label.show, type).toBe(true);
+    expect(firstSeries(type, { showLabels: false }, multi.rows).label.show, type).toBe(false);
+  }
+});
+
+test("waterfall stacks negative steps on the running total", () => {
+  expect(firstSeries("waterfall", {}, [["Start", 100], ["Cost", -30]])).toMatchObject({ data: [0, 100], stackStrategy: "all" });
+});
+
+test("thresholds color the range up to their value", () => {
+  const thresholds = [{ value: 0.8, color: "green" }, { value: 0.5, color: "red" }];
+  const color = (value: number) => firstSeries("progress", { thresholds, max: 100 }, [[value, 100]]).itemStyle.color;
+  expect([color(30), color(60), color(90), color(120)]).toEqual(["red", "green", "green", "green"]);
+  expect(JSON.stringify(buildChartOption({ thresholds }, "gauge", multi))).toContain('[[0.5,"red"],[0.8,"green"],[1,"green"]]');
+});
+
+test("progress draws no target line without a target column", () => {
+  expect(firstSeries("progress", {}, [[10]]).markLine).toBeUndefined();
+});
+
+test("histogram leaves out values beyond an explicit range", () => {
+  expect(firstSeries("histogram", { min: 0, max: 10, bins: 2 }, [[-5], [1], [9], [500]]).data).toEqual([1, 1]);
+});
+
+test("switching chart type drops settings of the old type", () => {
+  const gauge = { ...defaultConfig("gauge"), unit: "%", titleBold: true, xColumn: 3 };
+  const histogram = configForType("histogram", gauge);
+  expect(histogram).toMatchObject({ bins: 10, titleBold: true });
+  for (const key of ["min", "max", "unit", "xColumn"]) expect(histogram).not.toHaveProperty(key);
+  expect(configForType("line", { xColumn: 3, colors: ["#111"] })).toMatchObject({ xColumn: 3, colors: ["#111"] });
+  expect(configForType("bar", configForType("text", {})).titlePosition).toBe("top");
+});
+
+test("the shared config catalog covers every type and its defaults", () => {
+  const chartConfig = catalog.chartConfig as Record<string, string[]>;
+  for (const type of CHART_TYPES) {
+    const known = [...catalog.commonConfig, ...chartConfig[type]];
+    expect(Object.keys(defaultConfig(type)).filter((key) => !known.includes(key)), type).toEqual([]);
+  }
 });

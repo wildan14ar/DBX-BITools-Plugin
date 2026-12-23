@@ -36,7 +36,7 @@ export default function KpiChart({ config, result }: { config: PanelConfig; resu
   return (
     <div className="bi-kpi">
       <span className="bi-kpi-label">{label}</span>
-      <span className="bi-kpi-value">{Math.round(shown).toLocaleString()}</span>
+      <span className="bi-kpi-value">{shown.toLocaleString(undefined, { maximumFractionDigits: Number.isInteger(value) ? 0 : 2 })}</span>
     </div>
   );
 }

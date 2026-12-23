@@ -1,0 +1,22 @@
+{
+  "commonConfig": ["padding", "titlePosition", "titleAlign", "titleBold", "titleItalic", "titleStrikethrough", "titleColor", "titleSize", "filters"],
+  "chartConfig": {
+    "text": ["content", "level", "color", "align", "valign"],
+    "kpi": ["column", "agg"],
+    "table": ["tableMode", "tableScroll", "columns", "pageSize", "rowHeight", "showTotals", "pivotRowCol", "pivotColCol", "pivotValueCol", "pivotAgg"],
+    "bar": ["colors", "legend", "showLabels", "sort", "limit", "axisTitleX", "axisTitleY", "opacity", "xColumn", "yColumn", "yAgg", "barOrientation", "stacked", "seriesColumn"],
+    "line": ["colors", "legend", "showLabels", "sort", "limit", "axisTitleX", "axisTitleY", "opacity", "xColumn", "yColumn", "yAgg", "lineFill", "smooth", "areaOpacity", "stacked", "seriesColumn"],
+    "area": ["colors", "legend", "showLabels", "sort", "limit", "axisTitleX", "axisTitleY", "opacity", "xColumn", "yColumn", "yAgg", "smooth", "areaOpacity", "stacked", "seriesColumn"],
+    "pie": ["colors", "legend", "showLabels", "sort", "limit", "opacity", "xColumn", "yColumn", "pieMode", "donutThickness", "labelMode", "minAngle"],
+    "combo": ["legend", "showLabels", "sort", "limit", "axisTitleX", "axisTitleY", "xColumn", "barColumn", "lineColumn", "secondaryAxis", "barColor", "lineColor", "lineSmooth", "barOpacity"],
+    "scatter": ["colors", "legend", "sort", "limit", "axisTitleX", "axisTitleY", "xColumn", "yColumn", "sizeColumn", "colorColumn", "symbolSizeRange", "colorScale", "trendLine"],
+    "gauge": ["valueColumn", "min", "max", "unit", "precision", "showPointer", "thresholds"],
+    "funnel": ["colors", "legend", "showLabels", "sort", "limit", "opacity", "xColumn", "yColumn", "gap", "labelMode"],
+    "treemap": ["colors", "showLabels", "sort", "limit", "xColumn", "yColumn", "breadcrumb", "roam"],
+    "waterfall": ["showLabels", "axisTitleX", "axisTitleY", "xColumn", "yColumn", "positiveColor", "negativeColor", "showTotal"],
+    "heatmap": ["axisTitleX", "axisTitleY", "opacity", "xColumn", "yColumn", "valueColumn", "colorRange", "min", "max", "cellLabels"],
+    "histogram": ["showLabels", "axisTitleX", "axisTitleY", "opacity", "valueColumn", "bins", "min", "max", "colorRange", "densityMode"],
+    "progress": ["showLabels", "axisTitleX", "opacity", "valueColumn", "targetColumn", "max", "targetLabel", "showPercent", "thresholds"],
+    "filter": []
+  }
+}

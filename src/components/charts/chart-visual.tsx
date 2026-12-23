@@ -42,6 +42,7 @@ export default function ChartVisual({
           values={filterValues}
           columns={resultColumns(result)}
           rows={resultRows(result)}
+          truncated={result?.truncated}
           onChange={onFilterValueChange}
         />
       );

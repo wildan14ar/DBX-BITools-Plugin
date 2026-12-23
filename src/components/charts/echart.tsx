@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { registerChart } from "../../lib/chart-registry";
+import { chartTheme, onThemeChange } from "../../lib/chart-theme";
 import * as echarts from "echarts/core";
 import {
   BarChart as EBar,
@@ -33,7 +34,8 @@ export default function EChart({ option }: { option: Record<string, unknown> }) 
 
   useEffect(() => {
     if (!element.current) return;
-    chart.current = echarts.init(element.current);
+    chart.current = echarts.init(element.current, chartTheme());
+    const stopThemeWatch = onThemeChange(() => chart.current?.setTheme(chartTheme()));
     const resize = () => chart.current?.resize();
     const unregister = registerChart({
       resize,
@@ -45,6 +47,7 @@ export default function EChart({ option }: { option: Record<string, unknown> }) 
     window.addEventListener("resize", resize);
     return () => {
       unregister();
+      stopThemeWatch();
       observer.disconnect();
       window.removeEventListener("resize", resize);
       chart.current?.dispose();
