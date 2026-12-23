@@ -1,4 +1,5 @@
 import type {
+  BiConnection,
   Aggregation,
   ChartType,
   Dashboard,
@@ -58,7 +59,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
 
 let sequence = 0;
-function uid(prefix: string): string {
+export function uid(prefix: string): string {
   sequence += 1;
   return `${prefix}-${Date.now().toString(36)}-${sequence.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
@@ -152,10 +153,10 @@ export function createDashboard(title = DEFAULT_TITLE, folderId = "", order = 0)
   return { id: uid("dashboard"), title, folderId, order, panels: [] };
 }
 
-export function addPanel(panels: Panel[], chartType: ChartType, connectionId = ""): Panel[] {
+export function addPanel(panels: Panel[], chartType: ChartType, targetConnection = ""): Panel[] {
   return [
     ...panels,
-    createPanel(chartType, { connectionId, x: 0, y: panels.length * 4, w: 6, h: 4 }),
+    createPanel(chartType, { targetConnection, x: 0, y: panels.length * 4, w: 6, h: 4 }),
   ];
 }
 
@@ -345,6 +346,23 @@ export function normalizeState(value: unknown): PluginState {
     ? [...new Set(raw.collapsedFolderIds.filter((id): id is string => typeof id === "string"))].slice(0, 50)
     : [];
 
+  const biConnections: BiConnection[] = [];
+  for (const item of Array.isArray(raw.biConnections) ? raw.biConnections.slice(0, 100) : []) {
+    if (!isRecord(item) || typeof item.id !== "string" || typeof item.name !== "string" || !item.name.trim()) continue;
+    const name = item.name.trim();
+    // Panels refer to connections by name, so a name can only mean one of them.
+    if (biConnections.some((conn) => conn.id === item.id || conn.name.toLowerCase() === name.toLowerCase())) continue;
+    biConnections.push({
+      id: item.id,
+      name,
+      connectionId: typeof item.connectionId === "string" ? item.connectionId : "",
+      ...(!item.connectionId && typeof item.connectionName === "string" && item.connectionName
+        ? { connectionName: item.connectionName }
+        : {}),
+      database: typeof item.database === "string" ? item.database : "",
+    });
+  }
+
   return {
     folders,
     dashboards,
@@ -362,6 +380,7 @@ export function normalizeState(value: unknown): PluginState {
         : 30000,
     defaultQueryConnectionId:
       typeof raw.defaultQueryConnectionId === "string" ? raw.defaultQueryConnectionId : undefined,
+    biConnections,
   };
 }
 

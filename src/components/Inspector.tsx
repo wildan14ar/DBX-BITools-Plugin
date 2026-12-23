@@ -1,9 +1,11 @@
+import { biConnectionOf, usualConnection } from "../lib/connections";
 import { useState } from "react";
 import type { ChangeEvent } from "react";
 import { AGGREGATIONS, CHART_TYPES, createPanel } from "../dashboard";
 import type {
   Aggregation,
   ChartType,
+  BiConnection,
   DbConnection,
   Panel,
   PanelConfig,
@@ -13,8 +15,10 @@ import type {
 import ChartVisual from "./charts/chart-visual";
 import EmptyState from "./charts/empty-state";
 import PanelTitle from "./charts/panel-title";
-import { ColorField, Field, ListField, NumberField, RangeField, Segmented, TextField, ThresholdField } from "./editor/controls";
-import { configForType, showsLabels, showsLegend, supportsConfig } from "../lib/chart-config";
+import { ColorField, ColorListField, Field, ListField, NumberField, PaletteField, RangeField, Segmented, TextField, ThresholdField } from "./editor/controls";
+import { DEFAULT_PALETTE, paletteColors } from "../lib/chart-colors";
+import { useChartColors } from "../lib/chart-theme";
+import { configForType, hasOwnColors, showsLabels, showsLegend, supportsConfig, withPalette } from "../lib/chart-config";
 import { isSafeColumn } from "../lib/filters";
 
 const CHART_LABELS: Record<ChartType, string> = {
@@ -36,18 +40,17 @@ const AGG_OPTIONS = AGGREGATIONS.map((value) => ({ value, label: value.toUpperCa
 interface InspectorProps {
   selectedPanel: Panel | null;
   connections: DbConnection[];
+  biConnections: BiConnection[];
   columns: string[];
-  databaseOptions: string[];
   result?: QueryResult;
   filterValues: Record<string, string>;
-  defaultConnectionId: string;
-  onDefaultConnectionChange: (connectionId: string) => void;
   onFilterValueChange: (key: string, value: string) => void;
-  onRefreshDatabases: (connectionId: string) => void;
+  onOpenConnections: () => void;
   onSavePanel: () => Promise<void> | void;
   onRunPreview: (panel: Panel) => void;
   onCreatePanel: (panel: Panel) => void;
   onPatch: (patch: Partial<Panel>) => void;
+  onPaletteForAll: (palette: string) => void;
 }
 
 function ColumnSelect({
@@ -87,22 +90,21 @@ function AggSelect({ value, onChange }: { value: Aggregation; onChange: (value: 
 export default function Inspector({
   selectedPanel,
   connections,
+  biConnections,
   columns,
-  databaseOptions,
   result,
   filterValues,
-  defaultConnectionId,
-  onDefaultConnectionChange,
   onFilterValueChange,
-  onRefreshDatabases,
+  onOpenConnections,
   onSavePanel,
   onRunPreview,
   onCreatePanel,
   onPatch,
+  onPaletteForAll,
 }: InspectorProps) {
   const [draft, setDraft] = useState<Panel | null>(null);
   const isDraft = !selectedPanel;
-  const current = selectedPanel ?? draft ?? createPanel("bar", { connectionId: connections[0]?.id ?? "" });
+  const current = selectedPanel ?? draft ?? createPanel("bar", { targetConnection: usualConnection([], biConnections) });
 
   function applyPatch(patch: Partial<Panel>) {
     if (selectedPanel) onPatch(patch);
@@ -113,11 +115,15 @@ export default function Inspector({
     <aside className="inspector">
       <div className="inspector-head">Chart Config</div>
 
-      <Field label="Default query connection">
-        <select value={defaultConnectionId} onChange={(event: ChangeEvent<HTMLSelectElement>) => onDefaultConnectionChange(event.currentTarget.value)}>
-          {connections.map((conn) => <option key={conn.id} value={conn.id}>{conn.name}{conn.database ? ` · ${conn.database}` : ""}</option>)}
-        </select>
-      </Field>
+      {current.chartType !== "text" && (
+        <ConnectionField
+          panel={current}
+          connections={connections}
+          biConnections={biConnections}
+          onOpenConnections={onOpenConnections}
+          onPatch={applyPatch}
+        />
+      )}
 
       <div className="config-preview">
         {current.chartType !== "text" && <PanelTitle title={current.title} config={current.config} />}
@@ -140,11 +146,9 @@ export default function Inspector({
 
       <ConfigFields
         panel={current}
-        connections={connections}
         columns={columns}
-        databaseOptions={databaseOptions}
-        onRefreshDatabases={onRefreshDatabases}
         onPatch={applyPatch}
+        onPaletteForAll={selectedPanel ? onPaletteForAll : undefined}
       />
 
       <div className="inspector-actions">
@@ -160,25 +164,62 @@ export default function Inspector({
   );
 }
 
-function ConfigFields({
-  panel,
-  connections,
-  columns,
-  databaseOptions,
-  onRefreshDatabases,
-  onPatch,
-}: {
+/** The BITools connection this chart uses; it decides the DBX connection and the database. */
+function ConnectionField({ panel, connections, biConnections, onOpenConnections, onPatch }: {
   panel: Panel;
   connections: DbConnection[];
-  columns: string[];
-  databaseOptions: string[];
-  onRefreshDatabases: (connectionId: string) => void;
+  biConnections: BiConnection[];
+  onOpenConnections: () => void;
   onPatch: (patch: Partial<Panel>) => void;
 }) {
+  const biConnection = biConnectionOf(panel, biConnections);
+  const own = !biConnection && (panel.connectionId || panel.targetConnection);
+  const linked = connections.find((conn) => conn.id === (biConnection?.connectionId ?? panel.connectionId));
+  const ownName = [linked?.name ?? `Not found${panel.targetConnection ? `: ${panel.targetConnection}` : ""}`, panel.database].filter(Boolean).join(" · ");
+
+  return (
+    <Field label="Connection">
+      <select
+        value={biConnection?.id ?? (own ? "own" : "")}
+        onChange={(event: ChangeEvent<HTMLSelectElement>) => {
+          const chosen = biConnections.find((conn) => conn.id === event.currentTarget.value);
+          if (chosen) onPatch({ connectionId: "", targetConnection: chosen.name, database: "" });
+        }}
+      >
+        {!biConnection && !own && <option value="" disabled>{biConnections.length ? "Choose a connection" : "No connections yet"}</option>}
+        {own && <option value="own" disabled>{ownName}</option>}
+        {biConnections.map((conn) => <option key={conn.id} value={conn.id}>{conn.name}</option>)}
+      </select>
+      {own && <p className="bi-hint">This older chart is linked directly to DBX and keeps working. Convert it in Connections, or choose a connection here.</p>}
+      {biConnection && panel.database && (
+        <p className="bi-hint">
+          This chart uses its own database, {panel.database}.{" "}
+          <button type="button" className="link-btn" onClick={() => onPatch({ database: "" })}>Use the connection's database</button>
+        </p>
+      )}
+      {linked?.connected === false && (
+        <p className="bi-hint">DBX does not open connections for plugins. Open {linked.name} in DBX, then press refresh.</p>
+      )}
+      <button type="button" className="btn subtle small" onClick={onOpenConnections}>{biConnections.length ? "Manage connections" : "Create a connection"}</button>
+    </Field>
+  );
+}
+
+function ConfigFields({
+  panel,
+  columns,
+  onPatch,
+  onPaletteForAll,
+}: {
+  panel: Panel;
+  columns: string[];
+  onPatch: (patch: Partial<Panel>) => void;
+  onPaletteForAll?: (palette: string) => void;
+}) {
   const config = panel.config;
-  const selectedConnection = connections.find((conn) => conn.id === panel.connectionId);
-  const connectionOffline = selectedConnection?.connected === false;
-  const databases = [...new Set([...databaseOptions, ...(selectedConnection?.database ? [selectedConnection.database] : [])])].filter(Boolean);
+  const theme = useChartColors();
+  const colors = paletteColors(theme, config.palette);
+  const ownColors = hasOwnColors(panel.chartType, config);
   const chartType = panel.chartType;
   const supports = (key: keyof PanelConfig) => supportsConfig(chartType, key);
   const patchConfig = (patch: Partial<PanelConfig>) => onPatch({ config: { ...config, ...patch } });
@@ -200,7 +241,7 @@ function ConfigFields({
   return (
     <>
       <Field label="Chart type">
-        <div className="ed-segment" style={{ gridTemplateColumns: "repeat(4, minmax(0, 1fr))" }}>
+        <div className="ed-segment" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(64px, 1fr))" }}>
           {CHART_TYPES.map((type) => (
             <button
               type="button"
@@ -212,9 +253,23 @@ function ConfigFields({
         </div>
       </Field>
 
+      {supports("palette") && (
+        <Field label="Color palette">
+          <PaletteField
+            theme={theme}
+            value={ownColors ? "" : config.palette ?? DEFAULT_PALETTE}
+            onChange={(palette) => onPatch({ config: withPalette(config, palette) })}
+          />
+          {ownColors
+            ? <p className="bi-hint">This chart has its own colors. Choose a palette to replace them.</p>
+            : onPaletteForAll && (
+              <button type="button" className="btn subtle small" onClick={() => onPaletteForAll(config.palette ?? DEFAULT_PALETTE)}>Use for all charts in this dashboard</button>
+            )}
+        </Field>
+      )}
       {supports("colors") && (
-        <Field label="Colors">
-          <ListField value={config.colors} placeholder="#5470c6, #91cc75, …" onChange={(colors) => patchConfig({ colors })} />
+        <Field label="Custom colors">
+          <ColorListField label="Custom colors" value={config.colors} fallback={colors.series} onChange={(value) => patchConfig({ colors: value })} />
         </Field>
       )}
       {(supports("legend") || supports("showLabels")) && (
@@ -381,8 +436,8 @@ function ConfigFields({
               options={[{ value: "on", label: "On" }, { value: "off", label: "Off" }]}
             />
           </Field>
-          <Field label="Bar color"><ColorField value={config.barColor ?? ""} onChange={(value) => patchConfig({ barColor: value })} /></Field>
-          <Field label="Line color"><ColorField value={config.lineColor ?? ""} onChange={(value) => patchConfig({ lineColor: value })} /></Field>
+          <Field label="Bar color"><ColorField value={config.barColor ?? ""} fallback={colors.series[0]} onChange={(value) => patchConfig({ barColor: value })} /></Field>
+          <Field label="Line color"><ColorField value={config.lineColor ?? ""} fallback={colors.series[1]} onChange={(value) => patchConfig({ lineColor: value })} /></Field>
           <div className="ed-style-row">
             <Toggle label="Smooth line" value={config.lineSmooth ?? true} onChange={(value) => patchConfig({ lineSmooth: value })} />
           </div>
@@ -408,7 +463,7 @@ function ConfigFields({
             />
           </Field>
           <Field label="Group colors">
-            <ListField value={config.colorScale} onChange={(colorScale) => patchConfig({ colorScale })} />
+            <ColorListField label="Group colors" value={config.colorScale} fallback={config.colors?.length ? config.colors : colors.series} onChange={(colorScale) => patchConfig({ colorScale })} />
           </Field>
           <div className="ed-style-row">
             <Toggle label="Trend line" value={config.trendLine ?? false} onChange={(value) => patchConfig({ trendLine: value })} />
@@ -444,8 +499,8 @@ function ConfigFields({
           )}
           {chartType === "waterfall" && (
             <>
-              <Field label="Positive color"><ColorField value={config.positiveColor ?? ""} onChange={(value) => patchConfig({ positiveColor: value })} /></Field>
-              <Field label="Negative color"><ColorField value={config.negativeColor ?? ""} onChange={(value) => patchConfig({ negativeColor: value })} /></Field>
+              <Field label="Positive color"><ColorField value={config.positiveColor ?? ""} fallback={colors.series[0]} onChange={(value) => patchConfig({ positiveColor: value })} /></Field>
+              <Field label="Negative color"><ColorField value={config.negativeColor ?? ""} fallback={colors.critical} onChange={(value) => patchConfig({ negativeColor: value })} /></Field>
               <div className="ed-style-row">
                 <Toggle label="Show total" value={config.showTotal ?? false} onChange={(value) => patchConfig({ showTotal: value })} />
               </div>
@@ -460,7 +515,7 @@ function ConfigFields({
           <ColumnSelect columns={columns} value={config.yColumn ?? 1} onChange={(value) => patchConfig({ yColumn: value })} label="Y-Axis" />
           <ColumnSelect columns={columns} value={config.valueColumn ?? 2} onChange={(value) => patchConfig({ valueColumn: value })} label="Heat value" />
           <Field label="Color range">
-            <ListField value={config.colorRange} onChange={(colorRange) => patchConfig({ colorRange })} />
+            <ColorListField label="Color range" value={config.colorRange} fallback={colors.ramp} onChange={(colorRange) => patchConfig({ colorRange })} />
           </Field>
           <Field label="Min">
             <NumberField value={config.min} onChange={(min) => patchConfig({ min })} />
@@ -487,7 +542,7 @@ function ConfigFields({
             <NumberField value={config.max} onChange={(max) => patchConfig({ max })} />
           </Field>
           <Field label="Color">
-            <input value={config.colorRange?.[0] ?? ""} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ colorRange: e.currentTarget.value ? [e.currentTarget.value] : undefined })} />
+            <ColorField value={config.colorRange?.[0] ?? ""} fallback={colors.series[0]} onChange={(value) => patchConfig({ colorRange: value ? [value] : undefined })} />
           </Field>
           <div className="ed-style-row">
             <Toggle label="Density" value={config.densityMode ?? false} onChange={(value) => patchConfig({ densityMode: value })} />
@@ -644,38 +699,6 @@ function ConfigFields({
       {chartType !== "text" && (
       <>
       <div className="inspector-divider" />
-
-      <Field label="DBX connection">
-        <select
-          value={panel.connectionId}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) => {
-            // A connection picked here replaces the name an MCP tool may have set.
-            onPatch({ connectionId: e.currentTarget.value, targetConnection: "", database: "" });
-            if (e.currentTarget.value) onRefreshDatabases(e.currentTarget.value);
-          }}
-        >
-          <option value="">Select a connection</option>
-          {connections.map((conn) => (
-            <option key={conn.id} value={conn.id}>
-              {conn.name} ({conn.dialect ?? conn.dbType}){conn.connected === false ? " · offline" : ""}
-            </option>
-          ))}
-        </select>
-      </Field>
-
-      <Field label="Database">
-        <select
-          value={panel.database ?? ""}
-          disabled={!panel.connectionId || connectionOffline}
-          onChange={(e: ChangeEvent<HTMLSelectElement>) => onPatch({ database: e.currentTarget.value })}
-        >
-          <option value="">{connectionOffline ? "Open connection in DBX…" : "Default database"}</option>
-          {databases.map((name) => <option key={name} value={name}>{name}</option>)}
-        </select>
-        {connectionOffline && (
-          <p className="bi-hint">DBX does not open connections for plugins. Open this connection in DBX, then press refresh.</p>
-        )}
-      </Field>
 
       <Field label="Read-only SQL">
         <textarea rows={5} spellCheck={false} value={panel.sql} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => onPatch({ sql: e.currentTarget.value })} />

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { buildChartOption, resultColumns, resultRows } from "../../lib/chart";
+import { useChartColors } from "../../lib/chart-theme";
 import type { Panel, QueryResult } from "../../types";
 import EChart from "./echart";
 import EmptyState from "./empty-state";
@@ -24,11 +25,12 @@ export default function ChartVisual({
   filterValues: Record<string, string>;
   onFilterValueChange: (key: string, value: string) => void;
 }) {
+  const colors = useChartColors();
   const option = useMemo(
     () => CHART_TYPES_WITH_DATA.includes(panel.chartType)
-      ? buildChartOption(panel.config, panel.chartType, result)
+      ? buildChartOption(panel.config, panel.chartType, result, colors)
       : null,
-    [panel.config, panel.chartType, result]
+    [panel.config, panel.chartType, result, colors]
   );
 
   switch (panel.chartType) {

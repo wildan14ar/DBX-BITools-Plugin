@@ -1,5 +1,7 @@
 import { useState } from "react";
 import type { ChangeEvent, ReactNode } from "react";
+import { PALETTES, paletteColors } from "../../lib/chart-colors";
+import type { ChartColors } from "../../lib/chart-colors";
 import { formatList, parseList } from "../../lib/filters";
 
 export function Field({ label, children }: { label?: string; children: ReactNode }) {
@@ -144,13 +146,76 @@ export function RangeField({
   );
 }
 
-export function ColorField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+const isHex = (color: string) => /^#[0-9a-f]{6}$/i.test(color);
+
+export function PaletteField({ value, theme, onChange }: {
+  /** The active palette, or "" when the chart has its own colors. */
+  value: string;
+  theme: ChartColors;
+  onChange: (id: string) => void;
+}) {
+  return (
+    <div className="ed-palettes" role="group" aria-label="Color palette">
+      {PALETTES.map(({ id, label }) => (
+        <button
+          type="button"
+          key={id}
+          className={`ed-palette${value === id ? " active" : ""}`}
+          aria-pressed={value === id}
+          onClick={() => onChange(id)}
+        >
+          <span>{label}</span>
+          <span className="ed-swatches">
+            {paletteColors(theme, id).series.map((color) => <i key={color} style={{ background: color }} />)}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Colors to pick one by one or type as a list; empty shows the palette in use. */
+export function ColorListField({ value, fallback, label, onChange }: {
+  value?: string[];
+  fallback: string[];
+  label: string;
+  onChange: (colors: string[] | undefined) => void;
+}) {
+  const colors = value?.length ? value : fallback;
+  return (
+    <>
+      <div className="ed-color-list">
+        {colors.map((color, index) => (
+          <input
+            key={index}
+            type="color"
+            aria-label={`${label} ${index + 1}`}
+            value={isHex(color) ? color : "#000000"}
+            onChange={(event) => {
+              const next = event.currentTarget.value;
+              onChange(colors.map((item, i) => i === index ? next : item));
+            }}
+          />
+        ))}
+        {!!value?.length && <button type="button" onClick={() => onChange(undefined)}>reset</button>}
+      </div>
+      <ListField value={value} label={label} placeholder={fallback.join(", ")} onChange={onChange} />
+    </>
+  );
+}
+
+export function ColorField({ value, fallback, onChange }: {
+  value: string;
+  /** The color in use while the value is empty. */
+  fallback?: string;
+  onChange: (value: string) => void;
+}) {
   return (
     <div className="ed-color">
-      <input type="color" value={value || "#000000"} onChange={(event) => onChange(event.currentTarget.value)} />
+      <input type="color" value={value || fallback || "#000000"} onChange={(event) => onChange(event.currentTarget.value)} />
       <input
         value={value}
-        placeholder="#hex / color name"
+        placeholder={fallback ?? "#hex / color name"}
         onChange={(event: ChangeEvent<HTMLInputElement>) => onChange(event.currentTarget.value)}
       />
       {value && <button type="button" onClick={() => onChange("")}>reset</button>}

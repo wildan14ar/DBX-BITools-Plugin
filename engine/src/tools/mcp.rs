@@ -3,6 +3,7 @@ use serde_json::{json, Map, Value};
 use crate::core::storage::{dashboards, read_raw};
 use crate::core::util::{required_str, tool_text, tool_value};
 use crate::tools::panel::CHART_TYPES;
+use crate::tools::settings::get_settings;
 
 const SETTINGS_URI: &str = "bitools://settings";
 const CONFIG_URI: &str = "bitools://chart-config";
@@ -21,19 +22,19 @@ pub fn list_resources() -> Value {
         json!({
             "uri": SETTINGS_URI,
             "name": "BITools settings",
-            "description": "Filter values, refresh interval and collapsed folders.",
+            "description": "BITools connections, filter values, refresh interval and collapsed folders.",
             "mimeType": "application/json"
         }),
         json!({
             "uri": CONFIG_URI,
             "name": "BITools chart config",
-            "description": "Chart types and supported configuration keys.",
+            "description": "Chart types, supported configuration keys and color palettes.",
             "mimeType": "application/json"
         }),
         json!({
             "uri": LAYOUT_URI,
             "name": "BITools layout guide",
-            "description": "Mandatory grid rules and a proven panel recipe before creating dashboards.",
+            "description": "Mandatory grid and connection rules and a proven panel recipe before creating dashboards.",
             "mimeType": "application/json"
         }),
     ];
@@ -56,13 +57,7 @@ pub fn read_resource(args: &Value) -> Value {
         Err(error) => return tool_text(&error, true),
     };
     if uri == SETTINGS_URI {
-        let state = read_raw();
-        let state = state.get("dashboard").unwrap_or(&state);
-        return tool_value(&json!({
-            "filterValues": state.get("filterValues").cloned().unwrap_or_else(|| json!({})),
-            "refreshIntervalMs": state.get("refreshIntervalMs").cloned().unwrap_or_else(|| json!(30000)),
-            "collapsedFolderIds": state.get("collapsedFolderIds").cloned().unwrap_or_else(|| json!([]))
-        }));
+        return get_settings();
     }
     if uri == CONFIG_URI {
         let catalog = chart_catalog();
@@ -72,6 +67,8 @@ pub fn read_resource(args: &Value) -> Value {
             "chartConfig": catalog["chartConfig"],
             "columnNote": "Every *Column and pivot*Col key is a zero-based index into the SQL result columns.",
             "thresholdNote": "thresholds: [{ value, color }] with value 0..1; each color applies up to its value.",
+            "palettes": ["blue", "orange", "teal", "violet", "green", "pink", "red", "classic"],
+            "colorNote": "palette picks one of palettes (default blue); use the same one across a dashboard. Leave out colors, colorRange, barColor, lineColor and thresholds unless the user asks for specific ones: the defaults follow the DBX light or dark theme and stay distinct for color-blind readers.",
             "filterTypes": ["enum", "multi_enum", "date_range", "number_range", "text_contains"],
             "filterConfig": ["key", "label", "column", "type", "options", "defaultValue", "searchable", "dependsOn"],
             "filterNote": "multi_enum values are 'a,b', or a JSON array string when a value contains a comma. Ranges store <key>_from and <key>_to; their defaultValue is 'from..to'. Quote column names that contain spaces.",
@@ -87,7 +84,8 @@ pub fn read_resource(args: &Value) -> Value {
                 "View mode compacts vertically, so gaps in y are wasted space — stack panels in reading order.",
                 "Call set_panel_layout right after each add_panel to pin position and size.",
                 "Do NOT call add_panel in parallel: concurrent writes to ui-storage.json corrupt the file. Call tools sequentially and verify with get_dashboard.",
-                "Bind data with targetConnection (connection NAME) plus database; connectionId from MCP is always the plugin connection and cannot select a DB.",
+                "Every chart reads through a BITools connection, which holds the DBX connection and the database: call bitools_get_settings and pass a name from biConnections as targetConnection. A DBX connection name or a database is refused.",
+                "If none fits, create one with bitools_save_connection (name, dbxConnection = DBX connection name, database). To move a dashboard to another database, change the BITools connection, not the panels.",
                 "Add a text panel as the first row to explain the dashboard: its purpose, data source, refresh cadence and how to read the filters. Use chartType 'text' with config.content, config.level (p/h1..h6), config.align and config.valign. Text panels need no SQL or connection."
             ],
             "recipe": [
@@ -156,24 +154,24 @@ pub fn get_prompt(args: &Value) -> Value {
         "dashboard-summary" => {
             let id = arguments.get("dashboardId").and_then(Value::as_str).unwrap_or("");
             format!(
-                "Read the BITools resource bitools://dashboard/{id} and summarize: the dashboard goal, each panel's chart type and SQL, and any suspicious configuration. Suggest concrete improvements."
+                "Read the BITools resource bitools://dashboard/{id} and summarize: the dashboard goal, each panel's chart type and SQL, and any suspicious configuration. Compare each panel's targetConnection with biConnections in bitools_get_settings, and list the panels that are still linked directly to DBX (text panels need no connection); the user can move them with Convert on the Connections page. Point out charts whose palette differs from the rest. Suggest concrete improvements."
             )
         }
         "panel-insight" => {
             let id = arguments.get("dashboardId").and_then(Value::as_str).unwrap_or("");
             let panel = arguments.get("panelId").and_then(Value::as_str).unwrap_or("");
             format!(
-                "In dashboard {id}, inspect panel {panel}. Explain what its SQL measures, whether the chart config fits the result columns, and propose a better chart type or filter."
+                "In dashboard {id}, inspect panel {panel}. Explain what its SQL measures, whether the chart config fits the result columns, and propose a better chart type or filter. Check in bitools_get_settings that its targetConnection names a BITools connection; if not, the panel is still linked directly to DBX, and the user can move it with Convert on the Connections page. See bitools://chart-config for the config keys and palettes."
             )
         }
         "build-dashboard" => {
             let goal = arguments.get("goal").and_then(Value::as_str).unwrap_or("");
             format!(
-                "Design a BITools dashboard for this goal: {goal}. FIRST read bitools://layout-guide and follow its 12-column recipe exactly, including a first-row text panel that explains the dashboard's purpose, data source, refresh cadence and filters. List metrics and dimensions, then call bitools_create_dashboard and bitools_add_panel sequentially (never in parallel) and pin every panel with bitools_set_panel_layout. Use read-only SQL, and bind data with targetConnection (connection name) + database."
+                "Design a BITools dashboard for this goal: {goal}. FIRST read bitools://layout-guide and follow its 12-column recipe exactly, including a first-row text panel that explains the dashboard's purpose, data source, refresh cadence and filters. List metrics and dimensions, then call bitools_create_dashboard and bitools_add_panel sequentially (never in parallel) and pin every panel with bitools_set_panel_layout. Use read-only SQL, and bind every panel with targetConnection set to a BITools connection: pick one from bitools_get_settings, or create it with bitools_save_connection. Before setting any config, read bitools://chart-config: use one palette for the whole dashboard and leave the individual color keys out unless the user asks for specific colors."
             )
         }
         "layout-guide" => (
-            "Read bitools://layout-guide before creating any panels. Use its 12-column grid, set x/y/w/h for every panel with bitools_set_panel_layout, keep x + w <= 12, avoid gaps, and never call add_panel in parallel — sequential calls prevent ui-storage.json corruption. Put a chartType 'text' panel in the first row to explain what the dashboard shows, where the data comes from, how often it refreshes and how to use the filters; text panels need no SQL or connection."
+            "Read bitools://layout-guide before creating any panels. Use its 12-column grid, set x/y/w/h for every panel with bitools_set_panel_layout, keep x + w <= 12, avoid gaps, and never call add_panel in parallel — sequential calls prevent ui-storage.json corruption. Put a chartType 'text' panel in the first row to explain what the dashboard shows, where the data comes from, how often it refreshes and how to use the filters; text panels need no SQL or connection. Every other panel needs targetConnection set to a BITools connection: pick one from bitools_get_settings, or create it with bitools_save_connection."
         ).to_string(),
         "filter-guide" => (
             "Explain BITools filter types (enum, multi_enum, date_range, number_range, text_contains). \
@@ -219,6 +217,11 @@ mod tests {
     }
 
     #[test]
+    fn settings_resource_lists_connections() {
+        assert!(payload(&read_resource(&json!({ "uri": SETTINGS_URI })))["biConnections"].is_array());
+    }
+
+    #[test]
     fn chart_config_lists_keys_for_every_chart_type() {
         let config = payload(&read_resource(&json!({ "uri": CONFIG_URI })));
         for chart_type in CHART_TYPES {
@@ -237,6 +240,22 @@ mod tests {
     }
 
     #[test]
+    fn prompts_cover_connections_and_palettes() {
+        let text = |name: &str| {
+            let arguments = json!({ "dashboardId": "d1", "panelId": "p1", "goal": "Sales" });
+            payload(&get_prompt(&json!({ "name": name, "arguments": arguments })))
+                .pointer("/messages/0/content/text").and_then(Value::as_str).unwrap().to_string()
+        };
+        for name in ["build-dashboard", "layout-guide", "dashboard-summary", "panel-insight"] {
+            assert!(text(name).contains("bitools_get_settings"), "{name}");
+        }
+        for name in ["build-dashboard", "dashboard-summary", "panel-insight"] {
+            assert!(text(name).contains("palette"), "{name}");
+        }
+        assert!(text("panel-insight").contains("inspect panel p1"));
+    }
+
+    #[test]
     fn build_dashboard_prompt_points_to_layout_guide() {
         let prompt = payload(&get_prompt(&json!({
             "name": "build-dashboard",
@@ -245,5 +264,6 @@ mod tests {
         let text = prompt.pointer("/messages/0/content/text").and_then(Value::as_str).unwrap_or("");
         assert!(text.contains("bitools://layout-guide"));
         assert!(text.contains("sequentially"));
+        assert!(text.contains("bitools_save_connection"));
     }
 }

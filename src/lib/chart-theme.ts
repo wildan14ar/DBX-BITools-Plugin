@@ -1,3 +1,7 @@
+import { useEffect, useState } from "react";
+import { DARK_COLORS, LIGHT_COLORS } from "./chart-colors";
+import type { ChartColors } from "./chart-colors";
+
 type Rgb = [number, number, number];
 
 /** Resolves any CSS color, including var() and oklch(), to RGB for the canvas renderer. */
@@ -17,6 +21,28 @@ function resolveColor(value: string): Rgb {
 
 const css = ([r, g, b]: Rgb) => `rgb(${r}, ${g}, ${b})`;
 
+const isDark = ([r, g, b]: Rgb) => 0.299 * r + 0.587 * g + 0.114 * b < 128;
+
+function readColors(): ChartColors {
+  const card = resolveColor("var(--color-card, #ffffff)");
+  return {
+    ...(isDark(card) ? DARK_COLORS : LIGHT_COLORS),
+    surface: css(card),
+    muted: css(resolveColor("var(--color-muted-foreground, #6b7280)")),
+  };
+}
+
+/** The data colors for the active DBX theme. */
+export function useChartColors(): ChartColors {
+  const [colors, setColors] = useState(readColors);
+  useEffect(() => onThemeChange(() => {
+    const next = readColors();
+    // Keep the object when nothing changed, so charts are not redrawn.
+    setColors((prev) => prev.surface === next.surface && prev.muted === next.muted ? prev : next);
+  }), []);
+  return colors;
+}
+
 /** ECharts theme built from the DBX design tokens that are active right now. */
 export function chartTheme(): Record<string, unknown> {
   const text = css(resolveColor("var(--color-foreground, #262d3d)"));
@@ -31,10 +57,13 @@ export function chartTheme(): Record<string, unknown> {
     splitLine: { lineStyle: { color: border } },
   };
   return {
-    darkMode: 0.299 * card[0] + 0.587 * card[1] + 0.114 * card[2] < 128,
+    darkMode: isDark(card),
     textStyle: { color: text },
     categoryAxis: { ...axis, splitLine: { show: false } },
     valueAxis: axis,
+    line: { symbol: "circle", symbolSize: 6 },
+    pie: { label: { color: text, textBorderWidth: 0 } },
+    funnel: { label: { color: text, textBorderWidth: 0 } },
     legend: { textStyle: { color: text } },
     visualMap: { textStyle: { color: muted } },
     gauge: { axisLabel: { color: muted }, detail: { color: text } },

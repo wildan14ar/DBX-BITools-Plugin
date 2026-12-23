@@ -5,11 +5,14 @@ import { GridLayout, useContainerWidth } from "react-grid-layout";
 import { toast, Toaster } from "sonner";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
+import ConnectionMapPage from "./components/ConnectionMapPage";
+import ConnectionsPage from "./components/ConnectionsPage";
 import Inspector from "./components/Inspector";
 import { BrandIcon, SidebarIcon } from "./components/icons";
 import PanelCard from "./components/PanelCard";
 import type { PanelActions } from "./components/PanelCard";
 import RefreshMenu from "./components/RefreshMenu";
+import ResizablePane from "./components/ResizablePane";
 import Sidebar from "./components/Sidebar";
 import { useDashboardWorkspace } from "./hooks/useDashboardWorkspace";
 import { prepareChartsForExport } from "./lib/chart-registry";
@@ -25,6 +28,9 @@ export default function App() {
   const [gridWidth, setGridWidth] = useState(0);
   const [exporting, setExporting] = useState(false);
 
+  /** The dashboard on screen; the connection pages take its place. */
+  const shownDashboard = w.mapping || w.connectionPage ? null : w.activeDashboard;
+
   useEffect(() => {
     const node = containerRef.current;
     if (!node) return;
@@ -32,7 +38,7 @@ export default function App() {
     observer.observe(node);
     setGridWidth(node.getBoundingClientRect().width);
     return () => observer.disconnect();
-  }, [containerRef, w.activeDashboard]);
+  }, [containerRef, shownDashboard]);
 
   const activePanels = w.activeDashboard?.panels ?? [];
   const inspectorPanel = w.editorTarget === "none" ? null : w.selectedPanel;
@@ -177,9 +183,11 @@ export default function App() {
           onExportDashboard={handleExportDashboard}
         onAddPanel={w.addPanelFromMenu}
         onImportBackup={handleImport}
+        connectionsOpen={!!w.connectionPage}
+        onOpenConnections={() => void w.openConnections()}
         folders={w.folders}
         dashboards={w.dashboards}
-        activeDashboardId={w.activeDashboardId}
+        activeDashboardId={shownDashboard?.id ?? ""}
         draggedFolderId={w.draggedFolderId}
         draggedDashboardId={w.draggedDashboardId}
         folderDropId={w.folderDropId}
@@ -205,6 +213,30 @@ export default function App() {
         onRootDrop={w.dropOnRoot}
       />
 
+      {w.mapping ? (
+        <ConnectionMapPage
+          mode={w.mapping.mode}
+          sources={w.mapping.sources}
+          connections={w.connections}
+          databaseOptions={w.databaseOptions}
+          onLoadDatabases={(id) => void w.loadDatabases(id)}
+          onReload={async () => { await w.reloadConnections(); }}
+          onToggleSidebar={w.toggleSidebar}
+          onCancel={w.closePages}
+          onApply={w.applyMapping}
+        />
+      ) : w.connectionPage ? (
+        <ConnectionsPage
+          biConnections={w.biConnections}
+          sources={w.connectionRows}
+          connections={w.connections}
+          databaseOptions={w.databaseOptions}
+          onLoadDatabases={(id) => void w.loadDatabases(id)}
+          onReload={async () => { await w.reloadConnections(); }}
+          onToggleSidebar={w.toggleSidebar}
+          onSave={w.saveConnections}
+        />
+      ) : (
       <div className="workspace">
         <header className="topbar">
           <button
@@ -320,25 +352,27 @@ export default function App() {
           </main>
 
           {w.activeDashboard && w.editing && (
-            <Inspector
-              selectedPanel={inspectorPanel}
-              connections={w.connections}
-              columns={w.selectedColumns}
-              databaseOptions={inspectorPanel ? (w.databaseOptions[inspectorPanel.connectionId] ?? []) : []}
-              result={inspectorPanel ? w.results[inspectorPanel.id] : undefined}
-              filterValues={w.activeFilterValues}
-              defaultConnectionId={w.defaultConnection}
-              onDefaultConnectionChange={w.setDefaultQueryConnection}
-              onFilterValueChange={w.setFilterValue}
-              onRefreshDatabases={w.refreshDatabases}
-              onSavePanel={w.savePanelEdit}
-              onRunPreview={w.runPanel}
-              onCreatePanel={w.createPanelFrom}
-              onPatch={w.patchSelected}
-            />
+            <ResizablePane label="chart config">
+              <Inspector
+                selectedPanel={inspectorPanel}
+                connections={w.connections}
+                biConnections={w.biConnections}
+                columns={w.selectedColumns}
+                result={inspectorPanel ? w.results[inspectorPanel.id] : undefined}
+                filterValues={w.activeFilterValues}
+                onFilterValueChange={w.setFilterValue}
+                onOpenConnections={() => void w.openConnections()}
+                onSavePanel={w.savePanelEdit}
+                onRunPreview={w.runPanel}
+                onCreatePanel={w.createPanelFrom}
+                onPatch={w.patchSelected}
+                onPaletteForAll={w.setPaletteForAll}
+              />
+            </ResizablePane>
           )}
           </div>
         </div>
+      )}
       </div>
     </div>
   );

@@ -3,7 +3,7 @@
   <h1>BITools</h1>
   <p><strong>Business Intelligence dashboards built inside DBX — powered by your existing connections.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.20.66-blue.svg" alt="version" />
+    <img src="https://img.shields.io/badge/version-0.20.67-blue.svg" alt="version" />
     <img src="https://img.shields.io/badge/license-Apache--2.0-green.svg" alt="license" />
     <img src="https://img.shields.io/badge/DBX-%3E%3D0.6-orange.svg" alt="DBX version" />
     <img src="https://img.shields.io/badge/stack-React%20%7C%20Rust-575fc9.svg" alt="stack" />
@@ -35,7 +35,8 @@ BITools is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds 
 - 📄 **Table pagination**: plain and pivot tables show 50 rows per page with `Prev`/`Next` controls; the page survives auto-refresh.
 - 🖼️ **Full-dashboard export**: topbar `PNG` or `PDF` (before `Edit`) captures the whole canvas; DBX's native save dialog lets you choose the local destination, with a browser download fallback. Per-panel image, XLSX and CSV downloads remain in the card menu.
 - ⚡ **Near-instant MCP sync**: workbench state is re-read every second, so tool writes show up without a manual reload.
-- 🤖 **28 MCP tools** for dashboards, panels, folders and settings via a Rust sidecar.
+- 🎨 **Color palettes** per chart or for a whole dashboard, matched to the DBX light and dark themes, plus custom colors.
+- 🤖 **29 MCP tools** for dashboards, panels, folders and settings via a Rust sidecar.
 
 ## 🧰 Stack
 
@@ -67,7 +68,7 @@ bun run build
 npx @dbx-app/plugin-cli package .
 ```
 
-Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.66-linux-x64.dbxp`.
+Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.67-linux-x64.dbxp`.
 
 To install locally:
 
@@ -102,13 +103,16 @@ State lives in `host.storage` under key `dashboard`, at `plugin-data/io.github.w
 
 - **Export:** card `⋮` → *Export dashboard*
 - **Import:** sidebar `+` → *Import Dashboard* (full backups replace the workspace; dashboard backups merge and keep your other filters and settings)
+- **BITools connections:** *Connections* at the bottom of the sidebar creates named connections that link to a DBX connection and database. Panels use the name, so after a move or restore you only change the link. *Edit* opens a row, which is saved or cancelled on its own. Existing panels can be converted there with *Convert*. Removing one leaves its panels on the DBX connection it linked to.
+- **Match connections:** DBX gives every connection a random ID, so a backup also records the name and type of the DBX connections it uses (never hosts or passwords). An import first shows a page where you choose the DBX connection for each one; the same ID or a unique matching name is preselected. A dashboard import reuses BITools connections you already have.
+- A panel whose connection no longer exists shows an error instead of querying another connection.
 
 ## 🤖 MCP Tools
 
 | Access | Tools |
 | --- | --- |
 | Read-only | `bitools_ping`, `bitools_connection_info`, `bitools_list_dashboards`, `bitools_get_dashboard`, `bitools_export_dashboard`, `bitools_list_folders`, `bitools_get_settings`, `bitools_list_resources`, `bitools_read_resource`, `bitools_list_prompts`, `bitools_get_prompt` |
-| Needs approval | `bitools_create_dashboard`, `bitools_rename_dashboard`, `bitools_delete_dashboard`, `bitools_add_panel`, `bitools_update_panel`, `bitools_delete_panel`, `bitools_set_panel_layout`, `bitools_reorder_panels`, `bitools_create_folder`, `bitools_rename_folder`, `bitools_delete_folder`, `bitools_move_dashboard`, `bitools_set_filter_value`, `bitools_set_filter_values`, `bitools_clear_filters`, `bitools_set_refresh_interval`, `bitools_set_folder_collapsed` |
+| Needs approval | `bitools_create_dashboard`, `bitools_rename_dashboard`, `bitools_delete_dashboard`, `bitools_add_panel`, `bitools_update_panel`, `bitools_delete_panel`, `bitools_set_panel_layout`, `bitools_reorder_panels`, `bitools_create_folder`, `bitools_rename_folder`, `bitools_delete_folder`, `bitools_move_dashboard`, `bitools_save_connection`, `bitools_set_filter_value`, `bitools_set_filter_values`, `bitools_clear_filters`, `bitools_set_refresh_interval`, `bitools_set_folder_collapsed` |
 
 Enable **Plugin Center → Installed → Built-in AI tools**, create and open a **BITools** connection, attach it to the conversation, and enable the plugin toolset in **Settings → MCP → Capabilities**.
 
@@ -118,7 +122,7 @@ On the external `dbx-mcp` server the tools are named `dbx_bitools__<tool>`. They
 
 Write tools stay hidden until they are approved in **Settings → MCP → Capabilities → BITools → Review**. Raising the access ceiling alone is not enough; `approvedTools` must contain them. The BITools connection must be open and attached to the conversation.
 
-`connectionId` is a DBX *host-bound argument*: MCP cannot choose a database connection for a panel — the host always injects the bound plugin connection. To target a specific DB, pass `targetConnection` with the connection **name** (for example `Warehouse`) to `add_panel` / `update_panel`, plus `database` for the schema. The workbench resolves the name to the saved connection at load and query time; without it, panels fall back to the default query connection. You can also change the connection and database in the Inspector — the database list reloads as soon as the connection changes.
+Every chart reads through a **BITools connection**, which holds the DBX connection and the database. `add_panel` and `update_panel` take its name as `targetConnection` and refuse anything else; `bitools_get_settings` lists the names. `bitools_save_connection` creates, relinks or renames one; it takes the DBX connection name, which the workbench links the next time it reads the change. In the Inspector, too, a chart can only choose a BITools connection. Older charts linked directly to DBX keep working until they are converted.
 
 Tool writes change plugin storage directly. The workbench polls storage every second, so the sidebar updates without a manual reload. Polling is skipped while Edit mode is active; saving then merges both sides, and your edit wins when the same value changed in both. Panels created by `add_panel` use the same complete config defaults as the workbench, and `add_panel` accepts a `config` object to set chart options (table mode, axes, pivot columns, title styling, etc.). Older/incomplete panel configs are filled from those defaults when the workbench loads.
 
@@ -126,8 +130,8 @@ Tool writes change plugin storage directly. The workbench polls storage every se
 
 DBX's plugin MCP bridge currently exposes only tools (`mcp/tools` + `mcp/call`), so resources and prompts are provided as read-only tools rather than MCP `resources/*` / `prompts/*` methods:
 
-- `bitools_list_resources` / `bitools_read_resource` — saved dashboards as `bitools://dashboard/<id>`, plus `bitools://settings` and `bitools://chart-config`.
-- `bitools_list_prompts` / `bitools_get_prompt` — reusable templates: `dashboard-summary`, `panel-insight`, `build-dashboard`, `filter-guide`.
+- `bitools_list_resources` / `bitools_read_resource` — saved dashboards as `bitools://dashboard/<id>`, plus `bitools://settings` (including the BITools connections), `bitools://chart-config` (including the palettes) and `bitools://layout-guide`.
+- `bitools_list_prompts` / `bitools_get_prompt` — reusable templates: `dashboard-summary`, `panel-insight`, `build-dashboard`, `filter-guide`, `layout-guide`.
 
 The `chartType` enum in `add_panel`/`update_panel` now includes all 17 chart types.
 

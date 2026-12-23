@@ -1,5 +1,6 @@
 use serde_json::{json, Value};
 
+pub mod connection;
 pub mod dashboard;
 pub mod folder;
 pub mod mcp;
@@ -42,27 +43,23 @@ pub fn mcp_tools() -> Value {
                 json!({ "dashboardId": { "type": "string" }, "title": { "type": "string" } }), json!(["dashboardId", "title"])),
             write("bitools_delete_dashboard", "Delete a dashboard and all its panels.",
                 json!({ "dashboardId": { "type": "string" } }), json!(["dashboardId"])),
-            write("bitools_add_panel", "Add a chart panel to a dashboard. Call sequentially, then set layout via bitools_set_panel_layout; see bitools://layout-guide.",
+            write("bitools_add_panel", "Add a chart panel to a dashboard. Every chart except text needs targetConnection, a BITools connection. Call sequentially, then set layout via bitools_set_panel_layout; see bitools://layout-guide.",
                 json!({
                     "dashboardId": { "type": "string" },
                     "chartType": { "type": "string", "enum": CHART_TYPES },
                     "title": { "type": "string" },
                     "sql": { "type": "string" },
-                    "connectionId": { "type": "string" },
-                    "database": { "type": "string" },
-                    "targetConnection": { "type": "string" },
+                    "targetConnection": { "type": "string", "description": "Name of a BITools connection (biConnections in bitools_get_settings). It includes the database." },
                     "config": { "type": "object" }
                 }), json!(["dashboardId", "chartType"])),
-            write("bitools_update_panel", "Update a panel title, SQL, chart type, connection or config.",
+            write("bitools_update_panel", "Update a panel title, SQL, chart type, connection or config. targetConnection must name a BITools connection.",
                 json!({
                     "dashboardId": { "type": "string" },
                     "panelId": { "type": "string" },
                     "title": { "type": "string" },
                     "sql": { "type": "string" },
                     "chartType": { "type": "string", "enum": CHART_TYPES },
-                    "connectionId": { "type": "string" },
-                    "database": { "type": "string" },
-                    "targetConnection": { "type": "string" },
+                    "targetConnection": { "type": "string", "description": "Name of a BITools connection (biConnections in bitools_get_settings). It includes the database." },
                     "config": { "type": "object" }
                 }), json!(["dashboardId", "panelId"])),
             write("bitools_delete_panel", "Delete one chart panel from a dashboard.",
@@ -87,7 +84,14 @@ pub fn mcp_tools() -> Value {
                 json!({ "folderId": { "type": "string" } }), json!(["folderId"])),
             write("bitools_move_dashboard", "Move a dashboard to a folder or the root.",
                 json!({ "dashboardId": { "type": "string" }, "folderId": { "type": "string" } }), json!(["dashboardId"])),
-            read("bitools_get_settings", "Read filter values, refresh interval and collapsed folders.", json!({}), json!([])),
+            read("bitools_get_settings", "Read filter values, refresh interval, collapsed folders and the BITools connections (biConnections) that targetConnection can name.", json!({}), json!([])),
+            write("bitools_save_connection", "Create a BITools connection, or change the one with this name: link it to a DBX connection (its name) and database, or rename it. Panels use it through targetConnection and follow every change.",
+                json!({
+                    "name": { "type": "string" },
+                    "dbxConnection": { "type": "string", "description": "Name of the DBX connection, or its id when several share the name. Required for a new connection." },
+                    "database": { "type": "string" },
+                    "newName": { "type": "string", "description": "Renames an existing connection and updates its panels." }
+                }), json!(["name"])),
             write("bitools_set_filter_value", "Set one filter value for a dashboard.",
                 json!({ "dashboardId": { "type": "string" }, "key": { "type": "string" }, "value": { "type": "string" } }), json!(["key", "value"])),
             write("bitools_set_filter_values", "Set several filter values for a dashboard at once.",
@@ -99,7 +103,7 @@ pub fn mcp_tools() -> Value {
             write("bitools_set_folder_collapsed", "Expand or collapse a folder in the sidebar.",
                 json!({ "folderId": { "type": "string" }, "collapsed": { "type": "boolean" } }),
                 json!(["folderId", "collapsed"])),
-            read("bitools_list_resources", "List BITools resources (dashboards, settings, chart config).", json!({}), json!([])),
+            read("bitools_list_resources", "List BITools resources (dashboards, settings, chart config, layout guide).", json!({}), json!([])),
             read("bitools_read_resource", "Read one BITools resource by URI.",
                 json!({ "uri": { "type": "string" } }), json!(["uri"])),
             read("bitools_list_prompts", "List reusable BITools prompt templates.", json!({}), json!([])),
@@ -144,6 +148,7 @@ pub fn call_tool(params: &Value) -> Value {
         "bitools_delete_folder" => folder::delete_folder(&arguments),
         "bitools_move_dashboard" => folder::move_dashboard(&arguments),
         "bitools_get_settings" => settings::get_settings(),
+        "bitools_save_connection" => connection::save_connection(&arguments),
         "bitools_set_filter_value" => settings::set_filter_value(&arguments),
         "bitools_set_filter_values" => settings::set_filter_values(&arguments),
         "bitools_clear_filters" => settings::clear_filters(&arguments),
@@ -165,7 +170,7 @@ mod tests {
     #[test]
     fn tool_catalog_has_unique_names_and_schemas() {
         let tools = mcp_tools().get("tools").and_then(Value::as_array).expect("tools array").clone();
-        assert_eq!(tools.len(), 28);
+        assert_eq!(tools.len(), 29);
         let mut names = HashSet::new();
         for tool in &tools {
             let name = tool.get("name").and_then(Value::as_str).expect("tool name");

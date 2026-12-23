@@ -29,3 +29,17 @@ export function showsLabels(type: ChartType, config: PanelConfig): boolean {
 export function showsLegend(type: ChartType, config: PanelConfig, seriesCount = 1): boolean {
   return config.legend ?? (type === "combo" || seriesCount > 1);
 }
+
+const COLOR_KEYS = ["colors", "colorScale", "colorRange", "barColor", "lineColor", "positiveColor", "negativeColor"] as const;
+
+/** True when a chart sets its own colors, which win over its palette. */
+export function hasOwnColors(type: ChartType, config: PanelConfig): boolean {
+  return COLOR_KEYS.some((key) => supportsConfig(type, key) && !!config[key]?.length);
+}
+
+/** Switches a chart to a palette, dropping the colors that would hide it. */
+export function withPalette(config: PanelConfig, palette: string): PanelConfig {
+  const next: PanelConfig = { ...config, palette };
+  for (const key of COLOR_KEYS) delete next[key];
+  return next;
+}

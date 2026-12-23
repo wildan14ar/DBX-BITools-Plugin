@@ -18,8 +18,10 @@ export default function KpiChart({ config, result }: { config: PanelConfig; resu
       setShown(0);
       return;
     }
-    const started = performance.now();
+    // Count from the first frame: its timestamp can be earlier than performance.now().
+    let started: number | null = null;
     const tick = (now: number) => {
+      started ??= now;
       const progress = Math.min(1, (now - started) / 600);
       const eased = 1 - Math.pow(1 - progress, 3);
       setShown(value * eased);

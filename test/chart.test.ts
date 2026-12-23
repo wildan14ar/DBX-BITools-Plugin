@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
+import { DARK_COLORS, LIGHT_COLORS, PALETTES, paletteColors } from "../src/lib/chart-colors";
 import { buildChartOption, pageSlice, resultColumns } from "../src/lib/chart";
-import { configForType } from "../src/lib/chart-config";
+import { configForType, hasOwnColors, withPalette } from "../src/lib/chart-config";
 import { CHART_TYPES, defaultConfig } from "../src/dashboard";
 import catalog from "../engine/src/chart-config.json";
 import type { ChartType, PanelConfig, QueryResult } from "../src/types";
@@ -160,4 +161,44 @@ test("the shared config catalog covers every type and its defaults", () => {
     const known = [...catalog.commonConfig, ...chartConfig[type]];
     expect(Object.keys(defaultConfig(type)).filter((key) => !known.includes(key)), type).toEqual([]);
   }
+});
+
+test("charts take their default colors from the active theme, config colors win", () => {
+  const dark = (type: ChartType, config: PanelConfig = {}) =>
+    JSON.stringify(buildChartOption(config, type, multi, DARK_COLORS));
+  for (const type of ["bar", "pie", "combo", "treemap", "waterfall", "histogram"] as const) {
+    expect(dark(type), type).toContain(DARK_COLORS.series[0]);
+    expect(dark(type), type).not.toContain(LIGHT_COLORS.series[0]);
+  }
+  expect(dark("heatmap")).toContain(JSON.stringify(DARK_COLORS.ramp));
+  expect(dark("treemap", { colors: ["#111111"] })).not.toContain(DARK_COLORS.series[0]);
+});
+
+test("a palette recolors charts in both themes until own colors are set", () => {
+  const option = (type: ChartType, config: PanelConfig, theme = LIGHT_COLORS) => JSON.stringify(buildChartOption(config, type, multi, theme));
+  for (const { id } of PALETTES) {
+    for (const theme of [LIGHT_COLORS, DARK_COLORS]) {
+      const colors = paletteColors(theme, id);
+      expect(new Set(colors.series).size, id).toBe(8);
+      expect(option("pie", { palette: id }, theme), id).toContain(JSON.stringify(colors.series));
+      expect(option("heatmap", { palette: id }, theme), id).toContain(JSON.stringify(colors.ramp));
+    }
+  }
+  expect(paletteColors(LIGHT_COLORS, "nope")).toEqual(LIGHT_COLORS);
+  expect(option("bar", { palette: "teal", colors: ["#111111"] })).toContain('"color":["#111111"]');
+  // "reset" stores an empty color, which means the palette again.
+  expect(option("combo", { barColor: "", lineColor: "" })).toBe(option("combo", {}));
+});
+
+test("choosing a palette replaces own colors and nothing else", () => {
+  const config = { xColumn: 1, colors: ["#111111"], barColor: "#222222", palette: "red" };
+  expect(hasOwnColors("bar", config)).toBe(true);
+  expect(hasOwnColors("heatmap", config)).toBe(false);
+  expect(withPalette(config, "teal")).toEqual({ xColumn: 1, palette: "teal" });
+  expect(configForType("pie", { palette: "teal" }).palette).toBe("teal");
+});
+
+test("agents are told about every palette", async () => {
+  const guide = await Bun.file(new URL("../engine/src/tools/mcp.rs", import.meta.url)).text();
+  expect(guide).toContain(`"palettes": ${JSON.stringify(PALETTES.map((item) => item.id)).replaceAll(",", ", ")}`);
 });

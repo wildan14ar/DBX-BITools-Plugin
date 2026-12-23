@@ -68,6 +68,8 @@ export interface PanelConfig {
   min?: number;
   max?: number;
   bins?: number;
+  /** Id from PALETTES; the color settings below win over it. */
+  palette?: string;
   colors?: string[];
   legend?: boolean;
   showLabels?: boolean;
@@ -149,6 +151,17 @@ export interface Folder {
   order: number;
 }
 
+/** A named connection inside BITools that points at a DBX connection and database. */
+export interface BiConnection {
+  id: string;
+  /** Panels refer to it by this name through `targetConnection`. */
+  name: string;
+  connectionId: string;
+  /** DBX connection name or id given by an MCP tool, until the workbench finds its connectionId. */
+  connectionName?: string;
+  database: string;
+}
+
 export interface PluginState {
   folders: Folder[];
   dashboards: Dashboard[];
@@ -157,6 +170,7 @@ export interface PluginState {
   collapsedFolderIds: string[];
   refreshIntervalMs: number;
   defaultQueryConnectionId?: string;
+  biConnections: BiConnection[];
 }
 
 export interface DbConnection {

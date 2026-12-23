@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { runLimited } from "../lib/async";
-import { findConnectionId } from "../lib/connections";
+import { missingConnectionMessage, resolveTarget } from "../lib/connections";
 import { applyFilters, renderSql } from "../lib/sql";
 import { queryResultSchema } from "../lib/validation";
-import type { Dashboard, DbConnection, Panel, PanelFilterDef, QueryResult } from "../types";
+import type { BiConnection, Dashboard, DbConnection, Panel, PanelFilterDef, QueryResult } from "../types";
 
 export const TRANSIENT_QUERY_ERROR = /error sending request|connection reset|timed? ?out|temporarily unavailable|fetch failed|ECONNRESET|ETIMEDOUT|\b50[234]\b/i;
 
@@ -17,7 +17,7 @@ interface PanelQueryOptions {
   activeDashboard: Dashboard | null;
   selectedPanel: Panel | null;
   connections: DbConnection[];
-  defaultConnection: string;
+  biConnections: BiConnection[];
   dashboardFilters: PanelFilterDef[];
   filterValues: Record<string, string>;
   refreshIntervalMs: number;
@@ -33,7 +33,7 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
 
 /** Runs panel queries: on load, when a panel's request changes, and on the refresh interval. */
 export function usePanelQueries({
-  ready, activeDashboard, selectedPanel, connections, defaultConnection,
+  ready, activeDashboard, selectedPanel, connections, biConnections,
   dashboardFilters, filterValues, refreshIntervalMs, setNotice,
 }: PanelQueryOptions) {
   const [results, setResults] = useState<Record<string, QueryResult>>({});
@@ -52,12 +52,12 @@ export function usePanelQueries({
   function requestFor(panel: Panel) {
     if (panel.chartType === "text") return null;
     const rendered = renderSql(panel.sql, filterValues);
-    const connectionId = findConnectionId(panel, connections, defaultConnection);
+    const { connectionId, database } = resolveTarget(panel, biConnections, connections);
     const connection = connections.find((item) => item.id === connectionId);
     const dialect = (connection?.dialect ?? connection?.dbType ?? "").toLowerCase();
     return {
       connectionId,
-      database: panel.database || undefined,
+      database: database || undefined,
       // Keep the filter panel's own result unfiltered so its dropdown options stay complete.
       sql: panel.chartType === "filter"
         ? rendered
@@ -85,7 +85,7 @@ export function usePanelQueries({
       return;
     }
     if (!request.connectionId) {
-      setErrors((prev) => ({ ...prev, [panel.id]: "Select an open DBX connection first." }));
+      setErrors((prev) => ({ ...prev, [panel.id]: missingConnectionMessage(panel, connections, biConnections) }));
       return;
     }
     setBusy((prev) => ({ ...prev, [panel.id]: true }));
@@ -151,15 +151,14 @@ export function usePanelQueries({
     return current.done;
   }
 
-  async function loadDatabases(connectionId: string, force = false) {
-    if (!connectionId || (!force && databaseCache.current[connectionId])) return;
+  async function loadDatabases(connectionId: string) {
+    if (!connectionId || databaseCache.current[connectionId]) return;
     const host = window.dbxPlugin;
     const conn = connections.find((item) => item.id === connectionId);
     if (!conn || !host.capabilities?.dataApi || !host.queryData) return;
     if (conn.connected === false) {
       const defaultDb = conn.database;
       if (defaultDb) setDatabaseOptions((prev) => ({ ...prev, [connectionId]: [defaultDb] }));
-      if (force) setNotice(`Connection "${conn.name}" is closed. Open it in DBX, then refresh databases.`);
       return;
     }
 
@@ -188,8 +187,7 @@ export function usePanelQueries({
           : result.rows.map((row) => String(row[0] ?? "")).filter(Boolean);
         names = [...new Set(names)];
       } catch {
-        // Keep the default database as a fallback and explain the real cause.
-        if (force) setNotice(`Could not query databases on "${conn.name}". Open it in DBX and grant data access, then retry.`);
+        // Keep the default database as the only suggestion.
       }
     }
     if (!names.length && conn.database) names = [conn.database];
@@ -199,22 +197,9 @@ export function usePanelQueries({
     }
   }
 
-  async function refreshDatabases(connectionId: string) {
-    await loadDatabases(connectionId, true);
-  }
-
-  useEffect(() => {
-    if (!ready || !selectedPanel) return;
-    const byName = selectedPanel.targetConnection
-      ? connections.find((conn) => conn.name.toLowerCase() === selectedPanel.targetConnection!.toLowerCase())
-      : undefined;
-    const id = byName?.id ?? selectedPanel.connectionId;
-    if (id) void loadDatabases(id);
-  }, [ready, selectedPanel?.connectionId, selectedPanel?.targetConnection, connections]);
-
   const requestsKey = useMemo(
     () => JSON.stringify((activeDashboard?.panels ?? []).map((panel) => [panel.id, requestFor(panel)])),
-    [activeDashboard, connections, defaultConnection, dashboardFilters, filterValues]
+    [activeDashboard, connections, biConnections, dashboardFilters, filterValues]
   );
 
   // Load everything when a dashboard opens, then only panels whose request changed.
@@ -241,5 +226,5 @@ export function usePanelQueries({
     return () => window.clearInterval(timer);
   }, [ready, activeDashboardId, refreshIntervalMs]);
 
-  return { results, errors, busy, databaseOptions, refreshDatabases, runPanel, runAll };
+  return { results, errors, busy, databaseOptions, loadDatabases, runPanel, runAll };
 }

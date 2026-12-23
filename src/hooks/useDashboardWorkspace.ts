@@ -7,11 +7,15 @@ import {
   removePanel,
   updatePanel,
 } from "../dashboard";
-import { createBackup, mergeBackup, parseBackup } from "../lib/backup";
+import type { ConnectionMapRequest } from "../components/ConnectionMapPage";
+import { createBackup, importSources, mergeBackup, parseBackup, prepareImport } from "../lib/backup";
 import { resultColumns } from "../lib/chart";
-import { resolveState } from "../lib/connections";
+import { supportsConfig, withPalette } from "../lib/chart-config";
+import type { ParsedBackup } from "../lib/backup";
+import { applyConnectionEdits, applyConnectionMap, connectionInfo, connectionSources, resolveState, usualConnection } from "../lib/connections";
+import type { BiConnectionEdit, ConnectionSource } from "../lib/connections";
 import { filterValueSchema } from "../lib/validation";
-import type { ChartType, Dashboard, DbConnection, Folder, Panel, PanelFilterDef, PluginState } from "../types";
+import type { BiConnection, ChartType, Dashboard, DbConnection, Folder, Panel, PanelFilterDef, PluginState } from "../types";
 import { usePanelQueries } from "./usePanelQueries";
 import { useSidebarDrag } from "./useSidebarDrag";
 import { useStorageSync } from "./useStorageSync";
@@ -27,6 +31,12 @@ export function useDashboardWorkspace() {
   const [defaultConnection, setDefaultConnection] = useState("");
   const [defaultQueryConnectionId, setDefaultQueryConnectionId] = useState("");
   const [connections, setConnections] = useState<DbConnection[]>([]);
+  const pluginConnectionIds = useRef<string[]>([]);
+  const [biConnections, setBiConnections] = useState<BiConnection[]>([]);
+  /** The backup waiting for its connections to be matched. */
+  const [mapping, setMapping] = useState<(ConnectionMapRequest & { backup: ParsedBackup }) | null>(null);
+  /** What the open Connections page lists. */
+  const [connectionPage, setConnectionPage] = useState(false);
   const [filterValues, setFilterValues] = useState<Record<string, Record<string, string>>>({});
   const [collapsedFolderIds, setCollapsedFolderIds] = useState<string[]>([]);
   const [refreshIntervalMs, setRefreshIntervalMs] = useState(30000);
@@ -58,8 +68,8 @@ export function useDashboardWorkspace() {
     return filters;
   }, [activeDashboard?.panels]);
   const selectedPanel = activeDashboard?.panels.find((panel) => panel.id === selectedPanelId) ?? null;
-  const { results, errors, busy, databaseOptions, refreshDatabases, runPanel, runAll } = usePanelQueries({
-    ready, activeDashboard, selectedPanel, connections, defaultConnection,
+  const { results, errors, busy, databaseOptions, loadDatabases, runPanel, runAll } = usePanelQueries({
+    ready, activeDashboard, selectedPanel, connections, biConnections,
     dashboardFilters, filterValues: activeFilterValues, refreshIntervalMs, setNotice,
   });
   const selectedColumns = useMemo(
@@ -70,14 +80,14 @@ export function useDashboardWorkspace() {
 
   const workspace = useMemo<PluginState>(() => ({
     folders, dashboards, activeDashboardId, filterValues, collapsedFolderIds, refreshIntervalMs,
-    defaultQueryConnectionId,
-  }), [folders, dashboards, activeDashboardId, filterValues, collapsedFolderIds, refreshIntervalMs, defaultQueryConnectionId]);
+    defaultQueryConnectionId, biConnections,
+  }), [folders, dashboards, activeDashboardId, filterValues, collapsedFolderIds, refreshIntervalMs, defaultQueryConnectionId, biConnections]);
 
   const sync = useStorageSync({
     ready,
     editing,
     current: workspace,
-    resolve: (saved) => resolveState(saved, connections, defaultConnection),
+    resolve: (saved) => resolveState(saved, connections, defaultConnection, pluginConnectionIds.current),
     apply: applyWorkspace,
     onExternalChange: showExternalChange,
     setNotice,
@@ -90,6 +100,7 @@ export function useDashboardWorkspace() {
     setCollapsedFolderIds(state.collapsedFolderIds);
     setRefreshIntervalMs(state.refreshIntervalMs);
     setActiveDashboardId(state.activeDashboardId);
+    setBiConnections(state.biConnections);
     setDefaultQueryConnectionId(state.defaultQueryConnectionId ?? "");
     setDefaultConnection((prev) => state.defaultQueryConnectionId || prev);
   }
@@ -111,6 +122,30 @@ export function useDashboardWorkspace() {
     }
   }
 
+  /** Lists the connections that can run SQL; plugin connections cannot. */
+  async function fetchConnections(): Promise<DbConnection[]> {
+    const host = window.dbxPlugin;
+    if (!host.capabilities?.connectionsApi || !host.getConnections) return [];
+    const all = await host.getConnections();
+    const isPlugin = (conn: DbConnection) => (conn.dbType ?? conn.dialect ?? "").toLowerCase() === "plugin";
+    const usable = all.filter((conn) => !isPlugin(conn));
+    const own = host.context?.connectionId;
+    pluginConnectionIds.current = all.filter(isPlugin).map((conn) => conn.id);
+    if (own && !usable.some((conn) => conn.id === own)) pluginConnectionIds.current.push(own);
+    return usable;
+  }
+
+  async function reloadConnections(): Promise<DbConnection[]> {
+    try {
+      const list = await fetchConnections();
+      setConnections(list);
+      return list;
+    } catch (error) {
+      setNotice(`Could not list connections: ${error instanceof Error ? error.message : String(error)}`);
+      return connections;
+    }
+  }
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -120,18 +155,13 @@ export function useDashboardWorkspace() {
 
       const saved = await sync.load();
 
-      let list: DbConnection[] = [];
-      if (host.capabilities?.connectionsApi && host.getConnections) {
-        list = (await host.getConnections()).filter(
-          (conn) => (conn.dbType ?? conn.dialect ?? "").toLowerCase() !== "plugin"
-        );
-      }
+      const list = await fetchConnections();
       const fromContext = host.context?.connectionId;
       const first =
         (fromContext && list.some((conn) => conn.id === fromContext) && fromContext) || list[0]?.id || "";
 
       if (cancelled) return;
-      const state = resolveState(saved, list, first);
+      const state = resolveState(saved, list, first, pluginConnectionIds.current);
       sync.markLoaded(saved, state);
       setDefaultConnection(first);
       applyWorkspace(state);
@@ -181,13 +211,16 @@ export function useDashboardWorkspace() {
     patchActive({ panels: updatePanel(activeDashboard.panels, selectedPanel.id, patch) });
   }
 
-  function toggleSidebar() { setSidebarOpen((value) => !value); }
-
-  function setDefaultQueryConnection(id: string) {
-    if (!connections.some((conn) => conn.id === id)) return;
-    setDefaultQueryConnectionId(id);
-    setDefaultConnection(id);
+  function setPaletteForAll(palette: string) {
+    if (!activeDashboard) return;
+    patchActive({
+      panels: activeDashboard.panels.map((panel) =>
+        supportsConfig(panel.chartType, "palette") ? { ...panel, config: withPalette(panel.config, palette) } : panel),
+    });
+    setNotice("Palette set for every chart. Save to keep it.");
   }
+
+  function toggleSidebar() { setSidebarOpen((value) => !value); }
 
   function selectPanel(id: string) {
     setSelectedPanelId(id);
@@ -251,15 +284,59 @@ export function useDashboardWorkspace() {
   }
 
   function exportData(dashboardId: string) {
-    return createBackup(workspace, dashboardId);
+    return createBackup(workspace, dashboardId, connections);
   }
 
   async function importData(text: string) {
-    const backup = parseBackup(text);
-    if (!backup) {
+    const parsed = parseBackup(text);
+    if (!parsed) {
       setNotice("Invalid backup file.");
       return false;
     }
+    const backup = prepareImport(workspace, parsed);
+    if (!backup.state.dashboards.length) {
+      setNotice("This dashboard already exists. Delete it first to import it again.");
+      return false;
+    }
+    await reloadConnections();
+    const sources = importSources(workspace, backup);
+    // Without queries there is nothing to match, but replacing everything still needs a yes.
+    if (!sources.length && backup.kind === "dashboard") return finishImport(backup);
+    setNotice("");
+    setConnectionPage(false);
+    setMapping({ mode: backup.kind, sources, backup });
+    return true;
+  }
+
+  async function applyMapping(choices: Record<string, string>, databases: Record<string, string>) {
+    if (!mapping) return;
+    const { backup } = mapping;
+    const state = applyConnectionMap(backup.state, backup.connections, choices, connections, databases);
+    if (await finishImport({ ...backup, state })) setMapping(null);
+  }
+
+  const connectionRows = useMemo(
+    () => connectionPage ? connectionSources({ ...workspace, defaultQueryConnectionId: undefined }, connections.map(connectionInfo)) : [],
+    [connectionPage, workspace, connections]
+  );
+
+  async function openConnections() {
+    // Opening it again must not discard what is being edited there.
+    if (connectionPage) return;
+    await reloadConnections();
+    setNotice("");
+    setMapping(null);
+    setConnectionPage(true);
+  }
+
+  function saveConnections(edits: BiConnectionEdit[], removedIds: string[], choices: Record<string, string>) {
+    const next = applyConnectionEdits(workspace, connections.map(connectionInfo), edits, removedIds, choices, connections);
+    setBiConnections(next.biConnections);
+    setDashboards(next.dashboards);
+    setNotice(editing ? "Connections updated. Save to keep them." : "Connections updated.");
+  }
+
+  async function finishImport(backup: ParsedBackup) {
     const full = backup.kind === "full";
     const next = mergeBackup(workspace, backup);
     try {
@@ -285,7 +362,14 @@ export function useDashboardWorkspace() {
     panelSnapshot.current = panel ? JSON.stringify(panel) : null;
   }
 
+  /** Leaves the connection pages without applying them. */
+  function closePages() {
+    setMapping(null);
+    setConnectionPage(false);
+  }
+
   function focusDashboard(id: string, panelId?: string) {
+    closePages();
     if (id !== activeDashboardId) {
       setEditing(false);
       editSnapshot.current = null;
@@ -355,14 +439,15 @@ export function useDashboardWorkspace() {
 
   function add(chartType: ChartType) {
     if (!editing || !activeDashboard) return;
-    const panels = addPanel(activeDashboard.panels, chartType, defaultConnection);
+    const panels = addPanel(activeDashboard.panels, chartType, usualConnection(activeDashboard.panels, biConnections));
     patchActive({ panels });
     setSelectedPanelId(panels[panels.length - 1].id);
   }
 
   function addPanelFromMenu() {
     if (!activeDashboard) return;
-    const panels = addPanel(activeDashboard.panels, "bar", defaultConnection);
+    closePages();
+    const panels = addPanel(activeDashboard.panels, "bar", usualConnection(activeDashboard.panels, biConnections));
     setDashboards((prev) => prev.map((dashboard) =>
       dashboard.id === activeDashboard.id ? { ...dashboard, panels } : dashboard
     ));
@@ -416,16 +501,18 @@ export function useDashboardWorkspace() {
     selectedPanelId, selectedPanel, selectedColumns, connections, results, errors, busy,
     sidebarOpen, toggleSidebar, lastCreated,
     editing, editorTarget, filterValues, activeFilterValues, collapsedFolderIds, refreshIntervalMs, setRefreshIntervalMs,
-    defaultConnection, setDefaultQueryConnection,
-    databaseOptions, refreshDatabases,
+    databaseOptions,
     notice, ...sidebarDrag,
     selectPanel, editPanel, focusDashboard, goHome, startEdit, cancelEdit, saveEdit,
     cancelPanelEdit, savePanelEdit,
     exportData, importData, addDashboard,
+    mapping, applyMapping, reloadConnections, 
+    biConnections, connectionPage, connectionRows, openConnections, saveConnections, closePages,
+    loadDatabases,
     addFolder, renameDashboard, deleteDashboard,
     renameFolder, deleteFolder, toggleFolder,
     add, addPanelFromMenu, createPanelFrom, removeSelected, removePanelById, setFilterValue, patchActive,
-    patchSelected, updateLayout,
+    patchSelected, setPaletteForAll, updateLayout,
     runPanel, runAll,
   };
 }

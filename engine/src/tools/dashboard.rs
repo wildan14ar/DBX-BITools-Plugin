@@ -58,6 +58,7 @@ pub fn export_dashboard(args: &Value) -> Value {
             "collapsedFolderIds": state.get("collapsedFolderIds").cloned().unwrap_or_else(|| json!([])),
             "refreshIntervalMs": state.get("refreshIntervalMs").cloned().unwrap_or_else(|| json!(30000)),
             "defaultQueryConnectionId": state.get("defaultQueryConnectionId").cloned(),
+            "biConnections": state.get("biConnections").cloned().unwrap_or_else(|| json!([])),
         })),
         None => tool_text(&format!("Dashboard not found: {id}"), true),
     }

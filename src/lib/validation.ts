@@ -14,6 +14,11 @@ export const backupSchema = z.object({
   collapsedFolderIds: z.array(z.string().max(120)).max(50).optional(),
   refreshIntervalMs: z.number().int().positive().optional(),
   defaultQueryConnectionId: z.string().max(120).optional(),
+  connections: z.array(z.object({
+    id: z.string().max(200),
+    name: z.string().max(200),
+    dialect: z.string().max(60).optional(),
+  })).max(500).optional().catch(undefined),
 }).passthrough();
 
 export const queryResultSchema = z.object({

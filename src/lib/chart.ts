@@ -1,10 +1,7 @@
+import { LIGHT_COLORS, paletteColors } from "./chart-colors";
+import type { ChartColors } from "./chart-colors";
 import { showsLabels, showsLegend } from "./chart-config";
 import type { Aggregation, ChartType, PanelConfig, QueryResult } from "../types";
-
-export const CHART_COLORS = [
-  "#5470c6", "#91cc75", "#fac858", "#ee6666",
-  "#73c0de", "#3ba272", "#fc8452", "#9a60b4",
-];
 
 export const TABLE_PAGE_SIZE = 50;
 
@@ -54,7 +51,6 @@ const BASE = {
   animationEasing: "cubicOut",
   animationDurationUpdate: 400,
   animationEasingUpdate: "cubicOut",
-  color: CHART_COLORS,
   title: { show: false },
 };
 const num = (value: unknown) => parseFloat(String(value ?? "")) || 0;
@@ -64,7 +60,7 @@ const animation = {
   animationDelayUpdate: (index: number) => index * 10,
 };
 
-const palette = (config: PanelConfig) => config.colors?.length ? config.colors : CHART_COLORS;
+const palette = (config: PanelConfig, colors: ChartColors) => config.colors?.length ? config.colors : colors.series;
 
 function ordered(config: PanelConfig, rows: unknown[][], valueIdx: number): unknown[][] {
   let result = rows;
@@ -100,7 +96,7 @@ function labels(config: PanelConfig, formatter?: string, show = config.showLabel
   return { show, fontSize: 9, ...(formatter ? { formatter } : {}) };
 }
 
-function lineBarOption(config: PanelConfig, chartType: ChartType, rows: unknown[][]) {
+function lineBarOption(config: PanelConfig, chartType: ChartType, rows: unknown[][], colors: ChartColors) {
   const xIdx = config.xColumn ?? 0;
   const yIdx = config.yColumn ?? 1;
   const seriesIdx = config.stacked ? config.seriesColumn : undefined;
@@ -111,6 +107,7 @@ function lineBarOption(config: PanelConfig, chartType: ChartType, rows: unknown[
   const type = isLine ? "line" : "bar";
   const horizontal = type === "bar" && config.barOrientation === "horizontal";
   const opacity = config.opacity ?? 1;
+  const barStyle = { borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0], opacity };
   const series = seriesIdx != null
     ? [...new Set(dataRows.map((row) => text(row[seriesIdx])))].sort().map((name) => ({
         name,
@@ -122,7 +119,7 @@ function lineBarOption(config: PanelConfig, chartType: ChartType, rows: unknown[
         ...animation,
         smooth: config.smooth ?? isLine,
         areaStyle: isLine || config.lineFill ? { opacity: config.areaOpacity ?? 0.3 } : undefined,
-        itemStyle: type === "bar" ? { borderRadius: [4, 4, 0, 0], opacity } : { opacity },
+        itemStyle: type === "bar" ? { ...barStyle, borderColor: colors.surface, borderWidth: 1 } : { opacity },
         label: labels(config),
       }))
     : [{
@@ -131,13 +128,13 @@ function lineBarOption(config: PanelConfig, chartType: ChartType, rows: unknown[
         ...animation,
         smooth: config.smooth ?? isLine,
         areaStyle: chartType === "area" || config.lineFill ? { opacity: config.areaOpacity ?? 0.3 } : undefined,
-        itemStyle: type === "bar" ? { borderRadius: [4, 4, 0, 0], opacity } : { opacity },
+        itemStyle: type === "bar" ? barStyle : { opacity },
         label: labels(config),
       }];
 
   return {
     ...BASE,
-    color: palette(config),
+    color: palette(config, colors),
     tooltip: { trigger: "axis" },
     legend: { show: showsLegend(chartType, config, series.length), top: 0, textStyle: { fontSize: 9 } },
     grid: horizontal
@@ -153,7 +150,7 @@ function lineBarOption(config: PanelConfig, chartType: ChartType, rows: unknown[
   };
 }
 
-function comboOption(config: PanelConfig, rows: unknown[][]) {
+function comboOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
   const xIdx = config.xColumn ?? 0;
   const barIdx = config.barColumn ?? 1;
   const lineIdx = config.lineColumn ?? 2;
@@ -161,7 +158,7 @@ function comboOption(config: PanelConfig, rows: unknown[][]) {
   const secondary = config.secondaryAxis !== false;
   return {
     ...BASE,
-    color: [config.barColor ?? CHART_COLORS[0], config.lineColor ?? CHART_COLORS[2], ...CHART_COLORS],
+    color: [config.barColor || colors.series[0], config.lineColor || colors.series[1]],
     tooltip: { trigger: "axis" },
     legend: { show: showsLegend("combo", config), top: 0, textStyle: { fontSize: 9 } },
     grid: { left: 30, right: 30, top: 20, bottom: 30 },
@@ -183,7 +180,7 @@ function comboOption(config: PanelConfig, rows: unknown[][]) {
   };
 }
 
-function scatterOption(config: PanelConfig, rows: unknown[][]) {
+function scatterOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
   const xIdx = config.xColumn ?? 0;
   const yIdx = config.yColumn ?? 1;
   const sizeIdx = config.sizeColumn != null && config.sizeColumn >= 0 ? config.sizeColumn : undefined;
@@ -218,7 +215,7 @@ function scatterOption(config: PanelConfig, rows: unknown[][]) {
   }
   return {
     ...BASE,
-    color: config.colorScale?.length ? config.colorScale : palette(config),
+    color: config.colorScale?.length ? config.colorScale : palette(config, colors),
     tooltip: { trigger: "item" },
     legend: { show: showsLegend("scatter", config, series.length), top: 0, textStyle: { fontSize: 9 } },
     grid: { left: 30, right: 10, top: 20, bottom: 30 },
@@ -236,16 +233,16 @@ function colorStops(config: PanelConfig): Array<{ value: number; color: string }
   return last.value < 1 ? [...stops, { value: 1, color: last.color }] : stops;
 }
 
-function gaugeOption(config: PanelConfig, rows: unknown[][]) {
+function gaugeOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
   const valueIdx = config.valueColumn ?? 0;
   const value = num(rows[0]?.[valueIdx]);
   const precision = config.precision ?? 0;
   const unit = config.unit ?? "";
   const thresholds = colorStops(config)
-    ?? [{ value: 0.6, color: "#ee6666" }, { value: 0.8, color: "#fac858" }, { value: 1, color: "#91cc75" }];
+    ?? [{ value: 0.6, color: colors.critical }, { value: 0.8, color: colors.warning }, { value: 1, color: colors.good }];
   return {
     ...BASE,
-    color: palette(config),
+    color: palette(config, colors),
     series: [{
       type: "gauge",
       min: config.min ?? 0,
@@ -253,7 +250,7 @@ function gaugeOption(config: PanelConfig, rows: unknown[][]) {
       startAngle: 210,
       endAngle: -30,
       axisLine: { lineStyle: { width: 10, color: thresholds.map((item) => [item.value, item.color]) } },
-      pointer: { show: config.showPointer ?? true, width: 4 },
+      pointer: { show: config.showPointer ?? true, width: 4, itemStyle: { color: colors.series[0] } },
       axisLabel: { fontSize: 8 },
       detail: { formatter: (n: number) => `${Number(n).toFixed(precision)}${unit}`, fontSize: 18, offsetCenter: [0, "60%"] },
       data: [{ value, name: "" }],
@@ -261,7 +258,7 @@ function gaugeOption(config: PanelConfig, rows: unknown[][]) {
   };
 }
 
-function funnelOption(config: PanelConfig, rows: unknown[][]) {
+function funnelOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
   const xIdx = config.xColumn ?? 0;
   const yIdx = config.yColumn ?? 1;
   const dataRows = ordered(config, rows, yIdx);
@@ -270,38 +267,39 @@ function funnelOption(config: PanelConfig, rows: unknown[][]) {
   const formatter = config.labelMode === "value" ? "{c}" : config.labelMode === "percent" ? "{d}%" : "{b}";
   return {
     ...BASE,
-    color: palette(config),
+    color: palette(config, colors),
     tooltip: { trigger: "item" },
     legend: { show: config.legend ?? false, top: 0, textStyle: { fontSize: 9 } },
     series: [{
-      type: "funnel", left: "10%", width: "80%", gap: config.gap ?? 0,
-      label: labels(config, formatter, showsLabels("funnel", config)), itemStyle: { opacity: config.opacity ?? 1 }, data,
+      type: "funnel", left: "5%", width: "65%", top: config.legend ? 24 : 8, bottom: 8, gap: config.gap ?? 0,
+      label: labels(config, formatter, showsLabels("funnel", config)), itemStyle: { borderColor: colors.surface, borderWidth: 1, opacity: config.opacity ?? 1 }, data,
     }],
   };
 }
 
-function treemapOption(config: PanelConfig, rows: unknown[][]) {
+function treemapOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
   const xIdx = config.xColumn ?? 0;
   const yIdx = config.yColumn ?? 1;
   const dataRows = ordered(config, rows, yIdx);
-  const colors = palette(config);
-  const levels = Math.max(1, Math.min(5, Number(config.levels) || 2));
+  const tiles = palette(config, colors);
   return {
     ...BASE,
-    color: colors,
+    color: tiles,
     tooltip: { trigger: "item" },
     series: [{
       type: "treemap",
       roam: config.roam ?? false,
       breadcrumb: { show: config.breadcrumb ?? false },
       label: labels(config, undefined, showsLabels("treemap", config)),
-      levels: Array.from({ length: levels }, (_, i) => ({ itemStyle: { color: colors[i % colors.length], borderWidth: 1 } })),
-      data: dataRows.map((row) => ({ name: text(row[xIdx]), value: num(row[yIdx]) })),
+      itemStyle: { borderColor: colors.surface, borderWidth: 0, gapWidth: 2 },
+      data: dataRows.map((row, i) => ({
+        name: text(row[xIdx]), value: num(row[yIdx]), itemStyle: { color: tiles[i % tiles.length] },
+      })),
     }],
   };
 }
 
-function waterfallOption(config: PanelConfig, rows: unknown[][]) {
+function waterfallOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
   const xIdx = config.xColumn ?? 0;
   const yIdx = config.yColumn ?? 1;
   const base: number[] = [];
@@ -316,8 +314,8 @@ function waterfallOption(config: PanelConfig, rows: unknown[][]) {
   const categories = rows.map((row) => text(row[xIdx]));
   if (config.showTotal) { categories.push("Total"); base.push(0); values.push(cumulative); }
   const colorFor = (value: number) => value >= 0
-    ? (config.positiveColor ?? CHART_COLORS[0])
-    : (config.negativeColor ?? CHART_COLORS[3]);
+    ? (config.positiveColor || colors.series[0])
+    : (config.negativeColor || colors.critical);
   return {
     ...BASE,
     tooltip: { trigger: "axis" },
@@ -339,7 +337,7 @@ function waterfallOption(config: PanelConfig, rows: unknown[][]) {
   };
 }
 
-function heatmapOption(config: PanelConfig, rows: unknown[][]) {
+function heatmapOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
   const xIdx = config.xColumn ?? 0;
   const yIdx = config.yColumn ?? 1;
   const valueIdx = config.valueColumn ?? 2;
@@ -349,24 +347,24 @@ function heatmapOption(config: PanelConfig, rows: unknown[][]) {
   return {
     ...BASE,
     tooltip: { position: "top" },
-    grid: { left: 60, right: 10, top: 6, bottom: 50 },
+    grid: { left: 60, right: 10, top: 6, bottom: 62 },
     xAxis: axisTitle({ type: "category", data: xCats, axisLabel: { fontSize: 9 } }, config.axisTitleX),
     yAxis: axisTitle({ type: "category", data: yCats, axisLabel: { fontSize: 9 } }, config.axisTitleY),
     visualMap: {
       min: config.min ?? Math.min(...values), max: config.max ?? Math.max(...values), calculable: true,
-      orient: "horizontal", left: "center", bottom: 0, textStyle: { fontSize: 8 },
-      inRange: { color: config.colorRange?.length ? config.colorRange : CHART_COLORS },
+      orient: "horizontal", left: "center", bottom: 0, itemWidth: 10, itemHeight: 120, textStyle: { fontSize: 8 },
+      inRange: { color: config.colorRange?.length ? config.colorRange : colors.ramp },
     },
     series: [{
       type: "heatmap",
       data: rows.map((row) => [xCats.indexOf(text(row[xIdx])), yCats.indexOf(text(row[yIdx])), num(row[valueIdx])]),
       label: { show: config.cellLabels ?? false, fontSize: 9 },
-      itemStyle: { opacity: config.opacity ?? 1 },
+      itemStyle: { borderColor: colors.surface, borderWidth: 1, opacity: config.opacity ?? 1 },
     }],
   };
 }
 
-function histogramOption(config: PanelConfig, rows: unknown[][]) {
+function histogramOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
   const valueIdx = config.valueColumn ?? 0;
   const bins = Math.max(2, Math.min(50, Number(config.bins) || 10));
   const values = rows.map((row) => num(row[valueIdx]));
@@ -386,11 +384,11 @@ function histogramOption(config: PanelConfig, rows: unknown[][]) {
     grid: { left: 30, right: 10, top: 20, bottom: 30 },
     xAxis: axisTitle({ type: "category", data: counts.map((_, i) => `${Math.round((min + i * width) * 100) / 100}`), axisLabel: { fontSize: 9 } }, config.axisTitleX),
     yAxis: axisTitle({ type: "value", axisLabel: { fontSize: 9 } }, config.axisTitleY),
-    series: [{ type: "bar", data, itemStyle: { color: config.colorRange?.[0] ?? CHART_COLORS[0], opacity: config.opacity ?? 1 }, label: labels(config), ...animation }],
+    series: [{ type: "bar", data, itemStyle: { color: config.colorRange?.[0] || colors.series[0], opacity: config.opacity ?? 1 }, label: labels(config), ...animation }],
   };
 }
 
-function progressOption(config: PanelConfig, rows: unknown[][]) {
+function progressOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
   const valueIdx = config.valueColumn ?? 0;
   const targetIdx = config.targetColumn ?? 1;
   const value = num(rows[0]?.[valueIdx]);
@@ -399,11 +397,11 @@ function progressOption(config: PanelConfig, rows: unknown[][]) {
   const max = config.max || Math.max(value, target, 100);
   const ratio = max ? value / max : 0;
   const stops = colorStops(config);
-  const color = (stops?.find((item) => ratio <= item.value) ?? stops?.at(-1))?.color ?? (ratio >= 0.8 ? CHART_COLORS[1] : ratio >= 0.5 ? CHART_COLORS[2] : CHART_COLORS[3]);
+  const color = (stops?.find((item) => ratio <= item.value) ?? stops?.at(-1))?.color ?? (ratio >= 0.8 ? colors.good : ratio >= 0.5 ? colors.warning : colors.critical);
   return {
     ...BASE,
     tooltip: { trigger: "axis" },
-    grid: { left: 10, right: 20, top: 6, bottom: 6 },
+    grid: { left: 10, right: 20, top: hasTarget ? 20 : 6, bottom: 6 },
     xAxis: axisTitle({ type: "value", min: 0, max, axisLabel: { fontSize: 9 } }, config.axisTitleX),
     yAxis: { type: "category", data: ["Progress"], axisLabel: { fontSize: 9 } },
     series: [{
@@ -414,7 +412,8 @@ function progressOption(config: PanelConfig, rows: unknown[][]) {
       label: labels(config, config.showPercent ? `${Math.round(ratio * 100)}%` : undefined, config.showLabels || config.showPercent),
       markLine: hasTarget ? {
         symbol: "none",
-        label: { formatter: config.targetLabel ?? `Target ${target}`, fontSize: 9 },
+        lineStyle: { color: colors.muted, width: 1.5 },
+        label: { color: colors.muted, formatter: config.targetLabel ?? `Target ${target}`, fontSize: 9 },
         data: [{ xAxis: target }],
       } : undefined,
       ...animation,
@@ -425,34 +424,36 @@ function progressOption(config: PanelConfig, rows: unknown[][]) {
 export function buildChartOption(
   config: PanelConfig,
   chartType: ChartType,
-  result?: QueryResult
+  result?: QueryResult,
+  theme: ChartColors = LIGHT_COLORS
 ): Record<string, unknown> | null {
   const rows = resultRows(result);
   if (!rows.length) return null;
+  const colors = paletteColors(theme, config.palette);
 
   switch (chartType) {
     case "bar":
     case "line":
     case "area":
-      return lineBarOption(config, chartType, rows);
+      return lineBarOption(config, chartType, rows, colors);
     case "combo":
-      return comboOption(config, rows);
+      return comboOption(config, rows, colors);
     case "scatter":
-      return scatterOption(config, rows);
+      return scatterOption(config, rows, colors);
     case "gauge":
-      return gaugeOption(config, rows);
+      return gaugeOption(config, rows, colors);
     case "funnel":
-      return funnelOption(config, rows);
+      return funnelOption(config, rows, colors);
     case "treemap":
-      return treemapOption(config, rows);
+      return treemapOption(config, rows, colors);
     case "waterfall":
-      return waterfallOption(config, rows);
+      return waterfallOption(config, rows, colors);
     case "heatmap":
-      return heatmapOption(config, rows);
+      return heatmapOption(config, rows, colors);
     case "histogram":
-      return histogramOption(config, rows);
+      return histogramOption(config, rows, colors);
     case "progress":
-      return progressOption(config, rows);
+      return progressOption(config, rows, colors);
     case "pie": {
       const xIdx = config.xColumn ?? 0;
       const yIdx = config.yColumn ?? 1;
@@ -463,7 +464,7 @@ export function buildChartOption(
       const formatter = config.labelMode === "value" ? "{c}" : config.labelMode === "percent" ? "{d}%" : "{b}";
       return {
         ...BASE,
-        color: palette(config),
+        color: palette(config, colors),
         tooltip: { trigger: "item" },
         legend: { show: config.legend ?? false, top: 0, textStyle: { fontSize: 9 } },
         series: [{
@@ -472,7 +473,8 @@ export function buildChartOption(
           minAngle: config.minAngle ?? 0,
           ...animation,
           label: labels(config, formatter, showsLabels("pie", config)),
-          itemStyle: { opacity: config.opacity ?? 1 },
+          labelLine: { length: 8, length2: 6 },
+          itemStyle: { borderColor: colors.surface, borderWidth: 1, opacity: config.opacity ?? 1 },
           data: dataRows.map((row) => ({ name: text(row[xIdx]), value: num(row[yIdx]) })),
         }],
       };

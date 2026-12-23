@@ -4,6 +4,7 @@ import type { Dashboard, Folder } from "../types";
 import {
   ChevronDownIcon,
   ChevronRightIcon,
+  ConnectionIcon,
   DashboardIcon,
   DashboardPlusIcon,
   ExportIcon,
@@ -32,6 +33,8 @@ interface SidebarProps {
   onExportDashboard: (dashboardId: string) => void;
   onAddPanel: () => void;
   onImportBackup: (file: File) => Promise<void>;
+  connectionsOpen: boolean;
+  onOpenConnections: () => void;
   onSelectDashboard: (id: string) => void;
   onAddDashboard: (folderId?: string) => void;
   onAddFolder: (parentId?: string) => void;
@@ -367,6 +370,14 @@ export default function Sidebar(props: SidebarProps) {
           event.currentTarget.value = "";
         }}
       />
+      <nav className="side-nav" aria-label="Workspace">
+        <button
+          type="button"
+          className={props.connectionsOpen ? "active" : ""}
+          aria-current={props.connectionsOpen ? "page" : undefined}
+          onClick={props.onOpenConnections}
+        ><ConnectionIcon /> Connections</button>
+      </nav>
     </aside>
   );
 }

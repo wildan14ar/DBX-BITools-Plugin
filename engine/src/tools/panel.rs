@@ -34,13 +34,13 @@ fn default_config(chart_type: &str) -> Value {
     }
 }
 
-fn new_panel(chart_type: &str, title: &str, sql: Option<&str>, index: usize, connection_id: &str, database: &str, target_connection: &str, config: Value) -> Value {
+fn new_panel(chart_type: &str, title: &str, sql: Option<&str>, index: usize, target_connection: &str, config: Value) -> Value {
     json!({
         "id": uid("panel"),
         "chartType": chart_type,
         "title": title,
-        "connectionId": connection_id,
-        "database": database,
+        "connectionId": "",
+        "database": "",
         "targetConnection": target_connection,
         "sql": sql.unwrap_or("SELECT 1 AS value"),
         "config": config,
@@ -60,20 +60,22 @@ pub fn add_panel(args: &Value) -> Value {
     };
     let title = optional_str(args, "title").unwrap_or("New panel").to_string();
     let sql = optional_str(args, "sql").map(str::to_string);
-    let connection_id = optional_str(args, "connectionId").unwrap_or("").to_string();
-    let database = optional_str(args, "database").unwrap_or("").to_string();
-    let target_connection = optional_str(args, "targetConnection").unwrap_or("").to_string();
     let mut config = default_config(&chart_type);
     if let Some(patch) = args.get("config").and_then(Value::as_object) {
         let target = config.as_object_mut().expect("config object");
         for (key, value) in patch { target.insert(key.clone(), value.clone()); }
     }
     match mutate_state(|state| {
+        let target = bi_connection(state, args)?;
+        if target.is_none() && chart_type != "text" {
+            return Err("Missing targetConnection: the name of a BITools connection. See bitools_get_settings, or create one with bitools_save_connection.".to_string());
+        }
+        let target = target.unwrap_or_default();
         let Some(dashboard) = find_dashboard_mut(state, &dashboard_id) else {
             return Err(format!("Dashboard not found: {dashboard_id}"));
         };
         let index = dashboard.get("panels").and_then(Value::as_array).map(Vec::len).unwrap_or(0);
-        let panel = new_panel(&chart_type, &title, sql.as_deref(), index, &connection_id, &database, &target_connection, config.clone());
+        let panel = new_panel(&chart_type, &title, sql.as_deref(), index, &target, config.clone());
         dashboard["panels"].as_array_mut().expect("panels array").push(panel.clone());
         Ok(panel)
     }) {
@@ -82,10 +84,38 @@ pub fn add_panel(args: &Value) -> Value {
     }
 }
 
+/// Charts reach a database only through a BITools connection, which holds the
+/// DBX connection and the database. connectionId is ignored: DBX fills it with
+/// the plugin's own connection.
+fn bi_connection(state: &Value, args: &Value) -> Result<Option<String>, String> {
+    if optional_str(args, "database").is_some() {
+        return Err("The database belongs to the BITools connection. Set it with bitools_save_connection.".to_string());
+    }
+    let Some(target) = optional_str(args, "targetConnection") else { return Ok(None) };
+    let names: Vec<&str> = state.get("biConnections").and_then(Value::as_array).into_iter().flatten()
+        .filter_map(|item| item.get("name").and_then(Value::as_str)).collect();
+    match names.iter().find(|name| name.to_lowercase() == target.to_lowercase()) {
+        Some(name) => Ok(Some(name.to_string())),
+        None => Err(format!(
+            "No BITools connection is named {target}. Available: {}. Create one with bitools_save_connection.",
+            if names.is_empty() { "none".to_string() } else { names.join(", ") }
+        )),
+    }
+}
+
+fn rebind(panel: &mut Value, target: Option<String>) {
+    if let Some(name) = target {
+        panel["targetConnection"] = json!(name);
+        panel["connectionId"] = json!("");
+        panel["database"] = json!("");
+    }
+}
+
 pub fn update_panel(args: &Value) -> Value {
     let dashboard_id = match required_str(args, "dashboardId") { Ok(value) => value.to_string(), Err(e) => return tool_text(&e, true) };
     let panel_id = match required_str(args, "panelId") { Ok(value) => value.to_string(), Err(e) => return tool_text(&e, true) };
     match mutate_state(|state| {
+        let target = bi_connection(state, args)?;
         let Some(dashboard) = find_dashboard_mut(state, &dashboard_id) else {
             return Err(format!("Dashboard not found: {dashboard_id}"));
         };
@@ -95,9 +125,7 @@ pub fn update_panel(args: &Value) -> Value {
         };
         if let Some(title) = optional_str(args, "title") { panel["title"] = json!(title); }
         if let Some(sql) = optional_str(args, "sql") { panel["sql"] = json!(sql); }
-        if let Some(connection_id) = optional_str(args, "connectionId") { panel["connectionId"] = json!(connection_id); }
-        if let Some(database) = optional_str(args, "database") { panel["database"] = json!(database); }
-        if let Some(target) = optional_str(args, "targetConnection") { panel["targetConnection"] = json!(target); }
+        rebind(panel, target.clone());
         if let Some(chart_type) = optional_str(args, "chartType") {
             if !CHART_TYPES.contains(&chart_type) { return Err(format!("Unsupported chart type: {chart_type}")); }
             if panel["chartType"] != json!(chart_type) {
@@ -197,6 +225,26 @@ pub fn reorder_panels(args: &Value) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn charts_only_use_bitools_connections() {
+        let state = json!({ "biConnections": [{ "name": "Sales data" }] });
+        let find = |args: Value| bi_connection(&state, &args);
+        assert_eq!(find(json!({ "targetConnection": "sales DATA" })), Ok(Some("Sales data".to_string())));
+        assert_eq!(find(json!({ "connectionId": "plugin" })), Ok(None));
+        assert!(find(json!({ "targetConnection": "Warehouse" })).unwrap_err().contains("Available: Sales data"));
+        assert!(find(json!({ "targetConnection": "Sales data", "database": "hr" })).is_err());
+    }
+
+    #[test]
+    fn updates_only_rebind_a_panel_when_asked() {
+        let old = json!({ "connectionId": "mine", "targetConnection": "", "database": "hr" });
+        let mut panel = old.clone();
+        rebind(&mut panel, None);
+        assert_eq!(panel, old);
+        rebind(&mut panel, Some("Sales data".to_string()));
+        assert_eq!(panel, json!({ "connectionId": "", "targetConnection": "Sales data", "database": "" }));
+    }
 
     #[test]
     fn defaults_match_workbench_chart_config() {

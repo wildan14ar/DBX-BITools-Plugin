@@ -6,6 +6,10 @@
   --dbx-bi-hover: var(--color-muted, var(--color-accent, #f4f4f5));
 }
 
+/* Native controls follow the DBX theme, not the operating system. */
+:root[data-dbx-theme="light"] { color-scheme: light; }
+:root[data-dbx-theme="dark"] { color-scheme: dark; }
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -25,6 +29,10 @@ body {
   .search-box { @apply flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded border px-2; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-muted-foreground); }
   .search-box input { @apply min-w-0 flex-1 border-0 bg-transparent p-0 text-[11px]; outline: none; color: var(--color-foreground); }
   .tools-plus { @apply grid size-7 shrink-0 place-items-center rounded border-0; background: var(--color-primary, #2b6ef2); color: var(--color-primary-foreground, #fff); cursor: pointer; }
+  .side-nav { @apply mt-auto shrink-0 border-t p-2; border-color: var(--color-border, #e4e8ee); }
+  .side-nav button { @apply flex h-8 w-full items-center gap-2 rounded px-2 text-left text-xs; border: 0; background: transparent; color: inherit; cursor: pointer; }
+  .side-nav button:hover { background: var(--dbx-bi-hover); }
+  .side-nav button.active { background: var(--color-sidebar-accent, var(--color-accent)); color: var(--color-sidebar-accent-foreground, var(--color-foreground)); font-weight: 600; }
   .tools-menu { @apply absolute right-2 z-20 flex min-w-[160px] flex-col gap-0.5 rounded border p-1 shadow-lg; top: calc(100% - 2px); background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
   .tools-menu button { @apply flex items-center gap-2 rounded px-2 py-1.5 text-left text-[11px]; border: 0; background: transparent; color: var(--color-foreground); cursor: pointer; }
   .tools-menu button:hover { background: var(--dbx-bi-hover); }
@@ -74,7 +82,7 @@ body {
   .doc-title.editing { @apply h-8 max-w-[280px] rounded border px-2 py-0 text-xs font-normal; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); outline: none; }
   .doc-title.editing:focus { border-color: var(--color-primary, #2b6ef2); }
   .top-actions { @apply ml-auto flex gap-2; }
-  .btn { @apply inline-flex h-8 items-center justify-center rounded px-3 text-xs font-semibold; border: 0; cursor: pointer; }
+  .btn { @apply inline-flex h-8 whitespace-nowrap items-center justify-center rounded px-3 text-xs font-semibold; border: 0; cursor: pointer; }
   .btn.primary { background: var(--color-primary, #2b6ef2); color: var(--color-primary-foreground, #fff); }
   .btn.subtle { @apply border; background: var(--color-card, #fff); color: var(--color-foreground); border-color: var(--color-border, #d9dee8); }
   .btn.subtle:hover { background: var(--dbx-bi-hover); }
@@ -100,6 +108,35 @@ body {
   .body { @apply flex min-h-0 flex-1 overflow-hidden; }
   .content { @apply flex min-w-0 flex-1 items-start justify-center overflow-x-hidden overflow-y-auto p-4; }
   .home { @apply grid min-h-full place-items-center; }
+  .conn-page { background: var(--color-background, #fff); }
+  .conn-content { @apply flex min-h-0 flex-1 flex-col gap-8 overflow-auto px-6 py-5; }
+  .conn-section { @apply flex w-full min-w-[720px] flex-col; }
+  .conn-section h2 { @apply text-sm font-semibold; color: var(--color-foreground); }
+  .conn-section > p { @apply mt-0.5 text-xs; color: var(--color-muted-foreground); }
+  .conn-section > p + .conn-table-wrap { @apply mt-3; }
+  .conn-table-wrap { @apply overflow-hidden border; border-radius: var(--radius-lg, 8px); border-color: var(--color-border, #e4e8ee); background: var(--color-card, #fff); }
+  .conn-table { @apply w-full table-fixed border-collapse text-xs; color: var(--color-card-foreground, var(--color-foreground)); }
+  .conn-table th { @apply h-8 px-4 text-left text-[11px] font-medium; background: var(--color-muted, transparent); color: var(--color-muted-foreground); }
+  .conn-table th:nth-child(1) { width: 26%; }
+  .conn-table th:nth-child(2) { width: 26%; }
+  .conn-table th:nth-child(3) { width: 18%; }
+  .conn-table th:last-child { width: 172px; }
+  .conn-table td { @apply h-12 border-t px-4 py-2 align-middle; border-color: var(--color-border, #e4e8ee); overflow-wrap: anywhere; }
+  .conn-table select, .conn-table input { @apply h-8 w-full min-w-0 border px-2 py-0 text-xs; border-radius: var(--radius-md, 6px); border-color: var(--color-input, var(--color-border, #d9dee8)); background: var(--color-background, #fff); color: var(--color-foreground); }
+  .conn-table :is(select, input):focus-visible { outline: 2px solid var(--color-ring, var(--color-primary, #2b6ef2)); outline-offset: -1px; }
+  .conn-name { @apply flex min-w-0 items-center gap-2.5; }
+  .conn-name strong { @apply font-medium; }
+  .conn-dot { @apply size-2 shrink-0 rounded-full; background: var(--color-warning, #d97706); }
+  .conn-dot.linked { background: var(--color-success, #16a34a); }
+  .conn-usage { @apply grid min-w-0; }
+  .conn-usage .conn-muted { @apply truncate text-[11px]; }
+  .conn-table .conn-muted { color: var(--color-muted-foreground); }
+  .conn-table .conn-empty { @apply py-8 text-center; color: var(--color-muted-foreground); }
+  .conn-row-actions { @apply flex items-center justify-end gap-2; }
+  .conn-row-actions .icon-btn { @apply inline-flex size-7 items-center justify-center; }
+  .conn-row-actions .icon-btn:hover { background: var(--dbx-bi-hover); color: var(--color-foreground); }
+  .conn-error { @apply mt-1 pl-[18px] text-[11px]; color: var(--color-destructive, #dc2626); }
+  .conn-alert { @apply border px-3 py-2 text-xs; border-radius: var(--radius-md, 6px); border-color: var(--color-destructive, #dc2626); color: var(--color-destructive, #dc2626); }
   .home-card { @apply max-w-[460px] rounded-lg border p-9 text-center shadow-sm; background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
   .home-mark { @apply mx-auto mb-3 grid size-10 place-items-center rounded-md text-2xl; background: var(--color-primary, #2b6ef2); color: var(--color-primary-foreground, #fff); }
   .home-card h1 { @apply mb-2 text-xl font-bold; }
@@ -157,11 +194,17 @@ body {
   .card-busy { @apply text-xs; color: var(--color-muted-foreground); }
 
   /* Inspector & editor controls */
-  .inspector { @apply flex w-72 shrink-0 flex-col gap-3.5 overflow-y-auto border-l px-4 py-4; background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
+  .resizable-pane { @apply relative flex min-h-0 shrink-0; width: var(--pane-width); max-width: 70vw; }
+  .pane-handle { @apply absolute inset-y-0 -left-1 z-20 w-2; cursor: col-resize; touch-action: none; }
+  .pane-handle::after { content: ""; @apply absolute inset-y-0 left-[3px] w-0.5 transition-colors; }
+  .pane-handle:is(:hover, .active, :focus-visible)::after { background: var(--color-primary, #2b6ef2); }
+  .pane-handle:focus-visible { outline: none; }
+  .inspector { @apply flex w-full min-w-0 flex-col gap-3.5 overflow-y-auto border-l px-4 py-4; background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
   .inspector-head { @apply text-xs font-bold uppercase tracking-wider; }
   .inspector-empty { @apply text-xs leading-relaxed; color: var(--color-muted-foreground); }
-  .config-preview { @apply h-32 shrink-0 overflow-hidden rounded border; border-color: var(--color-border, #e4e8ee); background: var(--color-background, #fff); }
-  .config-preview > div { @apply h-full; }
+  .config-preview { @apply flex h-40 shrink-0 flex-col overflow-hidden rounded border; border-color: var(--color-border, #e4e8ee); background: var(--color-background, #fff); }
+  .config-preview > div:last-child { @apply min-h-0 flex-1; }
+  .config-preview > .bi-panel-title:not(:last-child) { @apply shrink-0 px-2 pt-1.5; }
   .preview-empty { @apply flex h-full flex-col items-center justify-center gap-2 py-2; }
   .inspector-divider { @apply my-1 h-px; background: var(--color-border, #e4e8ee); }
   .config-fields { @apply flex flex-col gap-3.5; border: 0; margin: 0; padding: 0; min-width: 0; }
@@ -183,9 +226,19 @@ body {
   .ed-color input[type="color"] { @apply size-7 cursor-pointer p-0.5; }
   .ed-color input:not([type="color"]) { @apply min-w-0 flex-1 font-mono; }
   .ed-color button { @apply border-0 bg-transparent text-[10px] underline; color: var(--color-muted-foreground); cursor: pointer; }
+  .link-btn { @apply border-0 bg-transparent p-0 underline; color: var(--color-primary, #2b6ef2); font: inherit; cursor: pointer; }
+  .ed-color-list { @apply flex flex-wrap items-center gap-1; }
+  .ed-color-list input[type="color"] { @apply size-6 cursor-pointer p-0.5; }
+  .ed-color-list button { @apply border-0 bg-transparent text-[10px] underline; color: var(--color-muted-foreground); cursor: pointer; }
+  .ed-palettes { @apply grid gap-1; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  .ed-palette { @apply grid gap-1 rounded border px-2 py-1.5 text-left text-[10px]; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); cursor: pointer; }
+  .ed-palette:hover { background: var(--dbx-bi-hover); }
+  .ed-palette.active { border-color: var(--color-primary, #2b6ef2); box-shadow: 0 0 0 1px var(--color-primary, #2b6ef2); }
+  .ed-swatches { @apply flex h-2.5 gap-px overflow-hidden rounded-sm; }
+  .ed-swatches i { @apply flex-1; }
   .ed-style-row { @apply flex items-center gap-1; }
   .ed-style-row select { @apply min-w-0 flex-1; }
-  .ed-style-row .ed-option { @apply w-[26px]; }
+  .ed-style-row .ed-option { @apply min-w-[26px]; }
   .ed-style-row .ed-color { @apply min-w-0 flex-1; }
   .ed-style-row input[type="number"] { @apply w-11; }
   .ed-filter { @apply grid grid-cols-[1fr_80px_22px] items-center gap-1; }
@@ -250,10 +303,7 @@ body {
   .bi-filter-clear { @apply self-start rounded border px-1.5 py-0.5 text-[10px]; border-color: var(--color-input, #d9dee8); color: var(--color-muted-foreground); cursor: pointer; }
 }
 
-@media (max-width: 1100px) {
-  .inspector { width: 240px; }
-}
 @media (max-width: 820px) {
   .sidebar { width: 170px; }
-  .inspector { display: none; }
+  .resizable-pane { display: none; }
 }

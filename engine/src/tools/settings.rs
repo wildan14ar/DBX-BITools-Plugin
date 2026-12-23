@@ -9,7 +9,8 @@ pub fn get_settings() -> Value {
     tool_value(&json!({
         "filterValues": state.get("filterValues").cloned().unwrap_or_else(|| json!({})),
         "refreshIntervalMs": state.get("refreshIntervalMs").cloned().unwrap_or_else(|| json!(30000)),
-        "collapsedFolderIds": state.get("collapsedFolderIds").cloned().unwrap_or_else(|| json!([]))
+        "collapsedFolderIds": state.get("collapsedFolderIds").cloned().unwrap_or_else(|| json!([])),
+        "biConnections": state.get("biConnections").cloned().unwrap_or_else(|| json!([]))
     }))
 }
 
