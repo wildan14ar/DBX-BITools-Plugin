@@ -1,14 +1,46 @@
 import { useEffect, useRef, useState } from "react";
-import { aggregate, resultColumns, resultRows } from "../../lib/chart";
-import type { PanelConfig, QueryResult } from "../../types";
+import type { CSSProperties } from "react";
+import { resultColumns } from "../../lib/chart";
+import { formatNumber, hasFormat } from "../../lib/format";
+import { kpiChange, kpiSummary } from "../../lib/kpi";
+import type { NumberFormat, PanelConfig, QueryResult } from "../../types";
 import EmptyState from "./empty-state";
 
+const ARROWS = { up: "▲", down: "▼", same: "=" };
+
+function Sparkline({ values }: { values: number[] }) {
+  const min = Math.min(...values);
+  const span = Math.max(...values) - min || 1;
+  const points = values.map((value, index) =>
+    `${(index / (values.length - 1)) * 100},${26 - ((value - min) / span) * 24}`).join(" ");
+  return (
+    <svg className="bi-kpi-trend" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
+      <polyline points={points} vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+function Change({ config, value, reference, format }: { config: PanelConfig; value: number; reference: number; format: NumberFormat }) {
+  const change = kpiChange(config, value, reference);
+  const target = config.compare === "target_column";
+  const percent = (ratio: number) => formatNumber(ratio, { style: "ratio", decimals: 1, locale: config.format?.locale });
+  const amount = change.ratio === null
+    ? formatNumber(Math.abs(change.difference), format)
+    : percent(target ? change.ratio : Math.abs(change.ratio));
+  return (
+    <span
+      className={`bi-kpi-change${change.good === null ? "" : change.good ? " good" : " bad"}`}
+      title={`${formatNumber(value, format)} / ${formatNumber(reference, format)}`}
+    >
+      <b>{target && change.good ? "✓" : ARROWS[change.direction]} {amount}</b>{" "}
+      {config.compareLabel || (target ? `of ${formatNumber(reference, format)}` : "vs previous")}
+    </span>
+  );
+}
+
 export default function KpiChart({ config, result }: { config: PanelConfig; result?: QueryResult }) {
-  const rows = resultRows(result);
-  const column = Number(config.column) || 0;
-  const values = rows.map((row) => row[column]).filter((v) => v !== null && v !== undefined && v !== "");
-  const value = rows.length ? aggregate(values, config.agg ?? "sum") : null;
-  const label = resultColumns(result)[column] ?? "KPI";
+  const { value, reference, trend } = kpiSummary(config, result);
+  const label = resultColumns(result)[Number(config.column) || 0] ?? "KPI";
 
   const [shown, setShown] = useState(0);
   const raf = useRef<number | null>(null);
@@ -35,10 +67,18 @@ export default function KpiChart({ config, result }: { config: PanelConfig; resu
 
   if (value === null) return <EmptyState />;
 
+  const format: NumberFormat = hasFormat(config.format)
+    ? config.format!
+    : { decimals: Number.isInteger(value) ? 0 : undefined, locale: config.format?.locale };
+  // Long amounts shrink to the card instead of being cut off.
+  const size = { "--kpi-chars": Math.max(formatNumber(value, format).length, 4) } as CSSProperties;
+
   return (
     <div className="bi-kpi">
       <span className="bi-kpi-label">{label}</span>
-      <span className="bi-kpi-value">{shown.toLocaleString(undefined, { maximumFractionDigits: Number.isInteger(value) ? 0 : 2 })}</span>
+      <span className="bi-kpi-value" style={size}>{formatNumber(shown, format)}</span>
+      {reference !== null && <Change config={config} value={value} reference={reference} format={format} />}
+      {trend.length > 0 && <Sparkline values={trend} />}
     </div>
   );
 }

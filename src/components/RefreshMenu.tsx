@@ -3,22 +3,31 @@ import { ChevronDownIcon, RefreshIcon } from "./icons";
 
 interface RefreshMenuProps {
   disabled?: boolean;
+  /** The interval of this dashboard. */
   intervalMs: number;
   onIntervalChange: (ms: number) => void;
+  /** Gives every dashboard this interval. */
+  onUseForAll: () => void;
   onRefreshAll: () => Promise<void> | void;
 }
 
 const INTERVALS = [
+  { ms: 0, label: "Off" },
   { ms: 5000, label: "Every 5 seconds" },
   { ms: 10000, label: "Every 10 seconds" },
   { ms: 30000, label: "Every 30 seconds" },
-  { ms: 60000, label: "Every 60 seconds" },
+  { ms: 60000, label: "Every minute" },
+  { ms: 300000, label: "Every 5 minutes" },
+  { ms: 900000, label: "Every 15 minutes" },
+  { ms: 3600000, label: "Every hour" },
 ];
+const short = (ms: number) => ms >= 3600000 ? `${ms / 3600000}h` : ms >= 60000 ? `${ms / 60000}m` : `${ms / 1000}s`;
 
 export default function RefreshMenu({
   disabled,
   intervalMs,
   onIntervalChange,
+  onUseForAll,
   onRefreshAll,
 }: RefreshMenuProps) {
   const [open, setOpen] = useState(false);
@@ -59,10 +68,10 @@ export default function RefreshMenu({
         className="btn primary refresh-main"
         disabled={disabled}
         aria-expanded={open}
-        title={intervalMs > 0 ? `Auto-refresh every ${intervalMs / 1000}s` : "Refresh options"}
+        title={intervalMs > 0 ? `Auto-refresh every ${short(intervalMs)}` : "Refresh options"}
         onClick={() => setOpen((value) => !value)}
       >
-        <span>Refresh{intervalMs > 0 ? ` · ${intervalMs / 1000}s` : ""}</span>
+        <span>Refresh{intervalMs > 0 ? ` · ${short(intervalMs)}` : ""}</span>
         <ChevronDownIcon />
       </button>
       <button
@@ -78,6 +87,7 @@ export default function RefreshMenu({
 
       {open && (
         <div className="refresh-menu">
+          <span className="refresh-menu-heading">This dashboard</span>
           {INTERVALS.map((option) => (
             <button
               type="button"
@@ -89,6 +99,7 @@ export default function RefreshMenu({
               {intervalMs === option.ms && <span className="refresh-menu-dot" />}
             </button>
           ))}
+          <button type="button" className="refresh-menu-all" onClick={() => { onUseForAll(); setOpen(false); }}>Use for all dashboards</button>
         </div>
       )}
     </div>

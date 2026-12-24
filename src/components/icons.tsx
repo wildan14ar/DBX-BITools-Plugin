@@ -64,6 +64,24 @@ export function ImportIcon() {
   );
 }
 
+export function CopyIcon() {
+  return (
+    <Icon size={14}>
+      <rect x="9" y="9" width="11" height="11" rx="2" />
+      <path d="M5 15V6a2 2 0 0 1 2-2h8" />
+    </Icon>
+  );
+}
+
+export function HistoryIcon() {
+  return (
+    <Icon size={14}>
+      <path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5" />
+      <path d="M4 4v4.5h4.5M12 8v4l3 2" />
+    </Icon>
+  );
+}
+
 export function ConnectionIcon() {
   return (
     <Icon size={14}>

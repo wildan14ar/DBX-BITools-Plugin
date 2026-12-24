@@ -1,10 +1,12 @@
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::{json, Value};
+
+use crate::core::history;
 
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
 static STATE_LOCK: Mutex<()> = Mutex::new(());
@@ -49,19 +51,38 @@ pub fn read_raw() -> Value {
     json!({ "dashboard": default_state() })
 }
 
+/// False when the file has content that is not JSON; `read_raw` then shows an empty state.
+fn file_is_readable() -> bool {
+    match fs::read_to_string(storage_path()) {
+        Ok(text) => text.trim().is_empty()
+            || matches!(serde_json::Deserializer::from_str(&text).into_iter::<Value>().next(), Some(Ok(_))),
+        Err(error) => error.kind() == std::io::ErrorKind::NotFound,
+    }
+}
+
+/// False when the state is split into chunks that do not fit together, for
+/// example while the workbench is writing them. Saving then would lose data.
+fn is_readable(raw: &Value) -> bool {
+    let chunked = raw.pointer("/dashboard:meta/count").and_then(Value::as_u64).unwrap_or(0) > 0;
+    !chunked || assemble_chunks(raw).is_some()
+}
+
 pub fn save_raw(raw: &Value) -> Result<(), String> {
     // A UI chunked save is superseded once the sidecar writes a plain state.
     let mut raw = raw.clone();
     if let Some(object) = raw.as_object_mut() {
         object.retain(|key, _| !key.starts_with("dashboard:chunk:") && key != "dashboard:meta");
     }
-    let path = storage_path();
+    let text = serde_json::to_string_pretty(&raw).map_err(|error| error.to_string())?;
+    write_atomic(&storage_path(), &text)
+}
+
+/// Writes a complete temp file first, then renames it: readers never observe
+/// a half-written JSON document.
+pub fn write_atomic(path: &Path, text: &str) -> Result<(), String> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent).map_err(|error| error.to_string())?;
     }
-    let text = serde_json::to_string_pretty(&raw).map_err(|error| error.to_string())?;
-    // Write a complete temp file first, then rename atomically: readers never
-    // observe a half-written JSON document.
     let sequence = SEQUENCE.fetch_add(1, Ordering::Relaxed);
     let temp = path.with_file_name(format!(
         ".{}.tmp-{}-{}",
@@ -69,8 +90,8 @@ pub fn save_raw(raw: &Value) -> Result<(), String> {
         std::process::id(),
         sequence
     ));
-    fs::write(&temp, &text).map_err(|error| error.to_string())?;
-    if let Err(error) = fs::rename(&temp, &path) {
+    fs::write(&temp, text).map_err(|error| error.to_string())?;
+    if let Err(error) = fs::rename(&temp, path) {
         let _ = fs::remove_file(&temp);
         return Err(error.to_string());
     }
@@ -126,8 +147,13 @@ where
 {
     let _guard = STATE_LOCK.lock().map_err(|error| format!("storage lock unavailable: {error}"))?;
     let mut raw = read_raw();
+    if !is_readable(&raw) || !file_is_readable() {
+        return Err("The saved dashboards cannot be read right now, so nothing was changed. Try again in a moment.".to_string());
+    }
+    let before = raw.get("dashboard").cloned().unwrap_or_else(default_state);
     let result = change_state(&mut raw, change)?;
     save_raw(&raw)?;
+    history::record_changes(&before, &raw["dashboard"]);
     Ok(result)
 }
 
@@ -191,6 +217,14 @@ mod tests {
         let mut raw = normalize_raw(json!({ "dashboards": [{ "id": "d1", "title": "Old" }] }));
         rename_first(&mut raw);
         assert_eq!(raw["dashboard"]["dashboards"][0]["title"], json!("Renamed"));
+    }
+
+    #[test]
+    fn broken_chunks_are_not_writable() {
+        let raw = |head: &str| json!({ "dashboard:meta": { "count": 2 }, "dashboard:chunk:0": head, "dashboard:chunk:1": "[]}" });
+        assert!(is_readable(&raw("{\"dashboards\":")));
+        assert!(!is_readable(&raw("{\"dashboards\"")));
+        assert!(is_readable(&json!({ "dashboard": {} })));
     }
 
     #[test]

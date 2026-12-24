@@ -4,17 +4,21 @@ import {
   addPanel,
   createDashboard,
   createFolder,
+  duplicateDashboard,
+  duplicatePanel,
   removePanel,
   updatePanel,
 } from "../dashboard";
 import type { ConnectionMapRequest } from "../components/ConnectionMapPage";
 import { createBackup, importSources, mergeBackup, parseBackup, prepareImport } from "../lib/backup";
 import { resultColumns } from "../lib/chart";
+import { readVersion } from "../lib/history";
+import type { DashboardVersion } from "../lib/history";
 import { supportsConfig, withPalette } from "../lib/chart-config";
 import type { ParsedBackup } from "../lib/backup";
 import { applyConnectionEdits, applyConnectionMap, connectionInfo, connectionSources, resolveState, usualConnection } from "../lib/connections";
 import type { BiConnectionEdit, ConnectionSource } from "../lib/connections";
-import { filterValueSchema } from "../lib/validation";
+import { filterValuesSchema } from "../lib/validation";
 import type { BiConnection, ChartType, Dashboard, DbConnection, Folder, Panel, PanelFilterDef, PluginState } from "../types";
 import { usePanelQueries } from "./usePanelQueries";
 import { useSidebarDrag } from "./useSidebarDrag";
@@ -37,6 +41,7 @@ export function useDashboardWorkspace() {
   const [mapping, setMapping] = useState<(ConnectionMapRequest & { backup: ParsedBackup }) | null>(null);
   /** What the open Connections page lists. */
   const [connectionPage, setConnectionPage] = useState(false);
+  const [historyPage, setHistoryPage] = useState(false);
   const [filterValues, setFilterValues] = useState<Record<string, Record<string, string>>>({});
   const [collapsedFolderIds, setCollapsedFolderIds] = useState<string[]>([]);
   const [refreshIntervalMs, setRefreshIntervalMs] = useState(30000);
@@ -68,9 +73,10 @@ export function useDashboardWorkspace() {
     return filters;
   }, [activeDashboard?.panels]);
   const selectedPanel = activeDashboard?.panels.find((panel) => panel.id === selectedPanelId) ?? null;
+  const dashboardRefreshMs = activeDashboard?.refreshIntervalMs ?? refreshIntervalMs;
   const { results, errors, busy, databaseOptions, loadDatabases, runPanel, runAll } = usePanelQueries({
     ready, activeDashboard, selectedPanel, connections, biConnections,
-    dashboardFilters, filterValues: activeFilterValues, refreshIntervalMs, setNotice,
+    dashboardFilters, filterValues: activeFilterValues, refreshIntervalMs: dashboardRefreshMs, setNotice,
   });
   const selectedColumns = useMemo(
     () => (selectedPanel ? resultColumns(results[selectedPanel.id]) : []),
@@ -220,6 +226,25 @@ export function useDashboardWorkspace() {
     setNotice("Palette set for every chart. Save to keep it.");
   }
 
+  function setDashboardRefresh(ms: number) {
+    setDashboards((prev) => prev.map((item) => item.id === activeDashboardId ? { ...item, refreshIntervalMs: ms } : item));
+  }
+
+  function applyRefreshToAll() {
+    setRefreshIntervalMs(dashboardRefreshMs);
+    setDashboards((prev) => prev.map(({ refreshIntervalMs: _own, ...item }) => item));
+    setNotice("Every dashboard now uses this interval.");
+  }
+
+  function setLocaleForAll(locale: string) {
+    if (!activeDashboard) return;
+    patchActive({
+      panels: activeDashboard.panels.map((panel) => supportsConfig(panel.chartType, "format")
+        ? { ...panel, config: { ...panel.config, format: { ...panel.config.format, locale: locale || undefined } } } : panel),
+    });
+    setNotice("Separators set for every chart. Save to keep them.");
+  }
+
   function toggleSidebar() { setSidebarOpen((value) => !value); }
 
   function selectPanel(id: string) {
@@ -283,7 +308,8 @@ export function useDashboardWorkspace() {
     editSnapshot.current = JSON.stringify(sync.savedState());
   }
 
-  function exportData(dashboardId: string) {
+  /** Without an id, exports the whole workspace. */
+  function exportData(dashboardId?: string) {
     return createBackup(workspace, dashboardId, connections);
   }
 
@@ -303,7 +329,7 @@ export function useDashboardWorkspace() {
     // Without queries there is nothing to match, but replacing everything still needs a yes.
     if (!sources.length && backup.kind === "dashboard") return finishImport(backup);
     setNotice("");
-    setConnectionPage(false);
+    closePages();
     setMapping({ mode: backup.kind, sources, backup });
     return true;
   }
@@ -325,8 +351,28 @@ export function useDashboardWorkspace() {
     if (connectionPage) return;
     await reloadConnections();
     setNotice("");
-    setMapping(null);
+    closePages();
     setConnectionPage(true);
+  }
+
+  function openHistory() {
+    setNotice("");
+    closePages();
+    setHistoryPage(true);
+  }
+
+  async function restoreVersion(version: DashboardVersion) {
+    try {
+      const dashboard = await readVersion(version, folders);
+      if (!dashboard) throw new Error("this version cannot be read");
+      setDashboards((prev) => prev.some((item) => item.id === dashboard.id)
+        ? prev.map((item) => item.id === dashboard.id ? { ...dashboard, folderId: item.folderId, order: item.order } : item)
+        : [...prev, dashboard]);
+      focusDashboard(dashboard.id, dashboard.panels[0]?.id);
+      setNotice(`Restored "${dashboard.title}".`);
+    } catch (error) {
+      setNotice(`Restore failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   function saveConnections(edits: BiConnectionEdit[], removedIds: string[], choices: Record<string, string>) {
@@ -362,8 +408,9 @@ export function useDashboardWorkspace() {
     panelSnapshot.current = panel ? JSON.stringify(panel) : null;
   }
 
-  /** Leaves the connection pages without applying them. */
+  /** Leaves the pages that replace the dashboard, without applying them. */
   function closePages() {
+    setHistoryPage(false);
     setMapping(null);
     setConnectionPage(false);
   }
@@ -395,6 +442,24 @@ export function useDashboardWorkspace() {
     }
     setLastCreated({ kind: "dashboard", id: dashboard.id, name: DEFAULT_TITLE });
     focusDashboard(dashboard.id);
+  }
+
+  function copyDashboard(id: string) {
+    const source = dashboards.find((item) => item.id === id);
+    if (!source) return;
+    const copy = duplicateDashboard(source, nextOrder());
+    setDashboards((prev) => [...prev, copy]);
+    if (filterValues[id]) setFilterValues((prev) => ({ ...prev, [copy.id]: { ...prev[id] } }));
+    focusDashboard(copy.id, copy.panels[0]?.id);
+    setNotice("Dashboard duplicated.");
+  }
+
+  function copyPanel(id: string) {
+    if (!editing || !activeDashboard) return;
+    const panels = duplicatePanel(activeDashboard.panels, id);
+    patchActive({ panels });
+    selectPanel(panels[panels.length - 1].id);
+    setNotice("Panel duplicated below the others.");
   }
 
   function addFolder(parentId = "") {
@@ -486,21 +551,23 @@ export function useDashboardWorkspace() {
     }
   }
 
-  function setFilterValue(key: string, value: string) {
-    const checkedKey = filterValueSchema.safeParse(key);
-    const checkedValue = filterValueSchema.safeParse(value);
-    if (!activeDashboardId || !checkedKey.success || !checkedValue.success) return;
+  function setActiveFilters(values: Record<string, string>) {
+    if (!activeDashboardId || !filterValuesSchema.safeParse(values).success) return;
     setFilterValues((prev) => ({
       ...prev,
-      [activeDashboardId]: { ...(prev[activeDashboardId] ?? {}), [key]: value },
+      [activeDashboardId]: { ...(prev[activeDashboardId] ?? {}), ...values },
     }));
   }
+
+  const setFilterValue = (key: string, value: string) => setActiveFilters({ [key]: value });
 
   return {
     ready, folders, dashboards, activeDashboardId, activeDashboard,
     selectedPanelId, selectedPanel, selectedColumns, connections, results, errors, busy,
     sidebarOpen, toggleSidebar, lastCreated,
-    editing, editorTarget, filterValues, activeFilterValues, collapsedFolderIds, refreshIntervalMs, setRefreshIntervalMs,
+    editing, editorTarget, filterValues, activeFilterValues, collapsedFolderIds,
+    dashboardRefreshMs, setDashboardRefresh, applyRefreshToAll, dashboardFilters,
+    historyPage, openHistory, restoreVersion, copyDashboard, copyPanel, setActiveFilters, setLocaleForAll,
     databaseOptions,
     notice, ...sidebarDrag,
     selectPanel, editPanel, focusDashboard, goHome, startEdit, cancelEdit, saveEdit,

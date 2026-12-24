@@ -6,7 +6,7 @@ import type { Dashboard, DbConnection, PluginState } from "../types";
 
 export const BACKUP_APP = "io.github.wildan14ar.bitools";
 const LEGACY_BACKUP_APPS = ["io.github.wildan14ar.dbx-bi"];
-const MAX_BACKUP_BYTES = 2_000_000;
+const MAX_BACKUP_BYTES = 10_000_000;
 
 export type BackupKind = "full" | "dashboard";
 

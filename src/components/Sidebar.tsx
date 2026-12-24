@@ -5,10 +5,12 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   ConnectionIcon,
+  CopyIcon,
   DashboardIcon,
   DashboardPlusIcon,
   ExportIcon,
   FolderPlusIcon,
+  HistoryIcon,
   ImportIcon,
   MoreVertical,
   PencilIcon,
@@ -31,6 +33,10 @@ interface SidebarProps {
   dropInside: boolean;
   collapsedFolderIds: string[];
   onExportDashboard: (dashboardId: string) => void;
+  onExportAll: () => void;
+  onDuplicateDashboard: (dashboardId: string) => void;
+  historyOpen: boolean;
+  onOpenHistory: () => void;
   onAddPanel: () => void;
   onImportBackup: (file: File) => Promise<void>;
   connectionsOpen: boolean;
@@ -212,6 +218,7 @@ export default function Sidebar(props: SidebarProps) {
             ) : (
               <>
                 <button type="button" onClick={() => startRename(key, dashboard.title)}><PencilIcon /> Rename</button>
+                <button type="button" onClick={() => { props.onDuplicateDashboard(dashboard.id); setMenuId(null); }}><CopyIcon /> Duplicate</button>
                 <button type="button" onClick={() => { props.onExportDashboard(dashboard.id); setMenuId(null); }}><ExportIcon /> Export</button>
                 <button type="button" onClick={() => setConfirmId(key)}><TrashIcon /> Delete</button>
               </>
@@ -344,7 +351,8 @@ export default function Sidebar(props: SidebarProps) {
             <button type="button" onClick={() => { props.onAddPanel(); setToolsOpen(false); }}><PlusIcon /> New panel</button>
             <button type="button" onClick={() => { props.onAddDashboard(); setToolsOpen(false); }}><DashboardPlusIcon /> New dashboard</button>
             <button type="button" onClick={() => { props.onAddFolder(); setToolsOpen(false); }}><FolderPlusIcon /> New folder</button>
-            <button type="button" onClick={() => { fileRef.current?.click(); setToolsOpen(false); }}><ImportIcon /> Import Dashboard</button>
+            <button type="button" onClick={() => { fileRef.current?.click(); setToolsOpen(false); }}><ImportIcon /> Import backup</button>
+            <button type="button" disabled={!props.dashboards.length} onClick={() => { props.onExportAll(); setToolsOpen(false); }}><ExportIcon /> Back up all dashboards</button>
           </div>
         )}
       </div>
@@ -377,6 +385,12 @@ export default function Sidebar(props: SidebarProps) {
           aria-current={props.connectionsOpen ? "page" : undefined}
           onClick={props.onOpenConnections}
         ><ConnectionIcon /> Connections</button>
+        <button
+          type="button"
+          className={props.historyOpen ? "active" : ""}
+          aria-current={props.historyOpen ? "page" : undefined}
+          onClick={props.onOpenHistory}
+        ><HistoryIcon /> History</button>
       </nav>
     </aside>
   );

@@ -1,7 +1,10 @@
 use serde_json::{json, Value};
 
-use crate::core::storage::{mutate_state, read_raw};
+use crate::core::storage::{find_dashboard_mut, mutate_state, read_raw};
 use crate::core::util::{arg_i64, optional_str, required_str, tool_text, tool_value};
+
+/// The choices in the workbench refresh menu.
+pub const REFRESH_INTERVALS: [i64; 8] = [0, 5_000, 10_000, 30_000, 60_000, 300_000, 900_000, 3_600_000];
 
 pub fn get_settings() -> Value {
     let state = read_raw();
@@ -106,16 +109,22 @@ pub fn clear_filters(args: &Value) -> Value {
 }
 
 pub fn set_refresh_interval(args: &Value) -> Value {
-    let interval = match arg_i64(args, "intervalMs", 5000, 60000) {
+    let interval = match arg_i64(args, "intervalMs", 0, 3_600_000) {
         Ok(value) => value,
         Err(e) => return tool_text(&e, true),
     };
-    if ![5000, 10000, 30000, 60000].contains(&interval) {
-        return tool_text("intervalMs must be 5000, 10000, 30000 or 60000.", true);
+    if !REFRESH_INTERVALS.contains(&interval) {
+        return tool_text(&format!("intervalMs must be one of {REFRESH_INTERVALS:?}; 0 turns auto-refresh off."), true);
     }
+    let dashboard_id = optional_str(args, "dashboardId").map(str::to_string);
     match mutate_state(|state| {
-        state["refreshIntervalMs"] = json!(interval);
-        Ok(json!({ "refreshIntervalMs": interval }))
+        if let Some(id) = &dashboard_id {
+            let Some(dashboard) = find_dashboard_mut(state, id) else { return Err(format!("Dashboard not found: {id}")) };
+            dashboard["refreshIntervalMs"] = json!(interval);
+        } else {
+            state["refreshIntervalMs"] = json!(interval);
+        }
+        Ok(json!({ "dashboardId": dashboard_id, "refreshIntervalMs": interval }))
     }) {
         Ok(value) => tool_value(&value),
         Err(error) => tool_text(&error, true),

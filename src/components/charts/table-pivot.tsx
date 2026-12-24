@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { aggregate, pageSlice, resultColumns, resultRows } from "../../lib/chart";
+import { formatNumber } from "../../lib/format";
 import type { PanelConfig, QueryResult } from "../../types";
 import EmptyState from "./empty-state";
 import TablePager from "./table-pager";
 
 const text = (value: unknown) => (value === null || value === undefined ? "" : String(value));
-const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
 export function computePivot(
   result: QueryResult,
@@ -38,6 +38,7 @@ export function computePivot(
 
 export default function PivotTable({ config, result }: { config: PanelConfig; result?: QueryResult }) {
   const [page, setPage] = useState(0);
+  const fmt = (value: number) => formatNumber(value, { locale: config.format?.locale, ...config.columnFormats?.[config.pivotValueCol ?? 2] });
   if (!result) return <EmptyState />;
   const view = computePivot(
     result,

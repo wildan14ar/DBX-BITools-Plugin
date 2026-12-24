@@ -72,6 +72,11 @@ pub fn read_resource(args: &Value) -> Value {
             "filterTypes": ["enum", "multi_enum", "date_range", "number_range", "text_contains"],
             "filterConfig": ["key", "label", "column", "type", "options", "defaultValue", "searchable", "dependsOn"],
             "filterNote": "multi_enum values are 'a,b', or a JSON array string when a value contains a comma. Ranges store <key>_from and <key>_to; their defaultValue is 'from..to'. Quote column names that contain spaces.",
+            "numberNote": "format: { style: number|currency|percent|ratio, currency: 'IDR', decimals, compact, locale: 'id-ID' }. percent shows 25 as 25%, ratio shows 0.25 as 25%, compact shortens 1200000. Use the same locale in every panel. Tables set it per column: columnFormats: { '2': { style: 'currency' } }. lineFormat is the format of a combo chart's line.",
+            "kpiNote": "agg can also be 'last'. compare: previous_row (last row against the row before it), previous_column or target_column (compareColumn holds the other value). compareLabel names it, such as 'vs last month'; lowerIsBetter flips the color. sparkline draws the value column row by row, so return rows from old to new.",
+            "tableNote": "colorRules: [{ column, op: <|<=|>|>=|=|!=, value or compareColumn, color: good|warning|critical }]; the first matching rule colors the cell.",
+            "clickNote": "Clicking a category or table cell sets the dashboard filter whose key or column has the same name as the result column. clickFilter names another filter key; 'none' turns it off.",
+            "rowsNote": "maxRows (default 1000, at most 5000) is how many rows a query may return. Rows beyond it are missing from every total, so aggregate in SQL instead of loading raw rows.",
             "textNote": "chartType 'text' renders config.content only; it needs no SQL, connection or database. Use it for dashboard descriptions and instructions."
         }));
     }

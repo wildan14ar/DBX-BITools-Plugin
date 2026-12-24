@@ -1,7 +1,8 @@
 import { LIGHT_COLORS, paletteColors } from "./chart-colors";
 import type { ChartColors } from "./chart-colors";
-import { showsLabels, showsLegend } from "./chart-config";
-import type { Aggregation, ChartType, PanelConfig, QueryResult } from "../types";
+import { showsLabels, showsLegend, supportsConfig } from "./chart-config";
+import { formatNumber, hasFormat } from "./format";
+import type { Aggregation, ChartType, NumberFormat, PanelConfig, QueryResult } from "../types";
 
 export const TABLE_PAGE_SIZE = 50;
 
@@ -27,6 +28,7 @@ export function aggregate(values: unknown[], agg: Aggregation | string): number 
     case "avg": return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0;
     case "min": return nums.length ? Math.min(...nums) : 0;
     case "max": return nums.length ? Math.max(...nums) : 0;
+    case "last": return nums.at(-1) ?? 0;
     default: return 0;
   }
 }
@@ -289,6 +291,8 @@ function treemapOption(config: PanelConfig, rows: unknown[][], colors: ChartColo
     series: [{
       type: "treemap",
       roam: config.roam ?? false,
+      // A click can filter the dashboard; it must not zoom as well.
+      nodeClick: config.breadcrumb ? "zoomToNode" : false,
       breadcrumb: { show: config.breadcrumb ?? false },
       label: labels(config, undefined, showsLabels("treemap", config)),
       itemStyle: { borderColor: colors.surface, borderWidth: 0, gapWidth: 2 },
@@ -413,7 +417,7 @@ function progressOption(config: PanelConfig, rows: unknown[][], colors: ChartCol
       markLine: hasTarget ? {
         symbol: "none",
         lineStyle: { color: colors.muted, width: 1.5 },
-        label: { color: colors.muted, formatter: config.targetLabel ?? `Target ${target}`, fontSize: 9 },
+        label: { color: colors.muted, formatter: config.targetLabel || `Target ${hasFormat(config.format) ? formatNumber(target, config.format) : target}`, fontSize: 9 },
         data: [{ xAxis: target }],
       } : undefined,
       ...animation,
@@ -421,11 +425,60 @@ function progressOption(config: PanelConfig, rows: unknown[][], colors: ChartCol
   };
 }
 
+type Axis = Record<string, unknown> & { type?: string; axisLabel?: object };
+type Series = Record<string, unknown> & { label?: { formatter?: unknown }; tooltip?: object };
+
+/** Applies the number format to value axes, labels and tooltips. */
+function formatted(option: Record<string, unknown>, config: PanelConfig, chartType: ChartType): Record<string, unknown> {
+  // The line of a combo chart on its own axis often has another unit than the bars.
+  const separateLine = chartType === "combo" && config.secondaryAxis !== false;
+  const lineFormat = config.lineFormat ?? (separateLine ? undefined : config.format);
+  if (!hasFormat(config.format) && !hasFormat(lineFormat)) return option;
+  // Points of a heatmap are [x, y, value].
+  const writer = (format: NumberFormat = {}) => (value: unknown) =>
+    formatNumber(Array.isArray(value) ? value.at(-1) : value, hasFormat(format) ? format : {});
+  const withAxis = (axis: Axis, format?: NumberFormat) => axis.type === "value" && hasFormat(format)
+    // Long amounts do not fit beside a chart, so axes always use the short form.
+    ? { ...axis, axisLabel: { ...axis.axisLabel, formatter: writer({ ...format, compact: true, decimals: undefined }) } }
+    : axis;
+  const formatOf = (index: number) => (chartType === "combo" && index === 1 ? lineFormat : config.format);
+  const onAxis = (axis: unknown) => Array.isArray(axis)
+    ? axis.map((item: Axis, index) => withAxis(item, formatOf(index)))
+    : axis && withAxis(axis as Axis, config.format);
+
+  const next: Record<string, unknown> = { ...option };
+  if (option.yAxis) next.yAxis = onAxis(option.yAxis);
+  if (option.xAxis && chartType !== "scatter") next.xAxis = onAxis(option.xAxis);
+  if (option.visualMap) next.visualMap = { ...option.visualMap, formatter: writer({ ...config.format, compact: true }) };
+  if (chartType !== "combo") next.tooltip = { ...(option.tooltip as object), valueFormatter: writer(config.format) };
+  next.series = (option.series as Series[]).map((series, index) => {
+    const write = writer(formatOf(index));
+    const showsValue = series.label && (!series.label.formatter || series.label.formatter === "{c}") && chartType !== "treemap";
+    return {
+      ...series,
+      ...(showsValue && hasFormat(formatOf(index))
+        ? { label: { ...series.label, formatter: (point: { value: unknown }) => write(point.value) } } : {}),
+      ...(chartType === "combo" ? { tooltip: { valueFormatter: write } } : {}),
+    };
+  });
+  return next;
+}
+
 export function buildChartOption(
   config: PanelConfig,
   chartType: ChartType,
   result?: QueryResult,
   theme: ChartColors = LIGHT_COLORS
+): Record<string, unknown> | null {
+  const option = chartOption(config, chartType, result, theme);
+  return option && supportsConfig(chartType, "format") ? formatted(option, config, chartType) : option;
+}
+
+function chartOption(
+  config: PanelConfig,
+  chartType: ChartType,
+  result: QueryResult | undefined,
+  theme: ChartColors
 ): Record<string, unknown> | null {
   const rows = resultRows(result);
   if (!rows.length) return null;

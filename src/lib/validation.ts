@@ -8,11 +8,11 @@ export const backupSchema = z.object({
   schemaVersion: z.literal(1),
   kind: z.enum(["full", "dashboard"]).optional(),
   folders: z.array(z.unknown()).max(50),
-  dashboards: z.array(z.unknown()).max(50),
+  dashboards: z.array(z.unknown()).max(100),
   activeDashboardId: z.string().max(120),
   filterValues: z.record(z.string().max(120), filterValuesSchema).optional(),
   collapsedFolderIds: z.array(z.string().max(120)).max(50).optional(),
-  refreshIntervalMs: z.number().int().positive().optional(),
+  refreshIntervalMs: z.number().int().nonnegative().optional(),
   defaultQueryConnectionId: z.string().max(120).optional(),
   connections: z.array(z.object({
     id: z.string().max(200),

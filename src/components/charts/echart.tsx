@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { registerChart } from "../../lib/chart-registry";
 import { chartTheme, onThemeChange } from "../../lib/chart-theme";
 import * as echarts from "echarts/core";
@@ -28,13 +28,20 @@ echarts.use([
   CanvasRenderer,
 ]);
 
-export default function EChart({ option }: { option: Record<string, unknown> }) {
+export default function EChart({ option, onSelect }: {
+  option: Record<string, unknown>;
+  /** Called with the category of a clicked mark. */
+  onSelect?: (name: string) => void;
+}) {
+  const select = useRef(onSelect);
+  useLayoutEffect(() => { select.current = onSelect; });
   const element = useRef<HTMLDivElement | null>(null);
   const chart = useRef<echarts.EChartsType | null>(null);
 
   useEffect(() => {
     if (!element.current) return;
     chart.current = echarts.init(element.current, chartTheme());
+    chart.current.on("click", (event) => { if (event.name) select.current?.(event.name); });
     const stopThemeWatch = onThemeChange(() => chart.current?.setTheme(chartTheme()));
     const resize = () => chart.current?.resize();
     const unregister = registerChart({
@@ -60,5 +67,5 @@ export default function EChart({ option }: { option: Record<string, unknown> }) 
     chart.current.setOption(option as Parameters<echarts.EChartsType["setOption"]>[0], true);
   }, [option]);
 
-  return <div className="bi-echart" ref={element} />;
+  return <div className={`bi-echart${onSelect ? " clickable" : ""}`} ref={element} />;
 }

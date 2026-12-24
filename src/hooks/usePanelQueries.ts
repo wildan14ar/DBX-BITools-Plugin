@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { runLimited } from "../lib/async";
+import { maxRowsOf } from "../lib/chart-config";
 import { missingConnectionMessage, resolveTarget } from "../lib/connections";
 import { applyFilters, renderSql } from "../lib/sql";
 import { queryResultSchema } from "../lib/validation";
@@ -62,6 +63,7 @@ export function usePanelQueries({
       sql: panel.chartType === "filter"
         ? rendered
         : applyFilters(rendered, dashboardFilters, filterValues, panel.config.filters ?? [], dialect),
+      maxRows: maxRowsOf(panel.config),
     };
   }
 
@@ -93,7 +95,7 @@ export function usePanelQueries({
       let result: QueryResult;
       for (let attempt = 0; ; attempt += 1) {
         try {
-          result = await host.queryData({ ...request, maxRows: 200 });
+          result = await host.queryData(request);
           break;
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
@@ -110,7 +112,6 @@ export function usePanelQueries({
       }
       const validated = checked.data as QueryResult;
       setResults((prev) => ({ ...prev, [panel.id]: validated }));
-      if (validated.truncated) setNotice("Some panels were truncated at 200 rows.");
     } catch (e: unknown) {
       if (!isLatest()) return;
       const message = e instanceof Error ? e.message : String(e);

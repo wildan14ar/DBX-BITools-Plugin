@@ -35,14 +35,17 @@ async function readSingleValue(storage: HostStorage): Promise<unknown> {
 export async function readStoredState(storage: HostStorage): Promise<unknown> {
   const count = await chunkCount(storage);
   if (!count) return readSingleValue(storage);
-  const parts: string[] = [];
+  const parts: unknown[] = [];
   for (let index = 0; index < count; index += 1) {
-    parts.push(String(await storage.get(`${CHUNK_KEY}${index}`) ?? ""));
+    parts.push(await storage.get(`${CHUNK_KEY}${index}`));
   }
   try {
+    // Without a middle part the rest can still be valid JSON, but with lost content.
+    if (!parts.every((part) => typeof part === "string" && part)) throw new Error("missing part");
     return JSON.parse(parts.join(""));
   } catch {
-    return readSingleValue(storage);
+    // Never fall back to an older or empty state: the next save would keep it.
+    throw new Error("The saved dashboards could not be read. Nothing was changed; reload to try again.");
   }
 }
 
@@ -62,6 +65,8 @@ export async function writeStoredState(storage: HostStorage, state: unknown): Pr
       await storage.set(`${CHUNK_KEY}${index}`, chunks[index]);
     }
     await storage.set(META_KEY, { count: chunks.length });
+    // The plain value is outdated now and would use up half of the 1 MiB DBX allows.
+    try { await storage.delete?.(STORAGE_KEY); } catch { /* best effort */ }
   }
   for (let index = chunks.length; index < previousCount; index += 1) {
     try { await storage.delete?.(`${CHUNK_KEY}${index}`); } catch { /* best effort */ }

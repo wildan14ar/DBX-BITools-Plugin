@@ -1,11 +1,24 @@
 import { useState } from "react";
 import { pageSlice, resultColumns, resultRows } from "../../lib/chart";
-import type { PanelConfig, QueryResult } from "../../types";
+import { cellClickFilter, clickValues, isActiveValue } from "../../lib/click-filter";
+import { formatNumber, hasFormat, toNumber } from "../../lib/format";
+import { cellColor, columnTotal } from "../../lib/table";
+import type { PanelConfig, PanelFilterDef, QueryResult } from "../../types";
 import EmptyState from "./empty-state";
 import PivotTable from "./table-pivot";
 import TablePager from "./table-pager";
 
-export default function TableChart({ config, result }: { config: PanelConfig; result?: QueryResult }) {
+export interface ClickFilterProps {
+  filters?: PanelFilterDef[];
+  filterValues?: Record<string, string>;
+  /** Sets filter values after a click; without it nothing is clickable. */
+  onFilter?: (values: Record<string, string>) => void;
+}
+
+export default function TableChart({ config, result, filters = [], filterValues = {}, onFilter }: {
+  config: PanelConfig;
+  result?: QueryResult;
+} & ClickFilterProps) {
   const [page, setPage] = useState(0);
   const [overrideSize, setOverrideSize] = useState<number | null>(null);
   if (!result) return <EmptyState />;
@@ -13,22 +26,56 @@ export default function TableChart({ config, result }: { config: PanelConfig; re
 
   const columns = resultColumns(result);
   const pageSize = overrideSize ?? Math.max(1, Math.min(200, Number(config.pageSize) || 50));
-  const view = pageSlice(resultRows(result), page, pageSize);
+  const rows = resultRows(result);
+  const view = pageSlice(rows, page, pageSize);
   const selected = config.columns ?? [];
   const indices = selected.length ? selected : columns.map((_, i) => i);
+  const formats = indices.map((j) => ({ locale: config.format?.locale, ...config.columnFormats?.[j] }));
+  const clicks = indices.map((j) => (onFilter ? cellClickFilter(config, filters, columns[j]) : null));
+
+  function cell(row: unknown[], j: number, position: number) {
+    const value = row[j];
+    if (value === null || value === undefined) return "—";
+    const text = hasFormat(formats[position]) ? formatNumber(value, formats[position]) : String(value);
+    const filter = clicks[position];
+    const next = filter && clickValues(filter, filters, value, filterValues);
+    if (!filter || !next) return text;
+    const active = isActiveValue(filter, value, filterValues);
+    return (
+      <button
+        type="button"
+        className={`bi-cell-filter${active ? " active" : ""}`}
+        aria-pressed={active}
+        title={active ? "Clear this filter" : `Filter by ${text}`}
+        onClick={() => onFilter?.(next)}
+      >{text}</button>
+    );
+  }
+
+  function cellClass(row: unknown[], j: number, position: number) {
+    const color = cellColor(config.colorRules, row, j);
+    return [hasFormat(formats[position]) && toNumber(row[j]) !== null && "bi-num", color && `bi-cell-${color}`].filter(Boolean).join(" ") || undefined;
+  }
+
+  function total(j: number, position: number) {
+    // Adding up percentages means nothing.
+    const { style } = formats[position];
+    const sum = style === "percent" || style === "ratio" ? null : columnTotal(rows, j);
+    return sum === null ? "" : formatNumber(sum, formats[position]);
+  }
 
   return (
     <div className="bi-table-pane">
       <div className={`bi-table-wrap${config.tableScroll === "horizontal" ? " horizontal" : ""}`}>
         <table className="bi-table">
           <thead>
-            <tr>{indices.map((i) => <th key={i}>{columns[i] || `Column ${i + 1}`}</th>)}</tr>
+            <tr>{indices.map((i, position) => <th key={i} className={hasFormat(formats[position]) ? "bi-num" : undefined}>{columns[i] || `Column ${i + 1}`}</th>)}</tr>
           </thead>
           <tbody>
             {view.items.map((row, i) => (
               <tr key={i} style={{ animationDelay: `${Math.min(i * 20, 400)}ms`, height: config.rowHeight ? `${config.rowHeight}px` : undefined }}>
-                {indices.map((j) => (
-                  <td key={j}>{row[j] === null || row[j] === undefined ? "—" : String(row[j])}</td>
+                {indices.map((j, position) => (
+                  <td key={j} className={cellClass(row, j, position)}>{cell(row, j, position)}</td>
                 ))}
               </tr>
             ))}
@@ -37,10 +84,8 @@ export default function TableChart({ config, result }: { config: PanelConfig; re
             <tfoot>
               <tr>
                 {indices.map((j, position) => (
-                  <td key={j} className="bi-strong">
-                    {position === 0
-                      ? "Total"
-                      : view.items.reduce((sum, row) => sum + (parseFloat(String(row[j] ?? "")) || 0), 0)}
+                  <td key={j} className={`bi-strong${hasFormat(formats[position]) ? " bi-num" : ""}`}>
+                    {position === 0 ? (result.truncated ? "Total (loaded rows)" : "Total") : total(j, position)}
                   </td>
                 ))}
               </tr>

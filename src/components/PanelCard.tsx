@@ -1,10 +1,10 @@
 import { memo, useEffect, useRef, useState } from "react";
 import type { DataFormat } from "../lib/export-data";
-import type { Panel, QueryResult } from "../types";
+import type { Panel, PanelFilterDef, QueryResult } from "../types";
 import ChartVisual from "./charts/chart-visual";
 import PanelTitle from "./charts/panel-title";
 import RunMeta from "./charts/run-meta";
-import { ExportIcon, ImageDownIcon, MoreVertical, PencilIcon, TrashIcon } from "./icons";
+import { CopyIcon, ExportIcon, ImageDownIcon, MoreVertical, PencilIcon, TrashIcon } from "./icons";
 
 /** Must be stable across renders, otherwise every card re-renders with the app. */
 export interface PanelActions {
@@ -13,6 +13,8 @@ export interface PanelActions {
   downloadImage: (panel: Panel) => void;
   downloadData: (panel: Panel, format: DataFormat) => void;
   setFilterValue: (key: string, value: string) => void;
+  setFilterValues: (values: Record<string, string>) => void;
+  duplicate: (panel: Panel) => void;
 }
 
 interface PanelCardProps {
@@ -20,13 +22,14 @@ interface PanelCardProps {
   editable: boolean;
   result?: QueryResult;
   filterValues: Record<string, string>;
+  filters: PanelFilterDef[];
   busy?: boolean;
   selected: boolean;
   actions: PanelActions;
 }
 
 export default memo(function PanelCard({
-  panel, editable, result, filterValues, busy, selected, actions,
+  panel, editable, result, filterValues, filters, busy, selected, actions,
 }: PanelCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -78,6 +81,7 @@ export default memo(function PanelCard({
         {menuOpen && (
           <div className="card-menu-list">
             {editable && <button type="button" onClick={() => { setMenuOpen(false); actions.edit(panel); }}><PencilIcon /> Edit</button>}
+            {editable && <button type="button" onClick={() => { setMenuOpen(false); actions.duplicate(panel); }}><CopyIcon /> Duplicate</button>}
             <button type="button" onClick={() => { setMenuOpen(false); actions.downloadImage(panel); }}><ImageDownIcon /> Download Image</button>
             <button type="button" onClick={() => { setMenuOpen(false); actions.downloadData(panel, "xlsx"); }}><ExportIcon /> Download XLSX</button>
             <button type="button" onClick={() => { setMenuOpen(false); actions.downloadData(panel, "csv"); }}><ExportIcon /> Download CSV</button>
@@ -100,6 +104,8 @@ export default memo(function PanelCard({
           result={result}
           filterValues={filterValues}
           onFilterValueChange={actions.setFilterValue}
+          filters={filters}
+          onFilter={editable ? undefined : actions.setFilterValues}
         />
       </div>
 

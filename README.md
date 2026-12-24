@@ -3,7 +3,7 @@
   <h1>BITools</h1>
   <p><strong>Business Intelligence dashboards built inside DBX — powered by your existing connections.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.20.67-blue.svg" alt="version" />
+    <img src="https://img.shields.io/badge/version-0.20.68-blue.svg" alt="version" />
     <img src="https://img.shields.io/badge/license-Apache--2.0-green.svg" alt="license" />
     <img src="https://img.shields.io/badge/DBX-%3E%3D0.6-orange.svg" alt="DBX version" />
     <img src="https://img.shields.io/badge/stack-React%20%7C%20Rust-575fc9.svg" alt="stack" />
@@ -30,7 +30,7 @@ BITools is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds 
 - ⚙️ **Inspector** with chart type, axes, aggregation, styles, title styling, padding, pivot settings, connection and database pickers, and read-only SQL.
 - 🔌 **Host-powered data**: `host.connections:read` lists connections; `queryData()` runs SQL. Filter values are escaped into `{{column}}` placeholders.
 - 🎨 **Theme-aware**: consumes DBX `--color-*`, `--radius-*`, and `--font-*` tokens, with fallbacks for the CLI dev host.
-- ⏱️ **Auto-refresh** every 5s / 10s / 30s / 60s, scoped to the selected dashboard.
+- ⏱️ **Auto-refresh** per dashboard, from every 5 seconds to every hour, or off.
 - 💾 **Portable backup**: export one dashboard from a card menu, import via the sidebar `+` menu.
 - 📄 **Table pagination**: plain and pivot tables show 50 rows per page with `Prev`/`Next` controls; the page survives auto-refresh.
 - 🖼️ **Full-dashboard export**: topbar `PNG` or `PDF` (before `Edit`) captures the whole canvas; DBX's native save dialog lets you choose the local destination, with a browser download fallback. Per-panel image, XLSX and CSV downloads remain in the card menu.
@@ -68,7 +68,7 @@ bun run build
 npx @dbx-app/plugin-cli package .
 ```
 
-Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.67-linux-x64.dbxp`.
+Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.68-linux-x64.dbxp`.
 
 To install locally:
 
@@ -125,6 +125,23 @@ Write tools stay hidden until they are approved in **Settings → MCP → Capabi
 Every chart reads through a **BITools connection**, which holds the DBX connection and the database. `add_panel` and `update_panel` take its name as `targetConnection` and refuse anything else; `bitools_get_settings` lists the names. `bitools_save_connection` creates, relinks or renames one; it takes the DBX connection name, which the workbench links the next time it reads the change. In the Inspector, too, a chart can only choose a BITools connection. Older charts linked directly to DBX keep working until they are converted.
 
 Tool writes change plugin storage directly. The workbench polls storage every second, so the sidebar updates without a manual reload. Polling is skipped while Edit mode is active; saving then merges both sides, and your edit wins when the same value changed in both. Panels created by `add_panel` use the same complete config defaults as the workbench, and `add_panel` accepts a `config` object to set chart options (table mode, axes, pivot columns, title styling, etc.). Older/incomplete panel configs are filled from those defaults when the workbench loads.
+
+## 🔢 Numbers, KPIs and rows
+
+- **Number format** per chart, and per column in tables: currency, percent, decimals, a short form (`1.2M`) and the separators.
+- **KPI comparison** with the previous row, a previous value or a target, plus a small trend line.
+- **Cell colors** in tables, from rules such as "below the target column is red".
+- **Rows to load**: a query returns up to 1,000 rows by default and 5,000 at most (the DBX limit). A panel that hits its limit shows `⚠ First … rows`, because its totals can be too low; group the data in SQL instead.
+
+## 🖱️ Click to filter
+
+Outside Edit mode, clicking a bar, slice, point or table cell sets the dashboard filter with the same name as that result column; clicking it again clears the filter. Choose another filter, or turn it off, under **Click to filter** in Chart Config.
+
+## 🕘 Backup and history
+
+- **+ → Back up all dashboards** saves everything in one file; **Import backup** restores it.
+- **History** keeps the last 20 versions of each dashboard, whenever you or an AI tool changes or deletes it. They are stored by the sidecar in `history/` inside the plugin data folder, not in backups.
+- Auto-refresh is set per dashboard and can be turned off.
 
 ## 🧩 MCP resources & prompts
 

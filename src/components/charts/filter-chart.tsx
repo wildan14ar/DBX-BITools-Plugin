@@ -53,7 +53,7 @@ export default function FilterChart({ filters, values, columns, rows, truncated,
             <div className="bi-field-body">
               {children}
               {limited && filter.type.endsWith("enum") && (
-                <span className="bi-field-note">Options come from the first 200 rows. Use SELECT DISTINCT to list them all.</span>
+                <span className="bi-field-note">Options come from the first {rows.length.toLocaleString()} rows. Use SELECT DISTINCT to list them all.</span>
               )}
             </div>
           </div>

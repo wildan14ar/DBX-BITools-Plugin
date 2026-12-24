@@ -31,6 +31,8 @@ export const CHART_TYPES: ChartType[] = [
   "filter",
 ];
 const FILTER_TYPES: PanelFilterDef["type"][] = ["enum", "multi_enum", "date_range", "number_range", "text_contains"];
+/** Far above any real dashboard; panels beyond it would be lost on load. */
+const MAX_PANELS = 500;
 export const DEFAULT_TITLE = "Untitled dashboard";
 export const AGGREGATIONS: Aggregation[] = ["sum", "avg", "count", "min", "max"];
 
@@ -57,6 +59,10 @@ const SAMPLE_SQL: Record<ChartType, string> = {
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
+
+/** Zero means auto-refresh is off. */
+const isInterval = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0;
 
 let sequence = 0;
 export function uid(prefix: string): string {
@@ -158,6 +164,26 @@ export function addPanel(panels: Panel[], chartType: ChartType, targetConnection
     ...panels,
     createPanel(chartType, { targetConnection, x: 0, y: panels.length * 4, w: 6, h: 4 }),
   ];
+}
+
+const copyOf = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
+/** Adds a copy of a panel below the others. */
+export function duplicatePanel(panels: Panel[], id: string): Panel[] {
+  const source = panels.find((panel) => panel.id === id);
+  if (!source) return panels;
+  const bottom = Math.max(...panels.map((panel) => panel.y + panel.h));
+  return [...panels, {
+    ...copyOf(source), id: uid("panel"), title: source.title && `${source.title} (copy)`, x: 0, y: bottom,
+  }];
+}
+
+export function duplicateDashboard(source: Dashboard, order: number): Dashboard {
+  const copy = copyOf(source);
+  return {
+    ...copy, id: uid("dashboard"), title: `${source.title} (copy)`, order,
+    panels: copy.panels.map((panel) => ({ ...panel, id: uid("panel") })),
+  };
 }
 
 export function updatePanel(panels: Panel[], id: string, patch: Partial<Panel>): Panel[] {
@@ -294,7 +320,7 @@ export function normalizeState(value: unknown): PluginState {
     const rawPanels = Array.isArray(item.panels) ? item.panels : [];
     const panels = rawPanels
       .filter(isRecord)
-      .slice(0, 50)
+      .slice(0, MAX_PANELS)
       .map((panel, index) => normalizePanel(panel, usedPanels, index));
 
     dashboards.push({
@@ -308,6 +334,7 @@ export function normalizeState(value: unknown): PluginState {
           : "",
       order: typeof item.order === "number" && Number.isFinite(item.order) ? item.order : index,
       panels,
+      ...(isInterval(item.refreshIntervalMs) ? { refreshIntervalMs: item.refreshIntervalMs } : {}),
     });
   }
   // An empty workspace stays empty — the UI shows a home page instead of
@@ -373,11 +400,7 @@ export function normalizeState(value: unknown): PluginState {
     filterValues,
     collapsedFolderIds,
     refreshIntervalMs:
-      typeof raw.refreshIntervalMs === "number" &&
-      Number.isFinite(raw.refreshIntervalMs) &&
-      raw.refreshIntervalMs > 0
-        ? raw.refreshIntervalMs
-        : 30000,
+      isInterval(raw.refreshIntervalMs) ? raw.refreshIntervalMs : 30000,
     defaultQueryConnectionId:
       typeof raw.defaultQueryConnectionId === "string" ? raw.defaultQueryConnectionId : undefined,
     biConnections,

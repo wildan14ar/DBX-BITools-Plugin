@@ -7,6 +7,7 @@ import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
 import ConnectionMapPage from "./components/ConnectionMapPage";
 import ConnectionsPage from "./components/ConnectionsPage";
+import HistoryPage from "./components/HistoryPage";
 import Inspector from "./components/Inspector";
 import { BrandIcon, SidebarIcon } from "./components/icons";
 import PanelCard from "./components/PanelCard";
@@ -29,7 +30,7 @@ export default function App() {
   const [exporting, setExporting] = useState(false);
 
   /** The dashboard on screen; the connection pages take its place. */
-  const shownDashboard = w.mapping || w.connectionPage ? null : w.activeDashboard;
+  const shownDashboard = w.mapping || w.connectionPage || w.historyPage ? null : w.activeDashboard;
 
   useEffect(() => {
     const node = containerRef.current;
@@ -76,6 +77,8 @@ export default function App() {
     downloadImage: (panel: Panel) => void handleDownloadPanel(panel),
     downloadData: handleDownloadData,
     setFilterValue: w.setFilterValue,
+    setFilterValues: w.setActiveFilters,
+    duplicate: (panel: Panel) => w.copyPanel(panel.id),
   };
   const latestHandlers = useRef<PanelActions>(handlers);
   useLayoutEffect(() => { latestHandlers.current = handlers; });
@@ -85,6 +88,8 @@ export default function App() {
     downloadImage: (panel) => latestHandlers.current.downloadImage(panel),
     downloadData: (panel, format) => latestHandlers.current.downloadData(panel, format),
     setFilterValue: (key, value) => latestHandlers.current.setFilterValue(key, value),
+    setFilterValues: (values) => latestHandlers.current.setFilterValues(values),
+    duplicate: (panel) => latestHandlers.current.duplicate(panel),
   }), []);
 
   function renderPanel(panel: Panel) {
@@ -94,6 +99,7 @@ export default function App() {
         editable={w.editing}
         result={w.results[panel.id]}
         filterValues={w.activeFilterValues}
+        filters={w.dashboardFilters}
         busy={w.busy[panel.id]}
         selected={w.selectedPanelId === panel.id}
         actions={panelActions}
@@ -114,6 +120,10 @@ export default function App() {
     const title = w.dashboards.find((dashboard) => dashboard.id === id)?.title ?? "dashboard";
     const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "dashboard";
     downloadJson(w.exportData(id), `bitools-${slug}-${new Date().toISOString().slice(0, 10)}.json`);
+  }
+
+  function handleExportAll() {
+    downloadJson(w.exportData(), `bitools-backup-${new Date().toISOString().slice(0, 10)}.json`);
   }
 
   async function handleExportImage(format: "png" | "pdf") {
@@ -181,6 +191,10 @@ export default function App() {
           collapsed={!w.sidebarOpen}
           autoRename={w.lastCreated}
           onExportDashboard={handleExportDashboard}
+        onExportAll={handleExportAll}
+        onDuplicateDashboard={w.copyDashboard}
+        historyOpen={w.historyPage}
+        onOpenHistory={w.openHistory}
         onAddPanel={w.addPanelFromMenu}
         onImportBackup={handleImport}
         connectionsOpen={!!w.connectionPage}
@@ -236,6 +250,8 @@ export default function App() {
           onToggleSidebar={w.toggleSidebar}
           onSave={w.saveConnections}
         />
+      ) : w.historyPage ? (
+        <HistoryPage dashboards={w.dashboards} editing={w.editing} onRestore={w.restoreVersion} onToggleSidebar={w.toggleSidebar} />
       ) : (
       <div className="workspace">
         <header className="topbar">
@@ -284,8 +300,9 @@ export default function App() {
                   <button type="button" className="btn primary" onClick={w.saveEdit}>Save</button>
                   <RefreshMenu
                     disabled={!w.ready}
-                    intervalMs={w.refreshIntervalMs}
-                    onIntervalChange={w.setRefreshIntervalMs}
+                    intervalMs={w.dashboardRefreshMs}
+                    onIntervalChange={w.setDashboardRefresh}
+                    onUseForAll={w.applyRefreshToAll}
                     onRefreshAll={w.runAll}
                   />
                 </>
@@ -294,8 +311,9 @@ export default function App() {
                   <button type="button" className="btn subtle" onClick={w.startEdit} disabled={!w.ready}>Edit</button>
                   <RefreshMenu
                     disabled={!w.ready}
-                    intervalMs={w.refreshIntervalMs}
-                    onIntervalChange={w.setRefreshIntervalMs}
+                    intervalMs={w.dashboardRefreshMs}
+                    onIntervalChange={w.setDashboardRefresh}
+                    onUseForAll={w.applyRefreshToAll}
                     onRefreshAll={w.runAll}
                   />
                 </>
@@ -367,6 +385,8 @@ export default function App() {
                 onCreatePanel={w.createPanelFrom}
                 onPatch={w.patchSelected}
                 onPaletteForAll={w.setPaletteForAll}
+                onLocaleForAll={w.setLocaleForAll}
+                filters={w.dashboardFilters}
               />
             </ResizablePane>
           )}

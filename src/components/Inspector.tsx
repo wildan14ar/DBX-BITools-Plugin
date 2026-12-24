@@ -16,10 +16,12 @@ import ChartVisual from "./charts/chart-visual";
 import EmptyState from "./charts/empty-state";
 import PanelTitle from "./charts/panel-title";
 import { ColorField, ColorListField, Field, ListField, NumberField, PaletteField, RangeField, Segmented, TextField, ThresholdField } from "./editor/controls";
+import { ClickFilterField, ColorRulesField, ColumnFormatsField, CompareField, FormatField, LocaleSelect } from "./editor/data-fields";
+import { cellClickFilter, chartClickFilter } from "../lib/click-filter";
 import { DEFAULT_PALETTE, paletteColors } from "../lib/chart-colors";
 import { useChartColors } from "../lib/chart-theme";
-import { configForType, hasOwnColors, showsLabels, showsLegend, supportsConfig, withPalette } from "../lib/chart-config";
-import { isSafeColumn } from "../lib/filters";
+import { configForType, DEFAULT_MAX_ROWS, hasOwnColors, MAX_ROWS, showsLabels, showsLegend, supportsConfig, withPalette } from "../lib/chart-config";
+import { filterKey, isSafeColumn } from "../lib/filters";
 
 const CHART_LABELS: Record<ChartType, string> = {
   text: "Text", kpi: "KPI", table: "Table", bar: "Bar",
@@ -36,6 +38,7 @@ const VALIGNMENTS = [
   { value: "top", label: "Top" }, { value: "center", label: "Center" }, { value: "bottom", label: "Bottom" },
 ] as const;
 const AGG_OPTIONS = AGGREGATIONS.map((value) => ({ value, label: value.toUpperCase() }));
+const KPI_AGG_OPTIONS = [...AGG_OPTIONS, { value: "last" as const, label: "LAST" }];
 
 interface InspectorProps {
   selectedPanel: Panel | null;
@@ -51,6 +54,10 @@ interface InspectorProps {
   onCreatePanel: (panel: Panel) => void;
   onPatch: (patch: Partial<Panel>) => void;
   onPaletteForAll: (palette: string) => void;
+  /** Uses the same separators in every chart of the dashboard. */
+  onLocaleForAll: (locale: string) => void;
+  /** Filters of the dashboard. */
+  filters: PanelFilterDef[];
 }
 
 function ColumnSelect({
@@ -101,6 +108,8 @@ export default function Inspector({
   onCreatePanel,
   onPatch,
   onPaletteForAll,
+  onLocaleForAll,
+  filters,
 }: InspectorProps) {
   const [draft, setDraft] = useState<Panel | null>(null);
   const isDraft = !selectedPanel;
@@ -149,6 +158,9 @@ export default function Inspector({
         columns={columns}
         onPatch={applyPatch}
         onPaletteForAll={selectedPanel ? onPaletteForAll : undefined}
+        onLocaleForAll={selectedPanel ? onLocaleForAll : undefined}
+        filters={filters}
+        result={result}
       />
 
       <div className="inspector-actions">
@@ -210,11 +222,17 @@ function ConfigFields({
   columns,
   onPatch,
   onPaletteForAll,
+  onLocaleForAll,
+  filters,
+  result,
 }: {
   panel: Panel;
   columns: string[];
   onPatch: (patch: Partial<Panel>) => void;
   onPaletteForAll?: (palette: string) => void;
+  onLocaleForAll?: (locale: string) => void;
+  filters: PanelFilterDef[];
+  result?: QueryResult;
 }) {
   const config = panel.config;
   const theme = useChartColors();
@@ -222,6 +240,11 @@ function ConfigFields({
   const ownColors = hasOwnColors(panel.chartType, config);
   const chartType = panel.chartType;
   const supports = (key: keyof PanelConfig) => supportsConfig(chartType, key);
+  const automatic = { ...config, clickFilter: undefined };
+  const automaticFilters = [...new Set((chartType === "table"
+    ? (config.columns?.length ? config.columns : columns.map((_, index) => index)).map((index) => cellClickFilter(automatic, filters, columns[index]))
+    : [chartClickFilter(chartType, automatic, filters, columns)]
+  ).flatMap((filter) => (filter ? [filter.label || filterKey(filter)] : [])))];
   const patchConfig = (patch: Partial<PanelConfig>) => onPatch({ config: { ...config, ...patch } });
 
   function updateFilter(index: number, patch: Partial<PanelFilterDef>) {
@@ -361,7 +384,12 @@ function ConfigFields({
       {chartType === "kpi" && (
         <>
           <ColumnSelect columns={columns} value={config.column ?? 0} onChange={(value) => patchConfig({ column: value })} label="Value" />
-          <AggSelect value={config.agg ?? "sum"} onChange={(value) => patchConfig({ agg: value })} />
+          {config.compare !== "previous_row" && (
+            <Field label="Aggregation">
+              <Segmented value={config.agg ?? "sum"} onChange={(agg) => patchConfig({ agg })} options={KPI_AGG_OPTIONS} columns={6} />
+            </Field>
+          )}
+          <CompareField config={config} columns={columns} onChange={patchConfig} />
         </>
       )}
 
@@ -641,6 +669,33 @@ function ConfigFields({
         </>
       )}
 
+      {supports("format") && (
+        <Field label={chartType === "table" ? "Number separators" : chartType === "combo" ? "Bar number format" : "Number format"}>
+          {chartType === "table"
+            ? <LocaleSelect value={config.format?.locale} onChange={(locale) => patchConfig({ format: locale ? { locale } : undefined })} />
+            : <FormatField value={config.format} onChange={(format) => patchConfig({ format })} />}
+          {onLocaleForAll && (
+            <button type="button" className="btn subtle small" onClick={() => onLocaleForAll(config.format?.locale ?? "")}>Use these separators for all charts</button>
+          )}
+        </Field>
+      )}
+      {supports("lineFormat") && (
+        <Field label="Line number format">
+          <FormatField label="Line number format" withLocale={false} value={config.lineFormat} onChange={(format) => patchConfig({ lineFormat: format && { ...format, locale: config.format?.locale } })} />
+        </Field>
+      )}
+      {supports("columnFormats") && <ColumnFormatsField value={config.columnFormats} columns={columns} onChange={(columnFormats) => patchConfig({ columnFormats })} />}
+      {supports("colorRules") && config.tableMode !== "pivot" && <ColorRulesField value={config.colorRules} columns={columns} onChange={(colorRules) => patchConfig({ colorRules })} />}
+      {supports("clickFilter") && config.tableMode !== "pivot" && (
+        <ClickFilterField
+          type={chartType}
+          value={config.clickFilter}
+          filters={filters}
+          automatic={automaticFilters}
+          onChange={(clickFilter) => patchConfig({ clickFilter })}
+        />
+      )}
+
       {chartType !== "text" && (
         <Field label="Filters">
           {(config.filters ?? []).map((filter, index) => {
@@ -702,6 +757,12 @@ function ConfigFields({
 
       <Field label="Read-only SQL">
         <textarea rows={5} spellCheck={false} value={panel.sql} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => onPatch({ sql: e.currentTarget.value })} />
+      </Field>
+      <Field label={`Rows to load (up to ${MAX_ROWS.toLocaleString()})`}>
+        <NumberField value={config.maxRows} placeholder={String(DEFAULT_MAX_ROWS)} onChange={(maxRows) => patchConfig({ maxRows })} />
+        {result?.truncated && (
+          <p className="bi-hint warn">The query returned more rows than this, so totals can be too low. Group the data in SQL with SUM and GROUP BY, or load more rows.</p>
+        )}
       </Field>
       <p className="bi-hint">Use <code>{'{{column}}'}</code>, <code>{'{{column_from}}'}</code> and <code>{'{{column_to}}'}</code> for filter values.</p>
       </>

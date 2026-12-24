@@ -17,7 +17,28 @@ export type ChartType =
   | "progress"
   | "filter";
 
-export type Aggregation = "sum" | "avg" | "count" | "min" | "max";
+export type Aggregation = "sum" | "avg" | "count" | "min" | "max" | "last";
+
+/** How numbers are written; without style, compact or decimals they stay as they are. */
+export interface NumberFormat {
+  /** percent writes 25 as 25%, ratio writes 0.25 as 25%. */
+  style?: "number" | "currency" | "percent" | "ratio";
+  currency?: string;
+  decimals?: number;
+  /** 1.2M instead of 1,200,000. */
+  compact?: boolean;
+  /** Decides the separators; empty follows the system. */
+  locale?: string;
+}
+
+export interface ColorRule {
+  column: number;
+  op: "<" | "<=" | ">" | ">=" | "=" | "!=";
+  value?: number | string;
+  /** Compares with this column of the same row instead of `value`. */
+  compareColumn?: number;
+  color: "good" | "warning" | "critical";
+}
 
 export interface PanelFilterDef {
   /** Placeholder/storage key. Legacy filters only had `column`. */
@@ -108,6 +129,21 @@ export interface PanelConfig {
   showTotals?: boolean;
   rowHeight?: number;
   filters?: PanelFilterDef[];
+  /** Rows the query may return; see DEFAULT_MAX_ROWS. */
+  maxRows?: number;
+  format?: NumberFormat;
+  /** Table formats by column index. */
+  columnFormats?: Record<string, NumberFormat>;
+  /** Format of the line in a combo chart. */
+  lineFormat?: NumberFormat;
+  colorRules?: ColorRule[];
+  /** Filter key a click sets; empty matches by column name, "none" turns it off. */
+  clickFilter?: string;
+  compare?: "none" | "previous_row" | "previous_column" | "target_column";
+  compareColumn?: number;
+  compareLabel?: string;
+  lowerIsBetter?: boolean;
+  sparkline?: boolean;
   titlePosition?: string;
   titleAlign?: string;
   titleBold?: boolean;
@@ -141,7 +177,8 @@ export interface Dashboard {
   folderId: string;
   order: number;
   panels: Panel[];
-
+  /** Own auto-refresh interval, 0 for off; without it the workspace interval applies. */
+  refreshIntervalMs?: number;
 }
 
 export interface Folder {
@@ -232,6 +269,8 @@ export interface DbxHost {
     delete?: (key: string) => Promise<void>;
   };
   fileTransfer?: DbxFileTransfer;
+  /** Calls a method of the sidecar. */
+  invoke?: (method: string, params: unknown) => Promise<unknown>;
 }
 
 declare global {

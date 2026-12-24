@@ -9,6 +9,7 @@ use dbx_plugin_sdk::{
 };
 use serde_json::{json, Value};
 
+use crate::core::history;
 use crate::core::util::connection_id;
 
 #[derive(Default)]
@@ -32,6 +33,13 @@ impl PluginHandler for Plugin {
             "connection/connect" => self.connect(&params),
             "connection/disconnect" => self.disconnect(&params),
             "mcp/tools" => Ok(tools::mcp_tools()),
+            // Called by the workbench: versions do not fit in the plugin storage.
+            "history/list" => Ok(history::list()),
+            "history/get" => history::get(text(&params, "dashboardId"), text(&params, "versionId"))
+                .ok_or_else(|| PluginError::new(-32602, "Version not found")),
+            "history/add" => history::record(&params["dashboard"], "you")
+                .map(|_| json!({ "success": true }))
+                .map_err(|error| PluginError::new(-32000, error)),
             "mcp/call" => Ok(tools::call_tool(&params)),
             _ => Err(PluginError::method_not_found(method)),
         }
@@ -56,6 +64,10 @@ impl Plugin {
             .remove(id);
         Ok(json!({ "success": true }))
     }
+}
+
+fn text<'a>(params: &'a Value, key: &str) -> &'a str {
+    params.get(key).and_then(Value::as_str).unwrap_or("")
 }
 
 fn main() -> std::io::Result<()> {

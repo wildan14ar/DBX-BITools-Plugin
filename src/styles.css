@@ -36,6 +36,7 @@ body {
   .tools-menu { @apply absolute right-2 z-20 flex min-w-[160px] flex-col gap-0.5 rounded border p-1 shadow-lg; top: calc(100% - 2px); background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
   .tools-menu button { @apply flex items-center gap-2 rounded px-2 py-1.5 text-left text-[11px]; border: 0; background: transparent; color: var(--color-foreground); cursor: pointer; }
   .tools-menu button:hover { background: var(--dbx-bi-hover); }
+  .tools-menu button:disabled { @apply cursor-default opacity-50; }
   .tools-menu-label { @apply px-2 pt-1 text-[10px] font-semibold uppercase; color: var(--color-muted-foreground); }
   .brand { @apply flex items-center gap-2 text-base font-bold; color: var(--color-primary, #2b6ef2); }
   .mark { @apply grid size-6 place-items-center rounded text-sm; border-radius: var(--radius-sm, 4px); background: var(--color-primary, #2b6ef2); color: var(--color-primary-foreground, #fff); }
@@ -95,13 +96,14 @@ body {
   .refresh-icon { @apply grid h-8 w-8 place-items-center rounded-l-none p-0; border-left: 1px solid color-mix(in srgb, var(--color-primary-foreground, #fff) 35%, transparent); }
   @keyframes dbx-refresh-spin { to { transform: rotate(360deg); } }
   .refresh-spin { display: inline-flex; animation: dbx-refresh-spin 0.8s linear infinite; }
-  .refresh-menu { @apply absolute right-0 z-30 flex max-h-[260px] min-w-[190px] flex-col gap-0.5 overflow-auto rounded border p-1 shadow-lg; top: calc(100% + 4px); background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
+  .refresh-menu { @apply absolute right-0 z-30 flex max-h-[360px] min-w-[190px] flex-col gap-0.5 overflow-auto rounded border p-1 shadow-lg; top: calc(100% + 4px); background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
   .refresh-menu button { @apply flex items-center justify-between gap-2 rounded px-2 py-1.5 text-left text-[11px]; border: 0; background: transparent; color: var(--color-foreground); cursor: pointer; }
   .refresh-menu button:hover { background: var(--dbx-bi-hover); }
   .refresh-menu button.active { background: var(--color-primary-alpha, var(--dbx-bi-hover)); }
   .refresh-menu-heading { @apply px-2 pb-0.5 pt-1 text-[9px] font-bold uppercase tracking-wider; color: var(--color-muted-foreground); }
   .refresh-menu-dot { @apply size-1.5 shrink-0 rounded-full; background: var(--color-primary, #2b6ef2); }
   .refresh-menu-label { @apply truncate; }
+  .refresh-menu .refresh-menu-all { @apply mt-0.5 rounded-none border-t pt-2; border-color: var(--color-border, #e4e8ee); }
   .refresh-menu-type { @apply shrink-0 text-[9px] uppercase; color: var(--color-muted-foreground); }
 
   /* Content & home */
@@ -190,6 +192,7 @@ body {
   .visual { @apply flex min-h-0 flex-1 items-center justify-center overflow-hidden; }
   .visual > * { @apply w-full min-w-0; }
   .run-meta { @apply inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[9px]; background: var(--color-muted, #f0f3f8); color: var(--color-muted-foreground); }
+  .run-meta.partial { @apply font-semibold; background: color-mix(in srgb, #fbb315 28%, transparent); color: var(--color-foreground); }
   .run-meta-dot { @apply size-1.5 rounded-full; background: var(--color-success, #16a34a); }
   .card-busy { @apply text-xs; color: var(--color-muted-foreground); }
 
@@ -212,6 +215,11 @@ body {
   .inspector-actions { @apply mt-auto flex gap-2; }
   .field, .ed-field { @apply grid gap-1.5; }
   .ed-label, .bi-field-label { @apply text-[10px]; color: var(--color-muted-foreground); }
+  .ed-format, .ed-rule-row { @apply grid gap-1.5; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+  .ed-rule { @apply grid gap-1.5 rounded border p-2; border-color: var(--color-border, #e4e8ee); }
+  .ed-rule-head { @apply flex items-center justify-between text-[11px] font-semibold; }
+  .ed-rule-head button { @apply border-0 bg-transparent px-1 text-sm; color: var(--color-muted-foreground); cursor: pointer; }
+  .bi-hint.warn { color: var(--color-foreground); }
   .field input, .field select, .ed-field input, .ed-field select { @apply h-8 w-full rounded border px-2 py-0 text-xs; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
   .field textarea, .ed-field textarea { @apply w-full rounded border px-2 py-1.5 text-xs; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
   .field textarea, .ed-field textarea { @apply resize-y; font-family: var(--font-mono, ui-monospace, monospace); }
@@ -270,9 +278,16 @@ body {
   .bi-echart { @apply relative h-full min-h-0 w-full; }
   .bi-export-snapshot { @apply pointer-events-none absolute inset-0 z-[5] h-full w-full; object-fit: contain; }
   .bi-text { @apply flex h-full min-h-full w-full flex-col leading-relaxed; }
-  .bi-kpi { @apply flex h-full min-h-0 flex-col items-center justify-center; }
+  .bi-kpi { @apply flex h-full min-h-0 w-full flex-col items-center justify-center; container-type: size; }
   .bi-kpi-label { @apply text-[10px] font-bold uppercase tracking-widest; color: var(--color-muted-foreground); }
-  .bi-kpi-value { @apply mt-2 text-[34px] font-bold tabular-nums; color: var(--color-info, var(--color-primary)); }
+  .bi-kpi-change { @apply mt-1 max-w-full shrink-0 truncate px-2 text-[11px]; color: var(--color-muted-foreground); }
+  .bi-kpi-change b { @apply font-semibold; }
+  .bi-kpi-change.good b { color: var(--color-success, #0a8f1f); }
+  .bi-kpi-change.bad b { color: var(--color-destructive, #dc3c3d); }
+  .bi-kpi-trend { @apply mt-1 h-7 w-full shrink px-2; min-height: 0; }
+  .bi-kpi-trend polyline { fill: none; stroke: var(--color-info, var(--color-primary, #2b6ef2)); stroke-width: 2; stroke-linejoin: round; }
+  @container (max-height: 105px) { .bi-kpi-trend { display: none; } }
+  .bi-kpi-value { @apply mt-1 whitespace-nowrap font-bold leading-tight tabular-nums; font-size: clamp(12px, calc(96cqw / (var(--kpi-chars, 6) * 0.62)), 34px); color: var(--color-info, var(--color-primary)); }
   .visual:has(.bi-table-pane) { @apply flex-col items-stretch justify-stretch; }
   .bi-table-pane { @apply flex h-full min-h-0 w-full flex-1 flex-col; }
   .bi-table-wrap { @apply min-h-0 flex-1 overflow-auto; }
@@ -288,7 +303,13 @@ body {
   .bi-pager button { @apply rounded border px-1.5 py-0.5; border-color: var(--color-border, #d9dee8); color: var(--color-foreground); cursor: pointer; }
   .bi-pager button:disabled { @apply cursor-default opacity-40; }
   .bi-strong { @apply font-semibold; }
-  .bi-num { @apply text-right tabular-nums; }
+  .bi-table .bi-num { @apply text-right tabular-nums; }
+  .bi-cell-good { background: color-mix(in srgb, #0aac23 22%, transparent); }
+  .bi-cell-warning { background: color-mix(in srgb, #fbb315 28%, transparent); }
+  .bi-cell-critical { background: color-mix(in srgb, #dc3c3d 24%, transparent); }
+  .bi-cell-filter { @apply max-w-full cursor-pointer truncate border-0 bg-transparent p-0 align-bottom; color: inherit; font: inherit; }
+  .bi-cell-filter:hover { text-decoration: underline; }
+  .bi-cell-filter.active { @apply font-bold; color: var(--color-primary, #2b6ef2); }
   .bi-filters { @apply grid gap-2.5 py-1; }
   .bi-field { @apply grid items-center gap-x-2 gap-y-1; grid-template-columns: minmax(48px, 24%) minmax(0, 1fr); }
   .bi-field-label { @apply truncate; }

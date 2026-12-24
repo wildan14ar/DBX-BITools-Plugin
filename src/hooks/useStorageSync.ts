@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { keepVersions, replacedDashboards } from "../lib/history";
 import { mergeStates, stableKey } from "../lib/merge";
 import { readStoredState, writeStoredState } from "../lib/storage";
 import type { HostStorage } from "../lib/storage";
@@ -62,7 +63,9 @@ export function useStorageSync(options: StorageSyncOptions) {
     const storage = hostStorage();
     if (!storage) return;
     await enqueue(async () => {
+      const before = synced.current?.state;
       await writeStoredState(storage, state);
+      if (before) void keepVersions(replacedDashboards(before, state));
       synced.current = { key: stableKey(state), state };
     });
   }
@@ -79,8 +82,10 @@ export function useStorageSync(options: StorageSyncOptions) {
         const local = latest.current.current;
         const base = synced.current;
         const changed = base && hasDashboards(saved) && stableKey(saved) !== base.key;
-        const next = changed ? mergeStates(base.state, local, latest.current.resolve(saved)) : local;
+        const stored = changed ? latest.current.resolve(saved) : base?.state;
+        const next = changed && stored ? mergeStates(base.state, local, stored) : local;
         await writeStoredState(storage, next);
+        if (stored) void keepVersions(replacedDashboards(stored, next));
         synced.current = { key: stableKey(next), state: next };
         // Keep anything the user changed while the save was running.
         if (changed) latest.current.apply(mergeStates(local, latest.current.current, next));
@@ -88,7 +93,7 @@ export function useStorageSync(options: StorageSyncOptions) {
       if (!silent) latest.current.setNotice("Dashboards saved.");
       return true;
     } catch (error) {
-      if (!silent) latest.current.setNotice(`Save failed: ${error instanceof Error ? error.message : String(error)}`);
+      latest.current.setNotice(`Save failed: ${error instanceof Error ? error.message : String(error)}`);
       return false;
     }
   }

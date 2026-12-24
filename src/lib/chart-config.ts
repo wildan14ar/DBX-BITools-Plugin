@@ -30,6 +30,15 @@ export function showsLegend(type: ChartType, config: PanelConfig, seriesCount = 
   return config.legend ?? (type === "combo" || seriesCount > 1);
 }
 
+export const DEFAULT_MAX_ROWS = 1000;
+/** DBX returns no more than this per query. */
+export const MAX_ROWS = 5000;
+
+export function maxRowsOf(config: PanelConfig): number {
+  const rows = Math.round(Number(config.maxRows));
+  return rows > 0 ? Math.min(rows, MAX_ROWS) : DEFAULT_MAX_ROWS;
+}
+
 const COLOR_KEYS = ["colors", "colorScale", "colorRange", "barColor", "lineColor", "positiveColor", "negativeColor"] as const;
 
 /** True when a chart sets its own colors, which win over its palette. */
