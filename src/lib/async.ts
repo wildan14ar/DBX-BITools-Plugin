@@ -1,16 +1,17 @@
-/** Runs `task` for every item with at most `limit` running at once. */
-export async function runLimited<T>(
-  items: T[],
-  limit: number,
-  task: (item: T) => Promise<void>
-): Promise<void> {
-  let next = 0;
-  async function worker() {
-    while (next < items.length) {
-      const item = items[next];
-      next += 1;
-      await task(item);
+/** Runs tasks in order with at most `limit` at once. */
+export function createQueue(limit: number): <T>(task: () => Promise<T>) => Promise<T> {
+  const waiting: Array<() => void> = [];
+  let running = 0;
+  return async (task) => {
+    if (running >= limit) await new Promise<void>((resolve) => waiting.push(resolve));
+    else running += 1;
+    try {
+      return await task();
+    } finally {
+      // Hand the place to the next task, or give it up.
+      const next = waiting.shift();
+      if (next) next();
+      else running -= 1;
     }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  };
 }

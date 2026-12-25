@@ -1,4 +1,4 @@
-import type { PanelFilterDef } from "../types";
+import type { Panel, PanelFilterDef } from "../types";
 
 /** Reads `a, b` or, for values that contain commas, a JSON array of strings. */
 export function parseList(text: string): string[] {
@@ -53,13 +53,27 @@ export function valueKeys(filter: PanelFilterDef): string[] {
   return isRange(filter) ? [`${key}_from`, `${key}_to`] : [key];
 }
 
-/** Initial values from `defaultValue`; ranges are written as `from..to`, either side optional. */
+/** Initial values from `defaultValue`; ranges are written as `from..to`, either side optional, or as a relative period. */
 export function defaultValues(filter: PanelFilterDef): Record<string, string> {
   if (!filter.defaultValue || !filterKey(filter)) return {};
+  const text = filter.defaultValue.trim();
+  if (filter.type === "date_range" && text.startsWith("@")) {
+    return Object.fromEntries(valueKeys(filter).map((key) => [key, text]));
+  }
   const parts = isRange(filter) ? filter.defaultValue.split("..") : [filter.defaultValue];
   return Object.fromEntries(valueKeys(filter)
     .map((key, index) => [key, (parts[index] ?? "").trim()])
     .filter(([, value]) => value));
+}
+
+/** The filters declared by the panels of a dashboard; the first one with a key wins. */
+export function dashboardFilters(panels: Panel[]): PanelFilterDef[] {
+  const found = new Map<string, PanelFilterDef>();
+  for (const filter of panels.flatMap((panel) => panel.config.filters ?? [])) {
+    const key = filterKey(filter);
+    if (key && !found.has(key)) found.set(key, { ...filter, key, column: filter.column || key });
+  }
+  return [...found.values()];
 }
 
 /** Filters that depend on `key`, directly or through another filter. */

@@ -3,7 +3,7 @@
   <h1>BITools</h1>
   <p><strong>Business Intelligence dashboards built inside DBX — powered by your existing connections.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.20.69-blue.svg" alt="version" />
+    <img src="https://img.shields.io/badge/version-0.20.70-blue.svg" alt="version" />
     <img src="https://img.shields.io/badge/license-Apache--2.0-green.svg" alt="license" />
     <img src="https://img.shields.io/badge/DBX-%3E%3D0.6-orange.svg" alt="DBX version" />
     <img src="https://img.shields.io/badge/stack-React%20%7C%20Rust-575fc9.svg" alt="stack" />
@@ -36,7 +36,10 @@ BITools is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds 
 - 🖼️ **Full-dashboard export**: topbar `PNG` or `PDF` (before `Edit`) captures the whole canvas; DBX's native save dialog lets you choose the local destination, with a browser download fallback. Per-panel image, XLSX and CSV downloads remain in the card menu.
 - ⚡ **Near-instant MCP sync**: workbench state is re-read every second, so tool writes show up without a manual reload.
 - 🎨 **Color palettes** per chart or for a whole dashboard, matched to the DBX light and dark themes, plus custom colors.
-- 🤖 **29 MCP tools** for dashboards, panels, folders and settings via a Rust sidecar.
+- 📅 **Relative dates**: *This month*, *Last 7 days* and more, in the filter or as its default.
+- 🗂️ **Tabs** within a dashboard, **drill-down** to a tab or another dashboard, and a **presentation mode** that moves through dashboards.
+- 📖 **Metric dictionary**: agreed definitions, shown on charts and read by AI tools.
+- 🤖 **39 MCP tools** for dashboards, panels, metrics, history, folders and settings via a Rust sidecar.
 
 ## 🧰 Stack
 
@@ -68,7 +71,7 @@ bun run build
 npx @dbx-app/plugin-cli package .
 ```
 
-Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.69-linux-x64.dbxp`.
+Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.70-linux-x64.dbxp`.
 
 To install locally:
 
@@ -111,10 +114,14 @@ State lives in `host.storage` under key `dashboard`, at `plugin-data/io.github.w
 
 | Access | Tools |
 | --- | --- |
-| Read-only | `bitools_ping`, `bitools_connection_info`, `bitools_list_dashboards`, `bitools_get_dashboard`, `bitools_export_dashboard`, `bitools_list_folders`, `bitools_get_settings`, `bitools_list_resources`, `bitools_read_resource`, `bitools_list_prompts`, `bitools_get_prompt` |
-| Needs approval | `bitools_create_dashboard`, `bitools_rename_dashboard`, `bitools_delete_dashboard`, `bitools_add_panel`, `bitools_update_panel`, `bitools_delete_panel`, `bitools_set_panel_layout`, `bitools_reorder_panels`, `bitools_create_folder`, `bitools_rename_folder`, `bitools_delete_folder`, `bitools_move_dashboard`, `bitools_save_connection`, `bitools_set_filter_value`, `bitools_set_filter_values`, `bitools_clear_filters`, `bitools_set_refresh_interval`, `bitools_set_folder_collapsed` |
+| Read-only | `bitools_ping`, `bitools_connection_info`, `bitools_list_dashboards`, `bitools_get_dashboard`, `bitools_export_dashboard`, `bitools_get_panel_status`, `bitools_list_versions`, `bitools_list_metrics`, `bitools_list_folders`, `bitools_get_settings`, `bitools_list_resources`, `bitools_read_resource`, `bitools_list_prompts`, `bitools_get_prompt` |
+| Needs approval | `bitools_build_dashboard`, `bitools_duplicate_dashboard`, `bitools_duplicate_panel`, `bitools_set_tabs`, `bitools_restore_version`, `bitools_save_metric`, `bitools_delete_metric`, `bitools_create_dashboard`, `bitools_rename_dashboard`, `bitools_delete_dashboard`, `bitools_add_panel`, `bitools_update_panel`, `bitools_delete_panel`, `bitools_set_panel_layout`, `bitools_reorder_panels`, `bitools_create_folder`, `bitools_rename_folder`, `bitools_delete_folder`, `bitools_move_dashboard`, `bitools_save_connection`, `bitools_set_filter_value`, `bitools_set_filter_values`, `bitools_clear_filters`, `bitools_set_refresh_interval`, `bitools_set_folder_collapsed` |
 
 Enable **Plugin Center → Installed → Built-in AI tools**, create and open a **BITools** connection, attach it to the conversation, and enable the plugin toolset in **Settings → MCP → Capabilities**.
+
+**Building in one call:** `bitools_build_dashboard` creates a dashboard with all its panels, tabs, filters and links. It checks everything first; with any problem it saves nothing and lists them all. `validateOnly` only checks.
+
+**Seeing the result:** the sidecar cannot query DBX, so the workbench reports how each panel's last run went (error, row count, column names, cut off or not; never the rows) and `bitools_get_panel_status` reads it. The dashboard has to be open in BITools. Panels an AI tool just wrote are loaded even when they are off screen. The reports are in `panel-status.json` in the plugin data folder.
 
 Agents should read `bitools://layout-guide` before building a dashboard: it defines the 12-column grid, a practical panel recipe, and the requirement to call `add_panel` sequentially. The first row should be a `text` panel describing the dashboard's purpose, data source, refresh cadence and filters — text panels need no SQL or connection. Full context is also available through the `layout-guide` prompt, and chart-specific keys through `bitools://chart-config`.
 
@@ -137,6 +144,17 @@ Tool writes change plugin storage directly. The workbench polls storage every se
 
 Long values are cut off with `…` in a table. Rest the pointer on one to see all of it.
 
+## 🗂️ Tabs, drill-down and presentation
+
+- **Tabs:** *Edit → + Add tabs*. The charts you have stay in the first tab. The open tab can be renamed, moved or removed; its charts then move to the tab beside it. **Tab** in Chart Config moves one chart, and *All tabs* suits shared filters. Filters work on every tab. PNG and PDF export the open tab.
+- **Drill-down:** under **Click opens** in Chart Config, choose a tab or another dashboard. A click on the KPI, mark or table row goes there with the filters both sides share and the clicked value, when a filter there is named like the result column. The **←** button returns with the old filters. It replaces click-to-filter for that chart.
+- **Present:** shows this dashboard, its folder or all of them in turn, scrolling through long ones first. Arrow keys move, `Esc` ends. It uses the full screen if DBX allows that, otherwise the whole plugin tab.
+- **Loading:** only panels on or near the screen are queried; the rest load when you scroll to them, and before an export.
+
+## 📖 Metrics
+
+**Metrics** in the sidebar holds your own definitions: name, definition, SQL, unit and target. Link a chart under **Metric** in Chart Config to show the definition at its title. AI tools read them as `bitools://metrics` before they write SQL or explain a result, and can add confirmed ones; the prompt `draft-metrics` proposes a first list from your dashboards. Backups include them.
+
 ## 🖱️ Click to filter
 
 Outside Edit mode, clicking a bar, slice, point or table cell sets the dashboard filter with the same name as that result column; clicking it again clears the filter. Choose another filter, or turn it off, under **Click to filter** in Chart Config.
@@ -151,10 +169,10 @@ Outside Edit mode, clicking a bar, slice, point or table cell sets the dashboard
 
 DBX's plugin MCP bridge currently exposes only tools (`mcp/tools` + `mcp/call`), so resources and prompts are provided as read-only tools rather than MCP `resources/*` / `prompts/*` methods:
 
-- `bitools_list_resources` / `bitools_read_resource` — saved dashboards as `bitools://dashboard/<id>`, plus `bitools://settings` (including the BITools connections), `bitools://chart-config` (including the palettes), `bitools://layout-guide` and two skills: `bitools://skills/data-analyst` (explore, query, check, chart, report) and `bitools://skills/business-analyst` (metrics, drivers, variance, recommendations).
-- `bitools_list_prompts` / `bitools_get_prompt` — reusable templates: `dashboard-summary`, `panel-insight`, `build-dashboard`, `analyze-data`, `business-review`, `check-dashboard`, `filter-guide`, `layout-guide`.
+- `bitools_list_resources` / `bitools_read_resource` — saved dashboards as `bitools://dashboard/<id>`, plus `bitools://settings` (including the BITools connections), `bitools://chart-config` (including the palettes), `bitools://layout-guide`, `bitools://metrics` and two skills: `bitools://skills/data-analyst` (explore, query, check, chart, report) and `bitools://skills/business-analyst` (metrics, drivers, variance, recommendations).
+- `bitools_list_prompts` / `bitools_get_prompt` — reusable templates: `dashboard-summary`, `panel-insight`, `build-dashboard`, `analyze-data`, `business-review`, `check-dashboard`, `draft-metrics`, `filter-guide`, `layout-guide`.
 
-The skills live in `engine/src/skills/*.md`; edit them there to add your company's own metric definitions, then rebuild. They were written for BITools, drawing on the `data` and `finance` plugins in [anthropics/knowledge-work-plugins](https://github.com/anthropics/knowledge-work-plugins).
+The skills live in `engine/src/skills/*.md`; your company's own metric definitions belong on the Metrics page. They were written for BITools, drawing on the `data` and `finance` plugins in [anthropics/knowledge-work-plugins](https://github.com/anthropics/knowledge-work-plugins).
 
 The `chartType` enum in `add_panel`/`update_panel` now includes all 17 chart types.
 
@@ -168,7 +186,7 @@ Filter panels live in the grid like other panels, but render without visible car
 | --- | --- | --- |
 | `enum` | Select | `column = 'value'` |
 | `multi_enum` | Checkboxes | `column IN ('a', 'b')` |
-| `date_range` | Two date inputs | `column >= 'from'` / `column < 'day after to'` |
+| `date_range` | Quick period, or two date inputs | `column >= 'from'` / `column < 'day after to'` |
 | `number_range` | Two number inputs | `column >= 100` / `column <= 500` |
 | `text_contains` | Text input | `lower(column) LIKE lower('%value%')` |
 
@@ -180,13 +198,15 @@ Explicit placeholders are still supported when you need custom placement:
 - `{{?key:column}}` → `1=1` when empty, otherwise `column = 'value'`.
 - `{{?key_from:column}}` / `{{?key_to:column}}` → `>=` / `<=`; a date in `_to` includes that whole day.
 
+Relative periods are `today`, `yesterday`, `last_7_days`, `last_30_days`, and `this_`/`last_` with `week`, `month`, `quarter` and `year`. They are stored as `@this_month` in both `<key>_from` and `<key>_to` and become dates when the query runs, in the time zone of your computer. Weeks start on Monday; "this month" runs to its last day.
+
 Changing a filter re-runs the panels it affects automatically. MCP can drive the same state with `bitools_set_filter_value`, `bitools_set_filter_values` and `bitools_clear_filters` (all accept an optional `dashboardId`).
 
 ## 🎛️ Chart configuration
 
 ECharts panels share these options where they apply: `colors`, `legend`, `showLabels`, `axisTitleX`, `axisTitleY`, `sort` (`none`/`asc`/`desc`), `limit` and `opacity`. Per-type options: `smooth`/`areaOpacity` (line/area), `labelMode`/`minAngle` (pie/funnel), `barColor`/`lineColor`/`lineSmooth`/`barOpacity` (combo), `symbolSizeRange`/`colorScale`/`trendLine` (scatter), `unit`/`precision`/`showPointer`/`thresholds` (gauge/progress), `gap` (funnel), `breadcrumb`/`roam` (treemap), `positiveColor`/`negativeColor`/`showTotal` (waterfall), `colorRange`/`cellLabels`/`min`/`max` (heatmap), `densityMode` (histogram), and `pageSize`/`showTotals`/`rowHeight` (table). `thresholds` color the range up to each value (0–1). The Inspector shows only the options a chart type supports; the full list per type is in `engine/src/chart-config.json` and is served to agents as `bitools://chart-config`.
 
-Filters also support `defaultValue` (`from..to` for ranges), `searchable` and `dependsOn` for cascading options. Quote columns that contain spaces, such as `"order date"`. Options or multi-select values that contain commas are written as a JSON array: `["PT Maju, Tbk", "CV A"]`.
+Filters also support `defaultValue` (`from..to` for ranges, or a period such as `@this_month` for dates), `searchable` and `dependsOn` for cascading options. Quote columns that contain spaces, such as `"order date"`. Options or multi-select values that contain commas are written as a JSON array: `["PT Maju, Tbk", "CV A"]`.
 
 ## ⚖️ Ethics & Attribution
 

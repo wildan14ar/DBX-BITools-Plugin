@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
+import { DATE_PRESETS, presetLabel, presetOf, presetRange, resolveDates } from "../../lib/dates";
 import {
-  defaultValues, dependentFilters, filterKey, filterOptions, formatList, isIsoDate, parseList, valueKeys,
+  dependentFilters, filterKey, filterOptions, formatList, isIsoDate, parseList, valueKeys,
 } from "../../lib/filters";
 import type { PanelFilterDef } from "../../types";
+import { CalendarIcon } from "../icons";
 
 interface FilterChartProps {
   filters: PanelFilterDef[];
@@ -16,18 +18,6 @@ interface FilterChartProps {
 
 export default function FilterChart({ filters, values, columns, rows, truncated, onChange }: FilterChartProps) {
   const [search, setSearch] = useState<Record<string, string>>({});
-  const appliedDefaults = useRef(new Set<string>());
-
-  useEffect(() => {
-    for (const filter of filters) {
-      for (const [key, value] of Object.entries(defaultValues(filter))) {
-        // An empty string means the user chose "All"; only a value never set gets the default.
-        if (values[key] !== undefined || appliedDefaults.current.has(key)) continue;
-        appliedDefaults.current.add(key);
-        onChange(key, value);
-      }
-    }
-  }, [filters, values, onChange]);
 
   function change(filter: PanelFilterDef, key: string, value: string) {
     onChange(key, value);
@@ -61,11 +51,38 @@ export default function FilterChart({ filters, values, columns, rows, truncated,
 
         if (filter.type === "date_range" || filter.type === "number_range") {
           const isDate = filter.type === "date_range";
-          const from = values[`${key}_from`] ?? "";
-          const to = values[`${key}_to`] ?? "";
+          const preset = isDate && values[`${key}_from`] === values[`${key}_to`] ? presetOf(values[`${key}_from`]) : "";
+          const setRange = (first: string, last: string) => { change(filter, `${key}_from`, first); change(filter, `${key}_to`, last); };
+          if (preset) {
+            const [first, last] = presetRange(preset)!;
+            return field(
+              <div className="bi-date-range">
+                <select aria-label={`${label} period`} title={`${first} — ${last}`} value={preset} onChange={(e) => {
+                  if (e.target.value) setRange(`@${e.target.value}`, `@${e.target.value}`);
+                  else setRange(first, last);
+                }}>
+                  {DATE_PRESETS.map((item) => <option key={item} value={item}>{presetLabel(item)}</option>)}
+                  <option value="">Choose dates…</option>
+                </select>
+                <button type="button" className="bi-date-clear" aria-label={`Clear ${label}`} title="Clear range" onClick={() => setRange("", "")}>×</button>
+              </div>
+            );
+          }
+          // A tool may have set only one side to a relative period; show the date it stands for.
+          const shown = isDate ? resolveDates({ _from: values[`${key}_from`] ?? "", _to: values[`${key}_to`] ?? "" }) : { _from: values[`${key}_from`] ?? "", _to: values[`${key}_to`] ?? "" };
+          const { _from: from, _to: to } = shown;
           return field(
             <>
               <div className="bi-date-range">
+                {isDate && (
+                  <span className="bi-date-preset" title="Quick dates">
+                    <CalendarIcon />
+                    <select aria-label={`Quick dates for ${label}`} value="" onChange={(e) => { if (e.target.value) setRange(`@${e.target.value}`, `@${e.target.value}`); }}>
+                      <option value="">Quick dates</option>
+                      {DATE_PRESETS.map((item) => <option key={item} value={item}>{presetLabel(item)}</option>)}
+                    </select>
+                  </span>
+                )}
                 <input
                   type={isDate ? "text" : "number"}
                   inputMode={isDate ? "numeric" : undefined}
@@ -91,7 +108,7 @@ export default function FilterChart({ filters, values, columns, rows, truncated,
                     className="bi-date-clear"
                     aria-label={`Clear ${label}`}
                     title="Clear range"
-                    onClick={() => { change(filter, `${key}_from`, ""); change(filter, `${key}_to`, ""); }}
+                    onClick={() => setRange("", "")}
                   >×</button>
                 )}
               </div>

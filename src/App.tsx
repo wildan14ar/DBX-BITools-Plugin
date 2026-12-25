@@ -7,14 +7,21 @@ import "react-resizable/css/styles.css";
 import ConnectionMapPage from "./components/ConnectionMapPage";
 import ConnectionsPage from "./components/ConnectionsPage";
 import HistoryPage from "./components/HistoryPage";
+import MetricsPage from "./components/MetricsPage";
 import Inspector from "./components/Inspector";
 import { BrandIcon, SidebarIcon } from "./components/icons";
 import PanelCard from "./components/PanelCard";
 import type { PanelActions } from "./components/PanelCard";
+import { PresentBar, PresentMenu } from "./components/Presentation";
+import type { PresentPlan } from "./components/Presentation";
 import RefreshMenu from "./components/RefreshMenu";
 import ResizablePane from "./components/ResizablePane";
 import Sidebar from "./components/Sidebar";
+import TabBar from "./components/TabBar";
 import { useDashboardWorkspace } from "./hooks/useDashboardWorkspace";
+import { usePanelsOnScreen } from "./hooks/usePanelsOnScreen";
+import { drillTarget } from "./lib/drill";
+import { ALL_TABS } from "./lib/tabs";
 import { elementPdf, elementPng, fileSlug, saveExport } from "./lib/export-dashboard";
 import { dataFile, resultTable } from "./lib/export-data";
 import type { DataFormat } from "./lib/export-data";
@@ -26,9 +33,11 @@ export default function App() {
   const { containerRef, mounted } = useContainerWidth();
   const [gridWidth, setGridWidth] = useState(0);
   const [exporting, setExporting] = useState(false);
+  const [plan, setPlan] = useState<PresentPlan | null>(null);
+  const content = useRef<HTMLElement | null>(null);
 
   /** The dashboard on screen; the connection pages take its place. */
-  const shownDashboard = w.mapping || w.connectionPage || w.historyPage ? null : w.activeDashboard;
+  const shownDashboard = w.mapping || w.connectionPage || w.historyPage || w.metricsPage ? null : w.activeDashboard;
 
   useEffect(() => {
     const node = containerRef.current;
@@ -39,7 +48,10 @@ export default function App() {
     return () => observer.disconnect();
   }, [containerRef, shownDashboard]);
 
-  const activePanels = w.activeDashboard?.panels ?? [];
+  const activePanels = w.shownPanels;
+  const activeTab = w.activeDashboard?.tabs?.find((tab) => tab.id === w.activeTabId);
+  const canvasKey = `${shownDashboard?.id ?? ""}/${w.activeTabId}`;
+  usePanelsOnScreen(containerRef, mounted && shownDashboard ? `${canvasKey}/${activePanels.map((panel) => panel.id).join()}` : "", w.setPanelsOnScreen);
   const inspectorPanel = w.editorTarget === "none" ? null : w.selectedPanel;
   const gridLayout = useMemo(() => {
     const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
@@ -77,6 +89,7 @@ export default function App() {
     setFilterValue: w.setFilterValue,
     setFilterValues: w.setActiveFilters,
     duplicate: (panel: Panel) => w.copyPanel(panel.id),
+    drill: w.drill,
   };
   const latestHandlers = useRef<PanelActions>(handlers);
   useLayoutEffect(() => { latestHandlers.current = handlers; });
@@ -88,6 +101,7 @@ export default function App() {
     setFilterValue: (key, value) => latestHandlers.current.setFilterValue(key, value),
     setFilterValues: (values) => latestHandlers.current.setFilterValues(values),
     duplicate: (panel) => latestHandlers.current.duplicate(panel),
+    drill: (panel, row) => latestHandlers.current.drill(panel, row),
   }), []);
 
   function renderPanel(panel: Panel) {
@@ -100,6 +114,8 @@ export default function App() {
         filters={w.dashboardFilters}
         busy={w.busy[panel.id]}
         selected={w.selectedPanelId === panel.id}
+        drills={!!w.activeDashboard && !!drillTarget(panel, w.activeDashboard, w.dashboards)}
+        metric={w.metrics.find((metric) => metric.id === panel.config.metric)}
         actions={panelActions}
       />
     );
@@ -131,8 +147,10 @@ export default function App() {
     const node = containerRef.current;
     if (!node || !w.activeDashboard) return;
     setExporting(true);
-    const name = `${fileSlug(w.activeDashboard.title, "dashboard")}.${format}`;
-    const done = `Dashboard exported as ${format.toUpperCase()}.`;
+    // Panels that were never scrolled to have not been loaded yet.
+    await w.loadPanels(activePanels.map((panel) => panel.id));
+    const name = `${fileSlug([w.activeDashboard.title, activeTab?.title].filter(Boolean).join(" "), "dashboard")}.${format}`;
+    const done = `${activeTab ? `Tab "${activeTab.title}"` : "Dashboard"} exported as ${format.toUpperCase()}.`;
     if (format === "png") await saveFile(name, "image/png", () => elementPng(node), done);
     else await saveFile(name, "application/pdf", () => elementPdf(node), done);
     setExporting(false);
@@ -157,18 +175,36 @@ export default function App() {
     void saveFile(`${fileSlug(panel.title, "panel")}.${format}`, file.type, async () => new Uint8Array(await file.arrayBuffer()), "Data saved.");
   }
 
+  function startPresenting(next: PresentPlan) {
+    // Only works when DBX allows it; otherwise the presentation fills the plugin tab.
+    document.documentElement.requestFullscreen?.().catch(() => undefined);
+    w.startPresenting();
+    w.presentSlide(next.slides[0].dashboardId, next.slides[0].tabId);
+    setPlan(next);
+  }
+
+  function stopPresenting() {
+    setPlan(null);
+    w.stopPresenting();
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+  }
+
+  const exportScope = activeTab ? "this tab" : "the whole dashboard";
+
   return (
-    <div className="app">
+    <div className={`app${plan ? " presenting" : ""}`}>
       <Toaster position="top-center" theme="system" />
       <div className="app-body">
         <Sidebar
-          collapsed={!w.sidebarOpen}
+          collapsed={!w.sidebarOpen || !!plan}
           autoRename={w.lastCreated}
           onExportDashboard={handleExportDashboard}
         onExportAll={handleExportAll}
         onDuplicateDashboard={w.copyDashboard}
         historyOpen={w.historyPage}
         onOpenHistory={w.openHistory}
+        metricsOpen={w.metricsPage}
+        onOpenMetrics={w.openMetrics}
         onAddPanel={w.addPanelFromMenu}
         onImportBackup={handleImport}
         connectionsOpen={!!w.connectionPage}
@@ -226,6 +262,8 @@ export default function App() {
         />
       ) : w.historyPage ? (
         <HistoryPage dashboards={w.dashboards} editing={w.editing} onRestore={w.restoreVersion} onToggleSidebar={w.toggleSidebar} />
+      ) : w.metricsPage ? (
+        <MetricsPage metrics={w.metrics} dashboards={w.dashboards} editing={w.editing} onSave={w.saveMetric} onRemove={w.removeMetric} onToggleSidebar={w.toggleSidebar} />
       ) : (
       <div className="workspace">
         <header className="topbar">
@@ -236,6 +274,9 @@ export default function App() {
             title="Toggle sidebar"
             onClick={w.toggleSidebar}
           ><SidebarIcon /></button>
+          {w.drillBack && w.drillFrom && !w.editing && (
+            <button type="button" className="btn subtle drill-back" title={`Back to ${w.drillFrom.title}, filtered as it was`} onClick={w.drillBack}>← {w.drillFrom.id === w.activeDashboardId ? "Back" : w.drillFrom.title}</button>
+          )}
           {w.activeDashboard ? (
             w.editing ? (
               <input
@@ -255,14 +296,14 @@ export default function App() {
                   type="button"
                   className="btn subtle"
                   disabled={exporting}
-                  title="Export the whole dashboard as a PNG image"
+                  title={`Export ${exportScope} as a PNG image`}
                   onClick={() => void handleExportImage("png")}
                 >{exporting ? "Exporting…" : "PNG"}</button>
                 <button
                   type="button"
                   className="btn subtle"
                   disabled={exporting}
-                  title="Export the whole dashboard as a PDF"
+                  title={`Export ${exportScope} as a PDF`}
                   onClick={() => void handleExportImage("pdf")}
                 >PDF</button>
               </>
@@ -282,6 +323,7 @@ export default function App() {
                 </>
               ) : (
                 <>
+                  <PresentMenu dashboards={w.dashboards} current={w.activeDashboard} disabled={!w.ready} onStart={startPresenting} />
                   <button type="button" className="btn subtle" onClick={w.startEdit} disabled={!w.ready}>Edit</button>
                   <RefreshMenu
                     disabled={!w.ready}
@@ -296,8 +338,13 @@ export default function App() {
           </div>
         </header>
 
+        {plan && <div className="present-title">{[w.activeDashboard?.title, activeTab?.title].filter(Boolean).join(" · ")}</div>}
+        {w.activeDashboard && !plan && (
+          <TabBar tabs={w.activeDashboard.tabs ?? []} activeId={w.activeTabId} editing={w.editing} onOpen={w.openTab} onEdit={w.editTabs} />
+        )}
+
         <div className="body">
-          <main className="content">
+          <main className="content" ref={content}>
             {!w.activeDashboard ? (
               <section className="home">
                 <div className="home-card">
@@ -318,6 +365,7 @@ export default function App() {
                 <div className="rgl-wrap">
                   {mounted && (
                     <GridLayout
+                      key={canvasKey}
                       className="layout"
                       layout={gridLayout}
                       gridConfig={{ cols: 12, rowHeight: 56, margin: [12, 12] }}
@@ -338,6 +386,7 @@ export default function App() {
                     </GridLayout>
                   )}
                 </div>
+                {activeTab && activePanels.every((panel) => panel.tabId === ALL_TABS) && <p className="tab-empty">This tab is empty. {w.editing ? "Charts you add now land here; the Tab setting moves existing ones." : "Press Edit to add charts."}</p>}
                 </div>
               </>
             )}
@@ -361,6 +410,9 @@ export default function App() {
                 onPaletteForAll={w.setPaletteForAll}
                 onLocaleForAll={w.setLocaleForAll}
                 filters={w.dashboardFilters}
+                dashboard={w.activeDashboard}
+                dashboards={w.dashboards}
+                metrics={w.metrics}
               />
             </ResizablePane>
           )}
@@ -368,6 +420,15 @@ export default function App() {
         </div>
       )}
       </div>
+      {plan && (
+        <PresentBar
+          plan={plan}
+          current={{ dashboardId: w.activeDashboardId, tabId: w.activeTabId }}
+          scroller={content}
+          onShow={(slide) => w.presentSlide(slide.dashboardId, slide.tabId)}
+          onExit={stopPresenting}
+        />
+      )}
     </div>
   );
 }

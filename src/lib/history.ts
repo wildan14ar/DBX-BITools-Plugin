@@ -1,6 +1,6 @@
 import { normalizeState } from "../dashboard";
 import { stableKey } from "./merge";
-import type { Dashboard, Folder, PluginState } from "../types";
+import type { Dashboard, Folder, Panel, PluginState } from "../types";
 
 /** An earlier version of a dashboard, kept by the sidecar outside the plugin storage. */
 export interface DashboardVersion {
@@ -14,7 +14,7 @@ export interface DashboardVersion {
   source: "ai" | "you";
 }
 
-const content = (dashboard: Dashboard) => stableKey([dashboard.title, dashboard.panels]);
+const content = (dashboard: Dashboard) => stableKey([dashboard.title, dashboard.panels, dashboard.tabs]);
 
 /** Dashboards whose title or panels a save replaced or removed; moving one in the sidebar does not count. */
 export function replacedDashboards(before: PluginState, after: PluginState): Dashboard[] {
@@ -24,6 +24,13 @@ export function replacedDashboards(before: PluginState, after: PluginState): Das
     const now = next.get(dashboard.id);
     return now !== dashboard && (!now || content(now) !== content(dashboard)) && dashboard.panels.length > 0;
   });
+}
+
+/** Ids of panels that are new, or that ask or show something else than before. */
+export function changedPanels(before: Dashboard[], after: Dashboard[]): string[] {
+  const key = (panel: Panel) => stableKey([panel.sql, panel.chartType, panel.targetConnection, panel.config.maxRows]);
+  const known = new Map(before.flatMap((dashboard) => dashboard.panels.map((panel) => [panel.id, key(panel)])));
+  return after.flatMap((dashboard) => dashboard.panels.filter((panel) => known.get(panel.id) !== key(panel)).map((panel) => panel.id));
 }
 
 function invoke(method: string, params: unknown): Promise<unknown> {

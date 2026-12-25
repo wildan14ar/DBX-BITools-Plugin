@@ -39,7 +39,7 @@ function Change({ config, value, reference, format }: { config: PanelConfig; val
   );
 }
 
-export default function KpiChart({ config, result }: { config: PanelConfig; result?: QueryResult }) {
+export default function KpiChart({ config, result, onDrill }: { config: PanelConfig; result?: QueryResult; onDrill?: () => void }) {
   const { value, reference, trend } = kpiSummary(config, result);
   const label = resultColumns(result)[Number(config.column) || 0] ?? "KPI";
 
@@ -77,7 +77,9 @@ export default function KpiChart({ config, result }: { config: PanelConfig; resu
   return (
     <div className="bi-kpi" data-animating={shown === value ? undefined : ""}>
       <span className="bi-kpi-label">{label}</span>
-      <span className="bi-kpi-value" style={size}>{formatNumber(shown, format)}</span>
+      {onDrill
+        ? <button type="button" className="bi-kpi-value bi-drill" style={size} title="Show the detail" onClick={onDrill}>{formatNumber(shown, format)}</button>
+        : <span className="bi-kpi-value" style={size}>{formatNumber(shown, format)}</span>}
       {reference !== null && <Change config={config} value={value} reference={reference} format={format} />}
       {trend.length > 0 && <Sparkline values={trend} />}
     </div>

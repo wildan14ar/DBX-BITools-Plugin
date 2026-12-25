@@ -16,15 +16,22 @@ import { readVersion } from "../lib/history";
 import type { DashboardVersion } from "../lib/history";
 import { supportsConfig, withPalette } from "../lib/chart-config";
 import type { ParsedBackup } from "../lib/backup";
+import { drillTarget, drillValues } from "../lib/drill";
+import { dashboardFilters as filtersOf, defaultValues } from "../lib/filters";
+import { changedPanels } from "../lib/history";
+import { addTab, moveTab, removeTab, renameTab, tabOf, tabPanels, ALL_TABS } from "../lib/tabs";
 import { applyConnectionEdits, applyConnectionMap, connectionInfo, connectionSources, resolveState, usualConnection } from "../lib/connections";
 import type { BiConnectionEdit, ConnectionSource } from "../lib/connections";
 import { filterValuesSchema } from "../lib/validation";
-import type { BiConnection, ChartType, Dashboard, DbConnection, Folder, Panel, PanelFilterDef, PluginState } from "../types";
+import type { BiConnection, ChartType, Dashboard, DbConnection, Folder, Metric, Panel, PanelFilterDef, PluginState } from "../types";
 import { usePanelQueries } from "./usePanelQueries";
 import { useSidebarDrag } from "./useSidebarDrag";
 import { useStorageSync } from "./useStorageSync";
 
-const NO_FILTERS: Record<string, string> = {};
+/** An empty string means the user chose "All"; only a value never set gets the default. */
+function withDefaults(filters: PanelFilterDef[], values: Record<string, string> = {}): Record<string, string> {
+  return { ...Object.assign({}, ...filters.map(defaultValues)), ...values };
+}
 
 export function useDashboardWorkspace() {
   const [ready, setReady] = useState(false);
@@ -42,6 +49,14 @@ export function useDashboardWorkspace() {
   /** What the open Connections page lists. */
   const [connectionPage, setConnectionPage] = useState(false);
   const [historyPage, setHistoryPage] = useState(false);
+  const [metricsPage, setMetricsPage] = useState(false);
+  const [metrics, setMetrics] = useState<Metric[]>([]);
+  /** The open tab of each dashboard, until the workbench closes. */
+  const [openTabs, setOpenTabs] = useState<Record<string, string>>({});
+  /** Where a drill-down came from, last one first to return to. */
+  const [trail, setTrail] = useState<Array<{ dashboardId: string; tabId: string; filters: Record<string, string> }>>([]);
+  /** While presenting, the dashboard that was open before; it stays the saved one. */
+  const [presentedFrom, setPresentedFrom] = useState<string | null>(null);
   const [filterValues, setFilterValues] = useState<Record<string, Record<string, string>>>({});
   const [collapsedFolderIds, setCollapsedFolderIds] = useState<string[]>([]);
   const [refreshIntervalMs, setRefreshIntervalMs] = useState(30000);
@@ -58,24 +73,23 @@ export function useDashboardWorkspace() {
   const editSnapshot = useRef<string | null>(null);
 
   const activeDashboard = dashboards.find((item) => item.id === activeDashboardId) ?? null;
-  const activeFilterValues = filterValues[activeDashboardId] ?? NO_FILTERS;
-  const dashboardFilters = useMemo(() => {
-    const seen = new Set<string>();
-    const filters: PanelFilterDef[] = [];
-    for (const panel of activeDashboard?.panels ?? []) {
-      for (const filter of panel.config.filters ?? []) {
-        const key = filter.key || filter.column;
-        if (!key || seen.has(key)) continue;
-        seen.add(key);
-        filters.push({ ...filter, key, column: filter.column || key });
-      }
-    }
-    return filters;
-  }, [activeDashboard?.panels]);
+  const activeTabId = activeDashboard?.tabs?.length
+    ? (activeDashboard.tabs.find((tab) => tab.id === openTabs[activeDashboard.id]) ?? activeDashboard.tabs[0]).id
+    : "";
+  const shownPanels = useMemo(
+    () => (activeDashboard ? tabPanels(activeDashboard, activeTabId) : []),
+    [activeDashboard, activeTabId]
+  );
+  // Filters work on every tab, also when their own panel is on another one.
+  const dashboardFilters = useMemo(() => filtersOf(activeDashboard?.panels ?? []), [activeDashboard?.panels]);
+  const activeFilterValues = useMemo(
+    () => withDefaults(dashboardFilters, filterValues[activeDashboardId]),
+    [dashboardFilters, filterValues, activeDashboardId]
+  );
   const selectedPanel = activeDashboard?.panels.find((panel) => panel.id === selectedPanelId) ?? null;
   const dashboardRefreshMs = activeDashboard?.refreshIntervalMs ?? refreshIntervalMs;
-  const { results, errors, busy, databaseOptions, loadDatabases, runPanel, runAll } = usePanelQueries({
-    ready, activeDashboard, selectedPanel, connections, biConnections,
+  const { results, errors, busy, databaseOptions, loadDatabases, runPanel, runAll, loadPanels, setPanelsOnScreen, expectPanels } = usePanelQueries({
+    ready, editing, activeDashboard, selectedPanel, connections, biConnections,
     dashboardFilters, filterValues: activeFilterValues, refreshIntervalMs: dashboardRefreshMs, setNotice,
   });
   const selectedColumns = useMemo(
@@ -85,9 +99,9 @@ export function useDashboardWorkspace() {
   const sidebarDrag = useSidebarDrag({ folders, dashboards, setFolders, setDashboards, setCollapsedFolderIds });
 
   const workspace = useMemo<PluginState>(() => ({
-    folders, dashboards, activeDashboardId, filterValues, collapsedFolderIds, refreshIntervalMs,
-    defaultQueryConnectionId, biConnections,
-  }), [folders, dashboards, activeDashboardId, filterValues, collapsedFolderIds, refreshIntervalMs, defaultQueryConnectionId, biConnections]);
+    folders, dashboards, activeDashboardId: presentedFrom ?? activeDashboardId, filterValues, collapsedFolderIds, refreshIntervalMs,
+    defaultQueryConnectionId, biConnections, metrics,
+  }), [folders, dashboards, presentedFrom, activeDashboardId, filterValues, collapsedFolderIds, refreshIntervalMs, defaultQueryConnectionId, biConnections, metrics]);
 
   const sync = useStorageSync({
     ready,
@@ -105,8 +119,10 @@ export function useDashboardWorkspace() {
     setFilterValues(state.filterValues);
     setCollapsedFolderIds(state.collapsedFolderIds);
     setRefreshIntervalMs(state.refreshIntervalMs);
-    setActiveDashboardId(state.activeDashboardId);
+    // A presentation keeps showing its own dashboard.
+    if (presentedFrom === null) setActiveDashboardId(state.activeDashboardId);
     setBiConnections(state.biConnections);
+    setMetrics(state.metrics);
     setDefaultQueryConnectionId(state.defaultQueryConnectionId ?? "");
     setDefaultConnection((prev) => state.defaultQueryConnectionId || prev);
   }
@@ -117,12 +133,17 @@ export function useDashboardWorkspace() {
 
   function showExternalChange(state: PluginState) {
     applyWorkspace(state);
+    expectPanels(changedPanels(dashboards, state.dashboards));
+    if (presentedFrom !== null) return;
     const known = new Set(dashboards.flatMap((dashboard) => dashboard.panels.map((panel) => panel.id)));
     const newest = state.dashboards.flatMap((dashboard) => dashboard.panels).filter((panel) => !known.has(panel.id)).at(-1);
     if (newest) {
       setSelectedPanelId(newest.id);
       setEditorTarget("panel");
-      setActiveDashboardId(state.dashboards.find((dashboard) => dashboard.panels.includes(newest))?.id ?? state.activeDashboardId);
+      const owner = state.dashboards.find((dashboard) => dashboard.panels.includes(newest));
+      setActiveDashboardId(owner?.id ?? state.activeDashboardId);
+      const tab = owner && tabOf(owner, newest);
+      if (owner && tab && tab !== ALL_TABS) openTab(tab, owner.id);
     } else if (!state.dashboards.some((dashboard) => dashboard.panels.some((panel) => panel.id === selectedPanelId))) {
       setSelectedPanelId(firstPanelId(state));
     }
@@ -245,6 +266,73 @@ export function useDashboardWorkspace() {
     setNotice("Separators set for every chart. Save to keep them.");
   }
 
+  function openTab(tabId: string, dashboardId = activeDashboardId) {
+    setOpenTabs((prev) => ({ ...prev, [dashboardId]: tabId }));
+  }
+
+  function editTabs(change: "add" | "remove" | "left" | "right" | { title: string }) {
+    if (!editing || !activeDashboard) return;
+    if (typeof change === "object") return patchActive(renameTab(activeDashboard, activeTabId, change.title));
+    if (change === "left" || change === "right") return patchActive(moveTab(activeDashboard, activeTabId, change === "left" ? -1 : 1));
+    const next = change === "add" ? addTab(activeDashboard) : removeTab(activeDashboard, activeTabId);
+    patchActive(next.dashboard);
+    openTab(next.tabId);
+  }
+
+  const tabForNew = activeTabId || undefined;
+
+  /** Opens what a clicked panel leads to, with its filters. */
+  function drill(panel: Panel, row?: unknown[]) {
+    const target = activeDashboard && drillTarget(panel, activeDashboard, dashboards);
+    if (!target || !activeDashboard) return;
+    const { dashboard, tabId } = target;
+    const stored = withDefaults(filtersOf(dashboard.panels), filterValues[dashboard.id]);
+    const values = drillValues(panel, dashboard, activeDashboard, activeFilterValues, stored, resultColumns(results[panel.id]), row);
+    setTrail((prev) => [...prev.slice(-19), { dashboardId: activeDashboard.id, tabId: activeTabId, filters: filterValues[activeDashboard.id] ?? {} }]);
+    if (filterValuesSchema.safeParse(values).success) {
+      setFilterValues((prev) => ({ ...prev, [dashboard.id]: { ...prev[dashboard.id], ...values } }));
+    }
+    if (tabId) openTab(tabId, dashboard.id);
+    showDashboard(dashboard.id);
+  }
+
+  /** Back to where the last drill-down started, filtered as it was. */
+  function drillBack() {
+    const from = trail.at(-1);
+    if (!from) return;
+    setTrail((prev) => prev.slice(0, -1));
+    if (!dashboards.some((item) => item.id === from.dashboardId)) return;
+    setFilterValues((prev) => ({ ...prev, [from.dashboardId]: from.filters }));
+    if (from.tabId) openTab(from.tabId, from.dashboardId);
+    showDashboard(from.dashboardId);
+  }
+
+  function startPresenting() {
+    setNotice("");
+    closePages();
+    setTrail([]);
+    setPresentedFrom(activeDashboardId);
+  }
+
+  function presentSlide(dashboardId: string, tabId: string) {
+    if (tabId) openTab(tabId, dashboardId);
+    setActiveDashboardId(dashboardId);
+  }
+
+  function stopPresenting() {
+    if (presentedFrom !== null) setActiveDashboardId(presentedFrom);
+    setPresentedFrom(null);
+  }
+
+  function saveMetric(metric: Metric) {
+    setMetrics((prev) => prev.some((item) => item.id === metric.id)
+      ? prev.map((item) => (item.id === metric.id ? metric : item)) : [...prev, metric]);
+  }
+
+  function removeMetric(id: string) {
+    setMetrics((prev) => prev.filter((item) => item.id !== id));
+  }
+
   function toggleSidebar() { setSidebarOpen((value) => !value); }
 
   function selectPanel(id: string) {
@@ -355,6 +443,12 @@ export function useDashboardWorkspace() {
     setConnectionPage(true);
   }
 
+  function openMetrics() {
+    setNotice("");
+    closePages();
+    setMetricsPage(true);
+  }
+
   function openHistory() {
     setNotice("");
     closePages();
@@ -411,11 +505,18 @@ export function useDashboardWorkspace() {
   /** Leaves the pages that replace the dashboard, without applying them. */
   function closePages() {
     setHistoryPage(false);
+    setMetricsPage(false);
     setMapping(null);
     setConnectionPage(false);
   }
 
   function focusDashboard(id: string, panelId?: string) {
+    // Choosing a dashboard yourself ends the way back of a drill-down.
+    setTrail([]);
+    showDashboard(id, panelId);
+  }
+
+  function showDashboard(id: string, panelId?: string) {
     closePages();
     if (id !== activeDashboardId) {
       setEditing(false);
@@ -504,7 +605,7 @@ export function useDashboardWorkspace() {
 
   function add(chartType: ChartType) {
     if (!editing || !activeDashboard) return;
-    const panels = addPanel(activeDashboard.panels, chartType, usualConnection(activeDashboard.panels, biConnections));
+    const panels = addPanel(activeDashboard.panels, chartType, usualConnection(activeDashboard.panels, biConnections), tabForNew);
     patchActive({ panels });
     setSelectedPanelId(panels[panels.length - 1].id);
   }
@@ -512,7 +613,7 @@ export function useDashboardWorkspace() {
   function addPanelFromMenu() {
     if (!activeDashboard) return;
     closePages();
-    const panels = addPanel(activeDashboard.panels, "bar", usualConnection(activeDashboard.panels, biConnections));
+    const panels = addPanel(activeDashboard.panels, "bar", usualConnection(activeDashboard.panels, biConnections), tabForNew);
     setDashboards((prev) => prev.map((dashboard) =>
       dashboard.id === activeDashboard.id ? { ...dashboard, panels } : dashboard
     ));
@@ -525,7 +626,7 @@ export function useDashboardWorkspace() {
     if (!editing || !activeDashboard) return;
     const panels = [
       ...activeDashboard.panels,
-      { ...panel, x: 0, y: activeDashboard.panels.length * 4, w: 6, h: 4 },
+      { ...panel, tabId: tabForNew, x: 0, y: activeDashboard.panels.length * 4, w: 6, h: 4 },
     ];
     patchActive({ panels });
     setSelectedPanelId(panel.id);
@@ -580,7 +681,11 @@ export function useDashboardWorkspace() {
     renameFolder, deleteFolder, toggleFolder,
     add, addPanelFromMenu, createPanelFrom, removeSelected, removePanelById, setFilterValue, patchActive,
     patchSelected, setPaletteForAll, updateLayout,
-    runPanel, runAll,
+    runPanel, runAll, loadPanels, setPanelsOnScreen,
+    activeTabId, shownPanels, openTab, editTabs,
+    drill, drillBack: trail.length ? drillBack : undefined, drillFrom: dashboards.find((item) => item.id === trail.at(-1)?.dashboardId),
+    presenting: presentedFrom !== null, startPresenting, presentSlide, stopPresenting,
+    metrics, metricsPage, openMetrics, saveMetric, removeMetric,
   };
 }
 

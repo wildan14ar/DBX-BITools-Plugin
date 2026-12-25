@@ -1,11 +1,14 @@
 use serde_json::{json, Value};
 
+pub mod build;
 pub mod connection;
 pub mod dashboard;
 pub mod folder;
 pub mod mcp;
+pub mod metric;
 pub mod panel;
 pub mod settings;
+pub mod version;
 
 use crate::core::util::tool_text;
 use crate::tools::panel::CHART_TYPES;
@@ -37,7 +40,54 @@ pub fn mcp_tools() -> Value {
                 json!({ "dashboardId": { "type": "string" } }), json!(["dashboardId"])),
             read("bitools_export_dashboard", "Export one dashboard as an importable backup JSON.",
                 json!({ "dashboardId": { "type": "string" } }), json!(["dashboardId"])),
-            write("bitools_create_dashboard", "Create an empty dashboard.",
+            read("bitools_get_panel_status", "See how each panel of a dashboard turned out: error, empty, row count, result columns, and whether rows were cut off. Call it after creating or changing panels; needs BITools to be open.",
+                json!({ "dashboardId": { "type": "string" }, "panelId": { "type": "string", "description": "Only this panel." } }), json!(["dashboardId"])),
+            write("bitools_build_dashboard", "Create a complete dashboard with all its panels in one call; the best way to make a new one. Everything is checked first: with any problem nothing is saved and all problems are listed. Read bitools://layout-guide and bitools://chart-config first.",
+                json!({
+                    "title": { "type": "string" },
+                    "folderId": { "type": "string" },
+                    "targetConnection": { "type": "string", "description": "BITools connection for every panel that names none itself." },
+                    "tabs": { "type": "array", "items": { "type": "string" }, "description": "Optional titles of 2 to 20 tabs." },
+                    "refreshIntervalMs": { "type": "integer", "enum": settings::REFRESH_INTERVALS },
+                    "panels": { "type": "array", "items": { "type": "object", "properties": {
+                        "chartType": { "type": "string", "enum": CHART_TYPES },
+                        "title": { "type": "string" },
+                        "sql": { "type": "string" },
+                        "targetConnection": { "type": "string" },
+                        "config": { "type": "object", "description": "metric takes a metric name; drill takes { dashboardId, tab }, where tab alone means a tab of this dashboard." },
+                        "tab": { "type": "string", "description": "Tab title, or * for every tab. Default: the first tab." },
+                        "x": { "type": "integer" }, "y": { "type": "integer" }, "w": { "type": "integer" }, "h": { "type": "integer" }
+                    }, "required": ["chartType"] }, "description": "Leave out x and y to have a panel placed in the next free spot." },
+                    "validateOnly": { "type": "boolean", "description": "Only check, save nothing." }
+                }), json!(["title", "panels"])),
+            write("bitools_duplicate_dashboard", "Copy a dashboard with its panels, tabs and filter values.",
+                json!({ "dashboardId": { "type": "string" }, "title": { "type": "string" } }), json!(["dashboardId"])),
+            write("bitools_set_tabs", "Set the tabs of a dashboard in order. A tab that keeps its title or id keeps its panels; an empty list removes all tabs. Put panels on a tab with the tab argument of bitools_add_panel or bitools_update_panel.",
+                json!({
+                    "dashboardId": { "type": "string" },
+                    "tabs": { "type": "array", "items": { "type": "object", "properties": {
+                        "title": { "type": "string" },
+                        "id": { "type": "string", "description": "Id of an existing tab, to rename it." }
+                    }, "required": ["title"] } }
+                }), json!(["dashboardId", "tabs"])),
+            read("bitools_list_versions", "List earlier versions of dashboards, including deleted ones.",
+                json!({ "dashboardId": { "type": "string" } }), json!([])),
+            write("bitools_restore_version", "Put back an earlier version of a dashboard, or a deleted dashboard. The current version is kept in the history.",
+                json!({ "dashboardId": { "type": "string" }, "versionId": { "type": "string" } }), json!(["dashboardId", "versionId"])),
+            read("bitools_list_metrics", "Read the company's own metric definitions. Read this before writing SQL for, or explaining, a business number.", json!({}), json!([])),
+            write("bitools_save_metric", "Create a metric definition, or change the one with this name. Only save what the user has confirmed.",
+                json!({
+                    "name": { "type": "string" },
+                    "definition": { "type": "string", "description": "In words: what it counts and what it leaves out. Required for a new metric." },
+                    "sql": { "type": "string", "description": "SQL expression or query. An empty text removes it." },
+                    "unit": { "type": "string" },
+                    "target": { "type": "string" },
+                    "lowerIsBetter": { "type": "boolean" },
+                    "newName": { "type": "string" }
+                }), json!(["name"])),
+            write("bitools_delete_metric", "Delete a metric definition.",
+                json!({ "name": { "type": "string" } }), json!(["name"])),
+            write("bitools_create_dashboard", "Create an empty dashboard. To create one with panels, use bitools_build_dashboard.",
                 json!({ "title": { "type": "string" }, "folderId": { "type": "string" } }), json!(["title"])),
             write("bitools_rename_dashboard", "Rename a dashboard.",
                 json!({ "dashboardId": { "type": "string" }, "title": { "type": "string" } }), json!(["dashboardId", "title"])),
@@ -50,6 +100,7 @@ pub fn mcp_tools() -> Value {
                     "title": { "type": "string" },
                     "sql": { "type": "string" },
                     "targetConnection": { "type": "string", "description": "Name of a BITools connection (biConnections in bitools_get_settings). It includes the database." },
+                    "tab": { "type": "string", "description": "Title or id of a tab, or * for every tab." },
                     "config": { "type": "object" }
                 }), json!(["dashboardId", "chartType"])),
             write("bitools_update_panel", "Update a panel title, SQL, chart type, connection or config. targetConnection must name a BITools connection.",
@@ -60,10 +111,14 @@ pub fn mcp_tools() -> Value {
                     "sql": { "type": "string" },
                     "chartType": { "type": "string", "enum": CHART_TYPES },
                     "targetConnection": { "type": "string", "description": "Name of a BITools connection (biConnections in bitools_get_settings). It includes the database." },
+                    "tab": { "type": "string", "description": "Title or id of a tab, or * for every tab." },
                     "config": { "type": "object" }
                 }), json!(["dashboardId", "panelId"])),
             write("bitools_delete_panel", "Delete one chart panel from a dashboard.",
                 json!({ "dashboardId": { "type": "string" }, "panelId": { "type": "string" } }),
+                json!(["dashboardId", "panelId"])),
+            write("bitools_duplicate_panel", "Copy a panel within its dashboard; the copy is placed below the others.",
+                json!({ "dashboardId": { "type": "string" }, "panelId": { "type": "string" }, "title": { "type": "string" } }),
                 json!(["dashboardId", "panelId"])),
             write("bitools_set_panel_layout", "Set a panel position and size on the 12-column grid (x+w<=12, w/h 1..12, y>=0). Call after every add_panel; see bitools://layout-guide.",
                 json!({
@@ -92,7 +147,7 @@ pub fn mcp_tools() -> Value {
                     "database": { "type": "string" },
                     "newName": { "type": "string", "description": "Renames an existing connection and updates its panels." }
                 }), json!(["name"])),
-            write("bitools_set_filter_value", "Set one filter value for a dashboard.",
+            write("bitools_set_filter_value", "Set one filter value for a dashboard. Date ranges use <key>_from and <key>_to, with a date or, in both, a period such as @this_month.",
                 json!({ "dashboardId": { "type": "string" }, "key": { "type": "string" }, "value": { "type": "string" } }), json!(["key", "value"])),
             write("bitools_set_filter_values", "Set several filter values for a dashboard at once.",
                 json!({ "dashboardId": { "type": "string" }, "values": { "type": "object" } }), json!(["values"])),
@@ -134,6 +189,16 @@ pub fn call_tool(params: &Value) -> Value {
             None => tool_text("Missing or empty argument: dashboardId", true),
         },
         "bitools_export_dashboard" => dashboard::export_dashboard(&arguments),
+        "bitools_get_panel_status" => dashboard::panel_status(&arguments),
+        "bitools_build_dashboard" => build::build_dashboard(&arguments),
+        "bitools_duplicate_dashboard" => dashboard::duplicate_dashboard(&arguments),
+        "bitools_duplicate_panel" => panel::duplicate_panel(&arguments),
+        "bitools_set_tabs" => dashboard::set_tabs(&arguments),
+        "bitools_list_versions" => version::list_versions(&arguments),
+        "bitools_restore_version" => version::restore_version(&arguments),
+        "bitools_list_metrics" => metric::list_metrics(),
+        "bitools_save_metric" => metric::save_metric(&arguments),
+        "bitools_delete_metric" => metric::delete_metric(&arguments),
         "bitools_create_dashboard" => dashboard::create_dashboard(&arguments),
         "bitools_rename_dashboard" => dashboard::rename_dashboard(&arguments),
         "bitools_delete_dashboard" => dashboard::delete_dashboard(&arguments),
@@ -170,7 +235,7 @@ mod tests {
     #[test]
     fn tool_catalog_has_unique_names_and_schemas() {
         let tools = mcp_tools().get("tools").and_then(Value::as_array).expect("tools array").clone();
-        assert_eq!(tools.len(), 29);
+        assert_eq!(tools.len(), 39);
         let mut names = HashSet::new();
         for tool in &tools {
             let name = tool.get("name").and_then(Value::as_str).expect("tool name");

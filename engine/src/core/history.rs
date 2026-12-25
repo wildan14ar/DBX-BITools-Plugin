@@ -34,8 +34,8 @@ fn read(path: PathBuf) -> Vec<Value> {
     fs::read_to_string(path).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default()
 }
 
-fn content(dashboard: &Value) -> [Option<&Value>; 2] {
-    [dashboard.get("title"), dashboard.get("panels")]
+fn content(dashboard: &Value) -> [Option<&Value>; 3] {
+    [dashboard.get("title"), dashboard.get("panels"), dashboard.get("tabs")]
 }
 
 /// Adds the version that a change replaced. Returns false when nothing had to be written.
@@ -52,6 +52,15 @@ fn push(versions: &mut Vec<Value>, dashboard: &Value, source: &str, now: u64) ->
     let extra = versions.len().saturating_sub(MAX_VERSIONS);
     versions.drain(..extra);
     true
+}
+
+/// Keeps a version on its own, also in the middle of a series of AI changes.
+pub fn keep(dashboard: &Value) -> Result<(), String> {
+    let path = file(id_of(dashboard));
+    let mut versions = read(path.clone());
+    if let Some(last) = versions.last_mut() { last["until"] = json!(0); }
+    if !push(&mut versions, dashboard, "ai", now()) { return Ok(()); }
+    write_atomic(&path, &serde_json::to_string(&versions).map_err(|error| error.to_string())?)
 }
 
 pub fn record(dashboard: &Value, source: &str) -> Result<(), String> {

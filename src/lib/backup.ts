@@ -39,6 +39,7 @@ export function createBackup(state: PluginState, dashboardId?: string, connectio
       refreshIntervalMs: state.refreshIntervalMs,
       defaultQueryConnectionId: state.defaultQueryConnectionId,
       biConnections,
+      metrics: dashboardId ? usedMetrics(state, dashboards) : state.metrics,
       connections: usedConnections({ ...state, dashboards, biConnections }, connections),
     },
     null,
@@ -60,6 +61,11 @@ export function parseBackup(text: string): ParsedBackup | null {
   } catch {
     return null;
   }
+}
+
+function usedMetrics(state: PluginState, dashboards: Dashboard[]) {
+  const used = new Set(dashboards.flatMap((dashboard) => dashboard.panels.map((panel) => panel.config.metric)));
+  return state.metrics.filter((metric) => used.has(metric.id));
 }
 
 function usedBiConnections(state: PluginState, dashboards: Dashboard[]) {
@@ -115,7 +121,8 @@ function incomingDashboards(current: PluginState, backup: ParsedBackup) {
  */
 export function mergeBackup(current: PluginState, backup: ParsedBackup): PluginState {
   const incoming = backup.state;
-  if (backup.kind === "full") return incoming;
+  // Backups from before the metric dictionary must not empty it.
+  if (backup.kind === "full") return incoming.metrics.length ? incoming : { ...incoming, metrics: current.metrics };
   const added = incomingDashboards(current, backup);
   const filterValues = { ...current.filterValues };
   for (const { id } of added) {
@@ -131,6 +138,10 @@ export function mergeBackup(current: PluginState, backup: ParsedBackup): PluginS
     biConnections: [
       ...current.biConnections,
       ...incoming.biConnections.filter((bi) => !current.biConnections.some((item) => item.id === bi.id || sameName(item.name, bi.name))),
+    ],
+    metrics: [
+      ...current.metrics,
+      ...incoming.metrics.filter((metric) => !current.metrics.some((item) => item.id === metric.id || sameName(item.name, metric.name))),
     ],
     activeDashboardId: incoming.dashboards[0]?.id ?? current.activeDashboardId,
     filterValues,

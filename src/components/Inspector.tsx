@@ -6,6 +6,8 @@ import type {
   Aggregation,
   ChartType,
   BiConnection,
+  Dashboard,
+  Metric,
   DbConnection,
   Panel,
   PanelConfig,
@@ -16,7 +18,7 @@ import ChartVisual from "./charts/chart-visual";
 import EmptyState from "./charts/empty-state";
 import PanelTitle from "./charts/panel-title";
 import { ColorField, ColorListField, Field, ListField, NumberField, PaletteField, RangeField, Segmented, TextField, ThresholdField } from "./editor/controls";
-import { ClickFilterField, ColorRulesField, ColumnFormatsField, CompareField, FormatField, LocaleSelect } from "./editor/data-fields";
+import { ClickFilterField, ColorRulesField, ColumnFormatsField, CompareField, DateDefaultField, DrillField, FormatField, LocaleSelect, MetricField, TabField } from "./editor/data-fields";
 import { cellClickFilter, chartClickFilter } from "../lib/click-filter";
 import { DEFAULT_PALETTE, paletteColors } from "../lib/chart-colors";
 import { useChartColors } from "../lib/chart-theme";
@@ -58,6 +60,9 @@ interface InspectorProps {
   onLocaleForAll: (locale: string) => void;
   /** Filters of the dashboard. */
   filters: PanelFilterDef[];
+  dashboard: Dashboard;
+  dashboards: Dashboard[];
+  metrics: Metric[];
 }
 
 function ColumnSelect({
@@ -110,6 +115,9 @@ export default function Inspector({
   onPaletteForAll,
   onLocaleForAll,
   filters,
+  dashboard,
+  dashboards,
+  metrics,
 }: InspectorProps) {
   const [draft, setDraft] = useState<Panel | null>(null);
   const isDraft = !selectedPanel;
@@ -135,7 +143,7 @@ export default function Inspector({
       )}
 
       <div className="config-preview">
-        {current.chartType !== "text" && <PanelTitle title={current.title} config={current.config} />}
+        {current.chartType !== "text" && <PanelTitle title={current.title} config={current.config} metric={metrics.find((metric) => metric.id === current.config.metric)} />}
         {!result?.rows?.length ? (
           <div className="preview-empty">
             <EmptyState label="No data — run the query to preview" />
@@ -161,6 +169,10 @@ export default function Inspector({
         onLocaleForAll={selectedPanel ? onLocaleForAll : undefined}
         filters={filters}
         result={result}
+        dashboard={dashboard}
+        dashboards={dashboards}
+        metrics={metrics}
+        inDashboard={!isDraft}
       />
 
       <div className="inspector-actions">
@@ -225,6 +237,10 @@ function ConfigFields({
   onLocaleForAll,
   filters,
   result,
+  dashboard,
+  dashboards,
+  metrics,
+  inDashboard,
 }: {
   panel: Panel;
   columns: string[];
@@ -233,6 +249,11 @@ function ConfigFields({
   onLocaleForAll?: (locale: string) => void;
   filters: PanelFilterDef[];
   result?: QueryResult;
+  dashboard: Dashboard;
+  dashboards: Dashboard[];
+  metrics: Metric[];
+  /** False for a chart that has not been added yet; it lands on the open tab. */
+  inDashboard: boolean;
 }) {
   const config = panel.config;
   const theme = useChartColors();
@@ -275,6 +296,8 @@ function ConfigFields({
           ))}
         </div>
       </Field>
+
+      {inDashboard && <TabField value={panel.tabId} dashboard={dashboard} onChange={(tabId) => onPatch({ tabId })} />}
 
       {supports("palette") && (
         <Field label="Color palette">
@@ -342,6 +365,7 @@ function ConfigFields({
           <Field label="Title">
             <input value={panel.title} placeholder="Panel title" aria-label="Panel title" onChange={(e: ChangeEvent<HTMLInputElement>) => onPatch({ title: e.currentTarget.value })} />
           </Field>
+          {chartType !== "filter" && <MetricField value={config.metric} metrics={metrics} onChange={(metric) => patchConfig({ metric })} />}
           <Field label="Padding">
             <RangeField value={config.padding ?? 4} onChange={(value) => patchConfig({ padding: value })} min={0} max={32} step={2} suffix="px" />
           </Field>
@@ -686,7 +710,10 @@ function ConfigFields({
       )}
       {supports("columnFormats") && <ColumnFormatsField value={config.columnFormats} columns={columns} onChange={(columnFormats) => patchConfig({ columnFormats })} />}
       {supports("colorRules") && config.tableMode !== "pivot" && <ColorRulesField value={config.colorRules} columns={columns} onChange={(colorRules) => patchConfig({ colorRules })} />}
-      {supports("clickFilter") && config.tableMode !== "pivot" && (
+      {supports("drill") && config.tableMode !== "pivot" && (
+        <DrillField value={config.drill} dashboard={dashboard} dashboards={dashboards} onChange={(drill) => patchConfig({ drill })} />
+      )}
+      {supports("clickFilter") && !config.drill && config.tableMode !== "pivot" && (
         <ClickFilterField
           type={chartType}
           value={config.clickFilter}
@@ -728,15 +755,20 @@ function ConfigFields({
                     onChange={(options) => updateFilter(index, { options })}
                   />
                 )}
-                <div className="ed-filter">
-                  <TextField commitOnBlur value={filter.defaultValue ?? ""} placeholder={filter.type.endsWith("_range") ? "default from..to" : "default value"} aria-label="Default value" onChange={(text) => updateFilter(index, { defaultValue: text.trim() })} />
+                {filter.type === "date_range" && (
+                  <div className="bi-date-default">
+                    <DateDefaultField value={filter.defaultValue} onChange={(defaultValue) => updateFilter(index, { defaultValue })} />
+                  </div>
+                )}
+                <div className={`ed-filter${filter.type === "date_range" ? " single" : ""}`}>
+                  {filter.type !== "date_range" && <TextField commitOnBlur value={filter.defaultValue ?? ""} placeholder={filter.type.endsWith("_range") ? "default from..to" : "default value"} aria-label="Default value" onChange={(text) => updateFilter(index, { defaultValue: text.trim() })} />}
                   <input value={filter.dependsOn ?? ""} placeholder="depends on key" onChange={(e: ChangeEvent<HTMLInputElement>) => updateFilter(index, { dependsOn: e.currentTarget.value })} />
-                  <button
+                  {filter.type !== "date_range" && <button
                     type="button"
                     className={`ed-option${filter.searchable ? " active" : ""}`}
                     title="Searchable options"
                     onClick={() => updateFilter(index, { searchable: !filter.searchable })}
-                  >S</button>
+                  >S</button>}
                 </div>
               </div>
             );

@@ -12,6 +12,7 @@ import {
   FolderPlusIcon,
   HistoryIcon,
   ImportIcon,
+  MetricIcon,
   MoreVertical,
   PencilIcon,
   PlusIcon,
@@ -37,6 +38,8 @@ interface SidebarProps {
   onDuplicateDashboard: (dashboardId: string) => void;
   historyOpen: boolean;
   onOpenHistory: () => void;
+  metricsOpen: boolean;
+  onOpenMetrics: () => void;
   onAddPanel: () => void;
   onImportBackup: (file: File) => Promise<void>;
   connectionsOpen: boolean;
@@ -385,6 +388,12 @@ export default function Sidebar(props: SidebarProps) {
           aria-current={props.connectionsOpen ? "page" : undefined}
           onClick={props.onOpenConnections}
         ><ConnectionIcon /> Connections</button>
+        <button
+          type="button"
+          className={props.metricsOpen ? "active" : ""}
+          aria-current={props.metricsOpen ? "page" : undefined}
+          onClick={props.onOpenMetrics}
+        ><MetricIcon /> Metrics</button>
         <button
           type="button"
           className={props.historyOpen ? "active" : ""}

@@ -105,7 +105,8 @@ pub fn default_state() -> Value {
         "activeDashboardId": "",
         "filterValues": {},
         "collapsedFolderIds": [],
-        "refreshIntervalMs": 30000
+        "refreshIntervalMs": 30000,
+        "metrics": []
     })
 }
 

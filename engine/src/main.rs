@@ -9,7 +9,7 @@ use dbx_plugin_sdk::{
 };
 use serde_json::{json, Value};
 
-use crate::core::history;
+use crate::core::{history, status};
 use crate::core::util::connection_id;
 
 #[derive(Default)]
@@ -38,6 +38,10 @@ impl PluginHandler for Plugin {
             "history/get" => history::get(text(&params, "dashboardId"), text(&params, "versionId"))
                 .ok_or_else(|| PluginError::new(-32602, "Version not found")),
             "history/add" => history::record(&params["dashboard"], "you")
+                .map(|_| json!({ "success": true }))
+                .map_err(|error| PluginError::new(-32000, error)),
+            // Only the workbench can query DBX, so it tells how each panel went.
+            "status/report" => status::report(&params)
                 .map(|_| json!({ "success": true }))
                 .map_err(|error| PluginError::new(-32000, error)),
             "mcp/call" => Ok(tools::call_tool(&params)),

@@ -1,5 +1,7 @@
 import type {
   BiConnection,
+  DashboardTab,
+  Metric,
   Aggregation,
   ChartType,
   Dashboard,
@@ -117,6 +119,7 @@ export function createPanel(chartType: ChartType = "bar", overrides: Partial<Pan
     id: overrides.id || uid("panel"),
     chartType: kind,
     title: overrides.title ?? "",
+    ...(overrides.tabId ? { tabId: overrides.tabId } : {}),
     connectionId: overrides.connectionId ?? "",
     targetConnection: overrides.targetConnection,
     database: overrides.database,
@@ -159,10 +162,10 @@ export function createDashboard(title = DEFAULT_TITLE, folderId = "", order = 0)
   return { id: uid("dashboard"), title, folderId, order, panels: [] };
 }
 
-export function addPanel(panels: Panel[], chartType: ChartType, targetConnection = ""): Panel[] {
+export function addPanel(panels: Panel[], chartType: ChartType, targetConnection = "", tabId?: string): Panel[] {
   return [
     ...panels,
-    createPanel(chartType, { targetConnection, x: 0, y: panels.length * 4, w: 6, h: 4 }),
+    createPanel(chartType, { targetConnection, tabId, x: 0, y: panels.length * 4, w: 6, h: 4 }),
   ];
 }
 
@@ -248,6 +251,7 @@ function normalizePanel(item: Record<string, unknown>, used: Set<string>, index:
   const panel = createPanel(chartType, {
     id: wanted,
     title: typeof item.title === "string" ? item.title : "",
+    tabId: typeof item.tabId === "string" ? item.tabId : undefined,
     connectionId: typeof item.connectionId === "string" ? item.connectionId : "",
     database: typeof item.database === "string" ? item.database : undefined,
     targetConnection: typeof item.targetConnection === "string" ? item.targetConnection : undefined,
@@ -262,6 +266,32 @@ function normalizePanel(item: Record<string, unknown>, used: Set<string>, index:
   });
   used.add(panel.id);
   return panel;
+}
+
+function normalizeTabs(value: unknown): DashboardTab[] {
+  const tabs: DashboardTab[] = [];
+  for (const item of Array.isArray(value) ? value.slice(0, 20) : []) {
+    if (!isRecord(item) || typeof item.id !== "string" || !item.id || tabs.some((tab) => tab.id === item.id)) continue;
+    tabs.push({ id: item.id, title: typeof item.title === "string" && item.title.trim() ? item.title : `Tab ${tabs.length + 1}` });
+  }
+  return tabs;
+}
+
+function normalizeMetrics(value: unknown): Metric[] {
+  const metrics: Metric[] = [];
+  const text = (item: unknown) => (typeof item === "string" && item.trim() ? item : undefined);
+  for (const item of Array.isArray(value) ? value.slice(0, 200) : []) {
+    if (!isRecord(item) || typeof item.id !== "string" || metrics.some((metric) => metric.id === item.id)) continue;
+    const name = text(item.name)?.trim();
+    if (!name) continue;
+    const [sql, unit, target] = [text(item.sql), text(item.unit), text(item.target)];
+    metrics.push({
+      id: item.id, name, definition: text(item.definition) ?? "",
+      ...(sql && { sql }), ...(unit && { unit }), ...(target && { target }),
+      ...(item.lowerIsBetter === true && { lowerIsBetter: true }),
+    });
+  }
+  return metrics;
 }
 
 // Accepts the current shape and the older v0.2–0.4 { title, panels } shape.
@@ -323,6 +353,7 @@ export function normalizeState(value: unknown): PluginState {
       .slice(0, MAX_PANELS)
       .map((panel, index) => normalizePanel(panel, usedPanels, index));
 
+    const tabs = normalizeTabs(item.tabs);
     dashboards.push({
       id,
       title: typeof item.title === "string" && item.title.trim() ? item.title : DEFAULT_TITLE,
@@ -334,6 +365,7 @@ export function normalizeState(value: unknown): PluginState {
           : "",
       order: typeof item.order === "number" && Number.isFinite(item.order) ? item.order : index,
       panels,
+      ...(tabs.length ? { tabs } : {}),
       ...(isInterval(item.refreshIntervalMs) ? { refreshIntervalMs: item.refreshIntervalMs } : {}),
     });
   }
@@ -404,6 +436,7 @@ export function normalizeState(value: unknown): PluginState {
     defaultQueryConnectionId:
       typeof raw.defaultQueryConnectionId === "string" ? raw.defaultQueryConnectionId : undefined,
     biConnections,
+    metrics: normalizeMetrics(raw.metrics),
   };
 }
 

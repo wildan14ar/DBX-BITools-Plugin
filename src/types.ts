@@ -139,6 +139,10 @@ export interface PanelConfig {
   colorRules?: ColorRule[];
   /** Filter key a click sets; empty matches by column name, "none" turns it off. */
   clickFilter?: string;
+  /** Where a click leads instead of filtering: a dashboard, a tab, or a tab of another dashboard. */
+  drill?: { dashboardId?: string; tabId?: string };
+  /** Id of the metric this panel shows; its definition appears at the title. */
+  metric?: string;
   compare?: "none" | "previous_row" | "previous_column" | "target_column";
   compareColumn?: number;
   compareLabel?: string;
@@ -157,6 +161,8 @@ export interface Panel {
   id: string;
   chartType: ChartType;
   title: string;
+  /** The tab it is on; "*" for every tab, without one the first. */
+  tabId?: string;
   connectionId: string;
   targetConnection?: string;
   database?: string;
@@ -171,12 +177,31 @@ export interface Panel {
   valueColumn?: string;
 }
 
+export interface DashboardTab {
+  id: string;
+  title: string;
+}
+
+/** The agreed definition of a number, used by people and AI tools alike. */
+export interface Metric {
+  id: string;
+  name: string;
+  /** What it counts and what it leaves out, in words. */
+  definition: string;
+  /** SQL expression or query. */
+  sql?: string;
+  unit?: string;
+  target?: string;
+  lowerIsBetter?: boolean;
+}
+
 export interface Dashboard {
   id: string;
   title: string;
   folderId: string;
   order: number;
   panels: Panel[];
+  tabs?: DashboardTab[];
   /** Own auto-refresh interval, 0 for off; without it the workspace interval applies. */
   refreshIntervalMs?: number;
 }
@@ -208,6 +233,7 @@ export interface PluginState {
   refreshIntervalMs: number;
   defaultQueryConnectionId?: string;
   biConnections: BiConnection[];
+  metrics: Metric[];
 }
 
 export interface DbConnection {

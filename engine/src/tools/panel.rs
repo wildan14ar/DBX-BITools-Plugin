@@ -2,6 +2,7 @@ use serde_json::{json, Value};
 
 use crate::core::storage::{find_dashboard_mut, mutate_state, uid};
 use crate::core::util::{arg_i64, optional_str, required_str, tool_text, tool_value};
+use crate::tools::build::{dashboard_tabs, linked_config, tab_id};
 
 pub const CHART_TYPES: &[&str] = &[
     "text", "kpi", "table", "bar", "line", "area", "pie",
@@ -9,7 +10,7 @@ pub const CHART_TYPES: &[&str] = &[
     "heatmap", "histogram", "progress", "filter",
 ];
 
-fn default_config(chart_type: &str) -> Value {
+pub fn default_config(chart_type: &str) -> Value {
     match chart_type {
         "text" => json!({ "content": "New text", "level": "p", "align": "left", "valign": "top", "titlePosition": "none" }),
         "kpi" => json!({ "column": 0, "agg": "sum", "padding": 4, "titlePosition": "top" }),
@@ -34,7 +35,7 @@ fn default_config(chart_type: &str) -> Value {
     }
 }
 
-fn new_panel(chart_type: &str, title: &str, sql: Option<&str>, index: usize, target_connection: &str, config: Value) -> Value {
+pub fn new_panel(chart_type: &str, title: &str, sql: Option<&str>, index: usize, target_connection: &str, config: Value) -> Value {
     json!({
         "id": uid("panel"),
         "chartType": chart_type,
@@ -66,6 +67,7 @@ pub fn add_panel(args: &Value) -> Value {
         for (key, value) in patch { target.insert(key.clone(), value.clone()); }
     }
     match mutate_state(|state| {
+        let config = Value::Object(linked_config(state, &dashboard_id, config.as_object().expect("config object"))?);
         let target = bi_connection(state, args)?;
         if target.is_none() && chart_type != "text" {
             return Err("Missing targetConnection: the name of a BITools connection. See bitools_get_settings, or create one with bitools_save_connection.".to_string());
@@ -75,7 +77,8 @@ pub fn add_panel(args: &Value) -> Value {
             return Err(format!("Dashboard not found: {dashboard_id}"));
         };
         let index = dashboard.get("panels").and_then(Value::as_array).map(Vec::len).unwrap_or(0);
-        let panel = new_panel(&chart_type, &title, sql.as_deref(), index, &target, config.clone());
+        let mut panel = new_panel(&chart_type, &title, sql.as_deref(), index, &target, config);
+        set_tab(&mut panel, dashboard, args)?;
         dashboard["panels"].as_array_mut().expect("panels array").push(panel.clone());
         Ok(panel)
     }) {
@@ -87,7 +90,7 @@ pub fn add_panel(args: &Value) -> Value {
 /// Charts reach a database only through a BITools connection, which holds the
 /// DBX connection and the database. connectionId is ignored: DBX fills it with
 /// the plugin's own connection.
-fn bi_connection(state: &Value, args: &Value) -> Result<Option<String>, String> {
+pub fn bi_connection(state: &Value, args: &Value) -> Result<Option<String>, String> {
     if optional_str(args, "database").is_some() {
         return Err("The database belongs to the BITools connection. Set it with bitools_save_connection.".to_string());
     }
@@ -100,6 +103,45 @@ fn bi_connection(state: &Value, args: &Value) -> Result<Option<String>, String> 
             "No BITools connection is named {target}. Available: {}. Create one with bitools_save_connection.",
             if names.is_empty() { "none".to_string() } else { names.join(", ") }
         )),
+    }
+}
+
+/// Puts a panel on the tab that `tab` names by title or id; "*" shows it on every tab.
+fn set_tab(panel: &mut Value, dashboard: &Value, args: &Value) -> Result<(), String> {
+    let Some(wanted) = optional_str(args, "tab") else { return Ok(()) };
+    let tabs = dashboard_tabs(dashboard);
+    match tab_id(tabs, wanted).filter(|_| !tabs.is_empty()) {
+        Some(id) => { panel["tabId"] = json!(id); Ok(()) }
+        None => Err(format!("This dashboard has no tab {wanted}. Set its tabs with bitools_set_tabs.")),
+    }
+}
+
+/// A copy with its own id, below the other panels.
+fn copy_panel(panels: &[Value], id: &str, title: Option<&str>) -> Option<Value> {
+    let mut copy = panels.iter().find(|panel| panel["id"] == json!(id))?.clone();
+    let bottom = panels.iter().map(|panel| panel["y"].as_i64().unwrap_or(0) + panel["h"].as_i64().unwrap_or(4)).max().unwrap_or(0);
+    let own = copy["title"].as_str().unwrap_or("");
+    copy["title"] = json!(title.map(str::to_string).unwrap_or_else(|| if own.is_empty() { String::new() } else { format!("{own} (copy)") }));
+    copy["id"] = json!(uid("panel"));
+    copy["x"] = json!(0);
+    copy["y"] = json!(bottom);
+    Some(copy)
+}
+
+pub fn duplicate_panel(args: &Value) -> Value {
+    let dashboard_id = match required_str(args, "dashboardId") { Ok(value) => value.to_string(), Err(e) => return tool_text(&e, true) };
+    let panel_id = match required_str(args, "panelId") { Ok(value) => value.to_string(), Err(e) => return tool_text(&e, true) };
+    match mutate_state(|state| {
+        let Some(dashboard) = find_dashboard_mut(state, &dashboard_id) else {
+            return Err(format!("Dashboard not found: {dashboard_id}"));
+        };
+        let panels = dashboard["panels"].as_array_mut().expect("panels array");
+        let Some(copy) = copy_panel(panels, &panel_id, optional_str(args, "title")) else { return Err(format!("Panel not found: {panel_id}")) };
+        panels.push(copy.clone());
+        Ok(copy)
+    }) {
+        Ok(value) => tool_value(&value),
+        Err(error) => tool_text(&error, true),
     }
 }
 
@@ -116,13 +158,16 @@ pub fn update_panel(args: &Value) -> Value {
     let panel_id = match required_str(args, "panelId") { Ok(value) => value.to_string(), Err(e) => return tool_text(&e, true) };
     match mutate_state(|state| {
         let target = bi_connection(state, args)?;
+        let config = args.get("config").and_then(Value::as_object).map(|config| linked_config(state, &dashboard_id, config)).transpose()?;
         let Some(dashboard) = find_dashboard_mut(state, &dashboard_id) else {
             return Err(format!("Dashboard not found: {dashboard_id}"));
         };
+        let tabs = json!({ "tabs": dashboard_tabs(dashboard) });
         let panels = dashboard["panels"].as_array_mut().expect("panels array");
         let Some(panel) = panels.iter_mut().find(|panel| panel.get("id").and_then(Value::as_str) == Some(panel_id.as_str())) else {
             return Err(format!("Panel not found: {panel_id}"));
         };
+        set_tab(panel, &tabs, args)?;
         if let Some(title) = optional_str(args, "title") { panel["title"] = json!(title); }
         if let Some(sql) = optional_str(args, "sql") { panel["sql"] = json!(sql); }
         rebind(panel, target.clone());
@@ -136,7 +181,7 @@ pub fn update_panel(args: &Value) -> Value {
             }
             panel["chartType"] = json!(chart_type);
         }
-        if let Some(config) = args.get("config").and_then(Value::as_object) {
+        if let Some(config) = &config {
             if !panel.get("config").and_then(Value::as_object).is_some() { panel["config"] = json!({}); }
             let target = panel["config"].as_object_mut().expect("config object");
             for (key, value) in config { target.insert(key.clone(), value.clone()); }
@@ -234,6 +279,22 @@ mod tests {
         assert_eq!(find(json!({ "connectionId": "plugin" })), Ok(None));
         assert!(find(json!({ "targetConnection": "Warehouse" })).unwrap_err().contains("Available: Sales data"));
         assert!(find(json!({ "targetConnection": "Sales data", "database": "hr" })).is_err());
+    }
+
+    #[test]
+    fn a_copy_is_placed_below_and_tabs_go_by_title() {
+        let panels = [json!({ "id": "a", "title": "Sales", "y": 0, "h": 4, "config": { "agg": "sum" } }), json!({ "id": "b", "title": "", "y": 4, "h": 5 })];
+        let copy = copy_panel(&panels, "a", None).unwrap();
+        assert_eq!((&copy["title"], &copy["y"], &copy["config"]), (&json!("Sales (copy)"), &json!(9), &panels[0]["config"]));
+        assert_ne!(copy["id"], json!("a"));
+        assert_eq!(copy_panel(&panels, "b", Some("Mine")).unwrap()["title"], json!("Mine"));
+        assert!(copy_panel(&panels, "c", None).is_none());
+        let dashboard = json!({ "tabs": [{ "id": "t1", "title": "Detail" }] });
+        let mut panel = json!({});
+        set_tab(&mut panel, &dashboard, &json!({ "tab": "detail" })).unwrap();
+        assert_eq!(panel["tabId"], json!("t1"));
+        assert!(set_tab(&mut panel, &dashboard, &json!({ "tab": "Other" })).is_err());
+        assert!(set_tab(&mut panel, &json!({}), &json!({ "tab": "*" })).is_err());
     }
 
     #[test]

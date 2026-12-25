@@ -9,7 +9,7 @@ Use this to answer a data question, or to build or check a panel, so that the nu
 ## 2. Know the data before you query it
 - Find the DBX connection behind a BITools connection with bitools_get_settings. Explore with the DBX tools that list tables, describe a table and run a query. If those are not available, ask the user for the schema instead of guessing column names.
 - For each table establish: the grain (what one row is), the key, the date column and its timezone, the last loaded date, and the status values that must be left out (cancelled, test, draft, deleted).
-- Look at existing dashboards for the definition already in use. If yours differs, say so.
+- Read bitools://metrics first: the company's own definitions win. For a number that is not there, look at how existing dashboards calculate it, state the definition you use, and offer to save it with bitools_save_metric once the user agrees.
 - Use read-only SQL, and limit exploratory queries by date and row count.
 
 ## 3. Write the SQL
@@ -31,6 +31,8 @@ Use this to answer a data question, or to build or check a panel, so that the nu
 5. Period: leave out the unfinished day, week or month, or compare the same number of days. Mind paydays, holidays and moving feasts such as Ramadan and Eid when comparing with last year.
 6. Size: a change above 50%, a rate of exactly 0% or 100%, or the same value everywhere is an error until explained.
 7. Trace one or two records by hand from the source to the result.
+
+For panels in a dashboard, bitools_get_panel_status shows errors, empty results and cut-off rows (truncated) after BITools has loaded them.
 
 Do not present a number that fails a check. Fix it, or show it with the problem stated.
 

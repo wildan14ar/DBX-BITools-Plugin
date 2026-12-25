@@ -4,7 +4,7 @@ Use this to choose metrics, explain why a result moved, and turn it into a decis
 
 ## 1. Start from the decision
 - Establish who will read it, what they can decide, how often, and what they would do differently if the number were bad. Leave out a metric that changes no decision.
-- Agree on each metric in one line: name, formula, unit, source, filter, owner, target, and whether higher is better. When departments define it differently, show the choice to the user; do not pick silently.
+- Agree on each metric in one line: name, formula, unit, source, filter, owner, target, and whether higher is better. Take it from bitools://metrics when it is there. When departments define it differently, show the choice to the user; do not pick silently. Save an agreed definition with bitools_save_metric.
 - Pair a goal with a guardrail: sales with margin, speed with returns, stock cover with stock-outs.
 
 ## 2. Split the result into drivers
@@ -30,7 +30,7 @@ Show it as a waterfall with at most eight drivers and the rest as "other". Each 
 Look first at the largest amount, then at unexpected directions and at variances that grow each period. Ask the user which size matters; if there is no rule, start at 10% against budget or 15% against the previous period and say that this is an assumption.
 
 ## 4. Common metrics
-Usual definitions; the company's own definition always wins.
+Usual definitions; the company's own in bitools://metrics always win.
 
 **Sales and distribution**
 - Achievement = actual / target. For a running month, compare with the target to date by working days.
@@ -64,6 +64,7 @@ Usual definitions; the company's own definition always wins.
 
 ## 5. Build the dashboard
 - One dashboard serves one reader and purpose. Top: three to five KPIs against target or last period. Middle: trend and drivers. Bottom: the list to act on, such as outlets below target, sorted by impact.
+- With several readers or questions, use tabs: a summary first, then one per topic. Let a KPI open its detail with drill.
 - Give every KPI a comparison; set lowerIsBetter for costs, returns, absence and lateness.
 - Put definitions, source and refresh time in the text panel. Follow bitools://layout-guide.
 

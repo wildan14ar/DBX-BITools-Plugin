@@ -2,12 +2,14 @@ use serde_json::{json, Map, Value};
 
 use crate::core::storage::{dashboards, read_raw};
 use crate::core::util::{required_str, tool_text, tool_value};
+use crate::tools::metric::list_metrics;
 use crate::tools::panel::CHART_TYPES;
 use crate::tools::settings::get_settings;
 
 const SETTINGS_URI: &str = "bitools://settings";
 const CONFIG_URI: &str = "bitools://chart-config";
 const LAYOUT_URI: &str = "bitools://layout-guide";
+const METRICS_URI: &str = "bitools://metrics";
 const ANALYST_URI: &str = "bitools://skills/data-analyst";
 const BUSINESS_URI: &str = "bitools://skills/business-analyst";
 const DASHBOARD_PREFIX: &str = "bitools://dashboard/";
@@ -37,6 +39,12 @@ pub fn list_resources() -> Value {
             "uri": LAYOUT_URI,
             "name": "BITools layout guide",
             "description": "Mandatory grid and connection rules and a proven panel recipe before creating dashboards.",
+            "mimeType": "application/json"
+        }),
+        json!({
+            "uri": METRICS_URI,
+            "name": "Company metrics",
+            "description": "The company's own definitions of its numbers. They win over any general definition.",
             "mimeType": "application/json"
         }),
         json!({
@@ -73,6 +81,9 @@ pub fn read_resource(args: &Value) -> Value {
     if uri == SETTINGS_URI {
         return get_settings();
     }
+    if uri == METRICS_URI {
+        return list_metrics();
+    }
     if uri == CONFIG_URI {
         let catalog = chart_catalog();
         return tool_value(&json!({
@@ -86,10 +97,14 @@ pub fn read_resource(args: &Value) -> Value {
             "filterTypes": ["enum", "multi_enum", "date_range", "number_range", "text_contains"],
             "filterConfig": ["key", "label", "column", "type", "options", "defaultValue", "searchable", "dependsOn"],
             "filterNote": "multi_enum values are 'a,b', or a JSON array string when a value contains a comma. Ranges store <key>_from and <key>_to; their defaultValue is 'from..to'. Quote column names that contain spaces.",
+            "datePresets": catalog["datePresets"],
+            "dateNote": "A date_range defaultValue can be a period that moves along with the calendar: '@' and a name from datePresets, such as '@this_month'. As a filter value, set the same text in both <key>_from and <key>_to. Give a dashboard with dates a default period, so that it opens fast and up to date.",
             "numberNote": "format: { style: number|currency|percent|ratio, currency: 'IDR', decimals, compact, locale: 'id-ID' }. percent shows 25 as 25%, ratio shows 0.25 as 25%, compact shortens 1200000. Use the same locale in every panel. Tables set it per column: columnFormats: { '2': { style: 'currency' } }. lineFormat is the format of a combo chart's line.",
             "kpiNote": "agg can also be 'last'. compare: previous_row (last row against the row before it), previous_column or target_column (compareColumn holds the other value). compareLabel names it, such as 'vs last month'; lowerIsBetter flips the color. sparkline draws the value column row by row, so return rows from old to new.",
             "tableNote": "colorRules: [{ column, op: <|<=|>|>=|=|!=, value or compareColumn, color: good|warning|critical }]; the first matching rule colors the cell.",
             "clickNote": "Clicking a category or table cell sets the dashboard filter whose key or column has the same name as the result column. clickFilter names another filter key; 'none' turns it off.",
+            "drillNote": "drill makes a click on a kpi, a mark or a table row open something instead of filtering: { dashboardId } another dashboard, { tab } a tab of this dashboard by title, or both. Filters with the same key go along, and so do clicked values whose result column is named like a filter there.",
+            "metricNote": "metric names an entry of bitools://metrics; the panel title then shows its definition.",
             "rowsNote": "maxRows (default 1000, at most 5000) is how many rows a query may return. Rows beyond it are missing from every total, so aggregate in SQL instead of loading raw rows.",
             "textNote": "chartType 'text' renders config.content only; it needs no SQL, connection or database. Use it for dashboard descriptions and instructions."
         }));
@@ -98,6 +113,9 @@ pub fn read_resource(args: &Value) -> Value {
         return tool_value(&json!({
             "grid": { "columns": 12, "rowHeightPx": 56, "marginPx": 12, "maxHPerPanel": 12 },
             "rules": [
+                "Make a new dashboard with one call to bitools_build_dashboard: it checks every panel first and saves all or nothing. Panels without x and y are placed in the next free spot. Use bitools_add_panel only to extend an existing dashboard.",
+                "After building, call bitools_get_panel_status and fix panels that fail or are empty.",
+                "Above about 15 panels, split the dashboard into tabs by question or reader. Put shared filters on every tab with tab '*'. A detail tab with a table goes well with drill on the KPIs. Panels are placed per tab, each starting at y 0.",
                 "Plan x/y/w/h for every panel BEFORE calling add_panel; never leave it to chance.",
                 "Keep x + w <= 12, w 1..12, h 1..12, y >= 0. Omitting layout creates overlapping panels.",
                 "View mode compacts vertically, so gaps in y are wasted space — stack panels in reading order.",
@@ -165,6 +183,7 @@ pub fn list_prompts() -> Value {
         prompt_entry("check-dashboard", "Check whether a dashboard's numbers and charts can be trusted.", json!([
             { "name": "dashboardId", "description": "Dashboard id", "required": true }
         ])),
+        prompt_entry("draft-metrics", "Draft the company's metric dictionary from the dashboards in use.", json!([])),
         prompt_entry("filter-guide", "Explain how to configure dashboard filters.", json!([])),
         prompt_entry("layout-guide", "Mandatory 12-column grid layout rules before building a dashboard.", json!([]))
     ] }))
@@ -202,13 +221,13 @@ pub fn get_prompt(args: &Value) -> Value {
         "build-dashboard" => {
             let goal = arguments.get("goal").and_then(Value::as_str).unwrap_or("");
             format!(
-                "Design a BITools dashboard for this goal: {goal}. FIRST read bitools://layout-guide and follow its 12-column recipe exactly, including a first-row text panel that explains the dashboard's purpose, data source, refresh cadence and filters. Read bitools://skills/business-analyst to choose the metrics and bitools://skills/data-analyst to write and check the SQL. List metrics and dimensions, then call bitools_create_dashboard and bitools_add_panel sequentially (never in parallel) and pin every panel with bitools_set_panel_layout. Use read-only SQL, and bind every panel with targetConnection set to a BITools connection: pick one from bitools_get_settings, or create it with bitools_save_connection. Before setting any config, read bitools://chart-config: use one palette for the whole dashboard and leave the individual color keys out unless the user asks for specific colors."
+                "Design a BITools dashboard for this goal: {goal}. FIRST read bitools://layout-guide and follow its 12-column recipe exactly, including a first-row text panel that explains the dashboard's purpose, data source, refresh cadence and filters. Read bitools://skills/business-analyst to choose the metrics and bitools://skills/data-analyst to write and check the SQL. Use the definitions in bitools://metrics and link each panel to its metric. List metrics and dimensions, then create everything with one call to bitools_build_dashboard; it checks all panels and saves nothing if one is wrong. Afterwards call bitools_get_panel_status and fix panels that fail or are empty. For later changes call bitools_add_panel or bitools_update_panel sequentially, never in parallel. Use read-only SQL, and bind every panel with targetConnection set to a BITools connection: pick one from bitools_get_settings, or create it with bitools_save_connection. Before setting any config, read bitools://chart-config: use one palette for the whole dashboard and leave the individual color keys out unless the user asks for specific colors."
             )
         }
         "analyze-data" => {
             let question = arguments.get("question").and_then(Value::as_str).unwrap_or("");
             format!(
-                "Answer this data question: {question}. FIRST read bitools://skills/data-analyst and follow it: frame the question, learn the grain of the tables, write read-only SQL, run the checks, then report the answer with definitions and caveats. If the question asks why something moved or what to do, also read bitools://skills/business-analyst. Pick the connection from bitools_get_settings. Do not create or change a dashboard unless the user asks for it."
+                "Answer this data question: {question}. FIRST read bitools://skills/data-analyst and follow it: frame the question, learn the grain of the tables, write read-only SQL, run the checks, then report the answer with definitions and caveats. If the question asks why something moved or what to do, also read bitools://skills/business-analyst. Use the company's definitions in bitools://metrics. Pick the connection from bitools_get_settings. Do not create or change a dashboard unless the user asks for it."
             )
         }
         "business-review" => {
@@ -216,22 +235,25 @@ pub fn get_prompt(args: &Value) -> Value {
             let focus = arguments.get("focus").and_then(Value::as_str).filter(|text| !text.trim().is_empty())
                 .map(|text| format!(" Focus on: {text}.")).unwrap_or_default();
             format!(
-                "Review the results in BITools dashboard {id} for the business.{focus} FIRST read bitools://skills/business-analyst and bitools://skills/data-analyst, then bitools://dashboard/{id}. The resource holds SQL and config, not results: run the panels' SQL read-only on the connection that bitools_get_settings shows, with the saved filter values. Explain what moved and which drivers explain it, and recommend at most five actions with their expected effect. Do not change the dashboard unless the user asks for it."
+                "Review the results in BITools dashboard {id} for the business.{focus} FIRST read bitools://skills/business-analyst and bitools://skills/data-analyst, then bitools://metrics and bitools://dashboard/{id}. The resource holds SQL and config, not results: run the panels' SQL read-only on the connection that bitools_get_settings shows, with the saved filter values, or a filter's defaultValue when none is saved; a value such as @this_month means that period today. Explain what moved and which drivers explain it, and recommend at most five actions with their expected effect. Do not change the dashboard unless the user asks for it."
             )
         }
         "check-dashboard" => {
             let id = arguments.get("dashboardId").and_then(Value::as_str).unwrap_or("");
             format!(
-                "Check whether BITools dashboard {id} can be trusted. FIRST read bitools://skills/data-analyst, then bitools://dashboard/{id} and bitools://chart-config. For each panel check the SQL (grain, joins, rates, NULLs, unfinished periods, row limit), whether the same metric is defined the same way in every panel, and whether the chart, title and number format fit. Run read-only queries to confirm a suspected error. List the problems by severity with the panel, the effect and the corrected SQL or config, and end with a verdict: ready to share, share with caveats, or needs revision. Do not change panels unless the user asks for it."
+                "Check whether BITools dashboard {id} can be trusted. FIRST read bitools://skills/data-analyst, then bitools://metrics, bitools://dashboard/{id} and bitools://chart-config. Call bitools_get_panel_status for errors, empty panels and cut-off rows. For each panel check the SQL (grain, joins, rates, NULLs, unfinished periods, row limit), whether the same metric is defined the same way in every panel and as in bitools://metrics, and whether the chart, title and number format fit. Run read-only queries to confirm a suspected error. List the problems by severity with the panel, the effect and the corrected SQL or config, and end with a verdict: ready to share, share with caveats, or needs revision. Do not change panels unless the user asks for it."
             )
         }
+        "draft-metrics" => (
+            "Draft the company's metric dictionary. Read bitools://metrics for what is already defined, then the dashboards from bitools_list_dashboards with bitools_get_dashboard. Collect the numbers they show, and for each one the formula, source and exclusions its SQL uses. Point out where dashboards calculate the same name differently. Propose a short list with name, definition in words, SQL, unit and whether lower is better; leave the target empty unless it is in the data. Ask the user to confirm or correct each one, and save only confirmed ones with bitools_save_metric. Then offer to link the panels through config.metric with bitools_update_panel."
+        ).to_string(),
         "layout-guide" => (
             "Read bitools://layout-guide before creating any panels. Use its 12-column grid, set x/y/w/h for every panel with bitools_set_panel_layout, keep x + w <= 12, avoid gaps, and never call add_panel in parallel — sequential calls prevent ui-storage.json corruption. Put a chartType 'text' panel in the first row to explain what the dashboard shows, where the data comes from, how often it refreshes and how to use the filters; text panels need no SQL or connection. Every other panel needs targetConnection set to a BITools connection: pick one from bitools_get_settings, or create it with bitools_save_connection."
         ).to_string(),
         "filter-guide" => (
             "Explain BITools filter types (enum, multi_enum, date_range, number_range, text_contains). \
              Show how to set config.filters with key/column/type and how values are injected into panel SQL. \
-             Mention defaultValue, searchable and dependsOn."
+             Mention defaultValue, including periods such as @this_month, searchable and dependsOn."
         ).to_string(),
         _ => return tool_text(&format!("Unknown prompt: {name}"), true),
     };

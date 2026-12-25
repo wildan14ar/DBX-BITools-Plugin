@@ -1,6 +1,8 @@
 import type { ChangeEvent } from "react";
 import { filterKey } from "../../lib/filters";
-import type { ChartType, ColorRule, NumberFormat, PanelConfig, PanelFilterDef } from "../../types";
+import { DATE_PRESETS, isDateDefault, presetLabel, presetOf } from "../../lib/dates";
+import { ALL_TABS } from "../../lib/tabs";
+import type { ChartType, ColorRule, Dashboard, Metric, NumberFormat, PanelConfig, PanelFilterDef } from "../../types";
 import { Field, NumberField, TextField } from "./controls";
 
 type Select = ChangeEvent<HTMLSelectElement>;
@@ -200,5 +202,78 @@ export function CompareField({ config, columns, onChange }: {
         <button type="button" className={`ed-option${config.sparkline ? " active" : ""}`} title="Needs a query that returns one row per period, oldest first" onClick={() => onChange({ sparkline: !config.sparkline })}>Trend line</button>
       </div>
     </Field>
+  );
+}
+
+/** Where a click leads: nowhere, another tab, or another dashboard. */
+export function DrillField({ value, dashboard, dashboards, onChange }: {
+  value: PanelConfig["drill"];
+  dashboard: Dashboard;
+  dashboards: Dashboard[];
+  onChange: (drill: PanelConfig["drill"]) => void;
+}) {
+  const here = !!value && !value.dashboardId;
+  const target = here ? dashboard : dashboards.find((item) => item.id === value?.dashboardId);
+  return (
+    <Field label="Click opens">
+      <select aria-label="Click opens" value={value ? value.dashboardId ?? "here" : ""} onChange={(event: Select) => {
+        const id = event.currentTarget.value;
+        onChange(!id ? undefined : id === "here" ? { tabId: dashboard.tabs?.[0]?.id } : { dashboardId: id });
+      }}>
+        <option value="">Nothing</option>
+        {(!!dashboard.tabs?.length || here) && <option value="here">A tab of this dashboard</option>}
+        {dashboards.filter((item) => item.id !== dashboard.id).map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+        {value?.dashboardId && !target && <option value={value.dashboardId}>Dashboard not found</option>}
+      </select>
+      {value && !!target?.tabs?.length && (
+        <select aria-label="Tab to open" value={target.tabs.some((tab) => tab.id === value.tabId) ? value.tabId : ""} onChange={(event: Select) => onChange({ ...value, tabId: event.currentTarget.value || undefined })}>
+          <option value="">{here ? "Choose a tab" : "The tab that was open"}</option>
+          {target.tabs.map((tab) => <option key={tab.id} value={tab.id}>{tab.title}</option>)}
+        </select>
+      )}
+      <p className="bi-hint">Filters go along: the ones both sides share, and the clicked value when a filter there has the same name as the result column. Works outside Edit mode.</p>
+    </Field>
+  );
+}
+
+export function TabField({ value = "", dashboard, onChange }: { value?: string; dashboard: Dashboard; onChange: (tabId: string) => void }) {
+  const tabs = dashboard.tabs ?? [];
+  if (!tabs.length) return null;
+  return (
+    <Field label="Tab">
+      <select aria-label="Tab" value={value === ALL_TABS || tabs.some((tab) => tab.id === value) ? value : tabs[0].id} onChange={(event: Select) => onChange(event.currentTarget.value)}>
+        {tabs.map((tab) => <option key={tab.id} value={tab.id}>{tab.title}</option>)}
+        <option value={ALL_TABS}>All tabs</option>
+      </select>
+    </Field>
+  );
+}
+
+export function MetricField({ value = "", metrics, onChange }: { value?: string; metrics: Metric[]; onChange: (metric: string | undefined) => void }) {
+  if (!metrics.length && !value) return null;
+  return (
+    <Field label="Metric">
+      <select aria-label="Metric" value={value} onChange={(event: Select) => onChange(event.currentTarget.value || undefined)}>
+        <option value="">None</option>
+        {metrics.map((metric) => <option key={metric.id} value={metric.id}>{metric.name}</option>)}
+        {value && !metrics.some((metric) => metric.id === value) && <option value={value}>Metric not found</option>}
+      </select>
+    </Field>
+  );
+}
+
+/** Default of a date range: a period that moves along, or fixed dates. */
+export function DateDefaultField({ value = "", onChange }: { value?: string; onChange: (value: string) => void }) {
+  const preset = presetOf(value);
+  return (
+    <>
+      <select aria-label="Default period" value={preset} onChange={(event: Select) => onChange(event.currentTarget.value ? `@${event.currentTarget.value}` : "")}>
+        <option value="">{value ? "Fixed dates" : "No default period"}</option>
+        {DATE_PRESETS.map((item) => <option key={item} value={item}>{presetLabel(item)}</option>)}
+      </select>
+      {!preset && (
+        <TextField commitOnBlur value={value} placeholder="or from..to" aria-label="Default dates" aria-invalid={!!value && !isDateDefault(value)} onChange={(text) => onChange(text.trim())} />
+      )}
+    </>
   );
 }

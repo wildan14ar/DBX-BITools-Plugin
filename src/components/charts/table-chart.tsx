@@ -16,9 +16,13 @@ export interface ClickFilterProps {
   onFilter?: (values: Record<string, string>) => void;
 }
 
-export default function TableChart({ config, result, filters = [], filterValues = {}, onFilter }: {
+const LINKS = "a, button";
+
+export default function TableChart({ config, result, filters = [], filterValues = {}, onFilter, onDrill }: {
   config: PanelConfig;
   result?: QueryResult;
+  /** Opens the detail of a row; replaces filtering by cell. */
+  onDrill?: (row: unknown[]) => void;
 } & ClickFilterProps) {
   const [page, setPage] = useState(0);
   const [overrideSize, setOverrideSize] = useState<number | null>(null);
@@ -33,12 +37,17 @@ export default function TableChart({ config, result, filters = [], filterValues 
   const selected = config.columns ?? [];
   const indices = selected.length ? selected : columns.map((_, i) => i);
   const formats = indices.map((j) => ({ locale: config.format?.locale, ...config.columnFormats?.[j] }));
-  const clicks = indices.map((j) => (onFilter ? cellClickFilter(config, filters, columns[j]) : null));
+  const clicks = indices.map((j) => (onFilter && !onDrill ? cellClickFilter(config, filters, columns[j]) : null));
 
   function cell(row: unknown[], j: number, position: number) {
     const value = row[j];
-    if (value === null || value === undefined) return "—";
-    const text = hasFormat(formats[position]) ? formatNumber(value, formats[position]) : String(value);
+    const empty = value === null || value === undefined;
+    const text = empty ? "—" : hasFormat(formats[position]) ? formatNumber(value, formats[position]) : String(value);
+    // The whole row can be clicked; one button in it serves the keyboard.
+    if (onDrill && position === 0) {
+      return <button type="button" className="bi-cell-filter" aria-label={`Show the detail of ${text}`} onClick={() => onDrill(row)}>{text}</button>;
+    }
+    if (empty) return text;
     const filter = clicks[position];
     const next = filter && clickValues(filter, filters, value, filterValues);
     if (!filter || !next) return text;
@@ -75,7 +84,12 @@ export default function TableChart({ config, result, filters = [], filterValues 
           </thead>
           <tbody>
             {view.items.map((row, i) => (
-              <tr key={i} style={{ animationDelay: `${Math.min(i * 20, 400)}ms`, height: config.rowHeight ? `${config.rowHeight}px` : undefined }}>
+              <tr
+                key={i}
+                className={onDrill ? "bi-row-drill" : undefined}
+                onClick={onDrill && ((event) => { if (!(event.target as Element).closest(LINKS)) onDrill(row); })}
+                style={{ animationDelay: `${Math.min(i * 20, 400)}ms`, height: config.rowHeight ? `${config.rowHeight}px` : undefined }}
+              >
                 {indices.map((j, position) => (
                   <td key={j} className={cellClass(row, j, position)}>{cell(row, j, position)}</td>
                 ))}

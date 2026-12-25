@@ -106,6 +106,36 @@ body {
   .refresh-menu .refresh-menu-all { @apply mt-0.5 rounded-none border-t pt-2; border-color: var(--color-border, #e4e8ee); }
   .refresh-menu-type { @apply shrink-0 text-[9px] uppercase; color: var(--color-muted-foreground); }
 
+  /* Tabs, drill-down and presentation */
+  .tab-bar { @apply flex h-9 shrink-0 items-stretch gap-1 border-b px-6; background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
+  .tab-list { @apply flex min-w-0 items-stretch gap-1 overflow-x-auto overflow-y-hidden; scrollbar-width: thin; }
+  .tab { @apply inline-flex shrink-0 items-center whitespace-nowrap border-0 bg-transparent px-3 text-xs; border-bottom: 2px solid transparent; color: var(--color-muted-foreground); cursor: pointer; }
+  .tab:hover { color: var(--color-foreground); }
+  .tab.active { border-bottom-color: var(--color-primary, #2b6ef2); color: var(--color-foreground); font-weight: 600; }
+  .tab-edit { @apply gap-0.5 px-1; cursor: default; }
+  .tab-edit input { @apply h-6 w-32 rounded border px-1.5 text-xs font-normal; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
+  .tab-edit button { @apply grid size-5 place-items-center rounded border-0 bg-transparent text-sm; color: var(--color-muted-foreground); cursor: pointer; }
+  .tab-edit button:hover:not(:disabled) { background: var(--dbx-bi-hover); color: var(--color-foreground); }
+  .tab-edit button:disabled { @apply cursor-default opacity-35; }
+  .tab-empty { @apply py-16 text-center text-xs; color: var(--color-muted-foreground); }
+  .drill-back { @apply max-w-[220px] shrink-0 overflow-hidden; }
+  .bi-drill { @apply cursor-pointer border-0 bg-transparent p-0; font-family: inherit; }
+  .bi-drill:hover, .bi-row-drill:hover .bi-cell-filter { text-decoration: underline; }
+  .bi-table .bi-row-drill { cursor: pointer; }
+  .bi-table .bi-row-drill:hover td { background: var(--dbx-bi-hover); }
+  .bi-metric-info { @apply ml-1.5 inline-grid size-3.5 place-items-center rounded-full border align-middle text-[9px] font-semibold italic leading-none; border-color: currentColor; color: var(--color-muted-foreground); cursor: help; }
+  .present-menu { @apply min-w-[200px]; max-height: none; }
+  .refresh-menu .present-start { @apply mt-1 justify-center text-xs; background: var(--color-primary, #2b6ef2); color: var(--color-primary-foreground, #fff); }
+  .presenting .topbar { display: none; }
+  .presenting .card-menu { display: none; }
+  .present-title { @apply shrink-0 px-6 pt-4 text-xl font-semibold; color: var(--color-foreground); }
+  .present-bar { @apply fixed bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-lg border p-1 text-xs shadow-lg; background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); color: var(--color-foreground); opacity: 0; transition: opacity 200ms ease; }
+  .present-bar.awake, .present-bar:focus-within { opacity: 1; }
+  .present-bar button { @apply h-7 rounded border-0 bg-transparent px-2.5 text-xs; color: inherit; cursor: pointer; }
+  .present-bar button:hover:not(:disabled) { background: var(--dbx-bi-hover); }
+  .present-bar button:disabled { @apply cursor-default opacity-35; }
+  .present-bar span { @apply px-1 tabular-nums; color: var(--color-muted-foreground); }
+
   /* Content & home */
   .body { @apply flex min-h-0 flex-1 overflow-hidden; }
   .content { @apply flex min-w-0 flex-1 items-start justify-center overflow-x-hidden overflow-y-auto p-4; }
@@ -123,6 +153,14 @@ body {
   .conn-table th:nth-child(2) { width: 26%; }
   .conn-table th:nth-child(3) { width: 18%; }
   .conn-table th:last-child { width: 172px; }
+  .metric-table th:nth-child(1) { width: 18%; }
+  .metric-table th:nth-child(2) { width: 32%; }
+  .metric-table th:nth-child(3) { width: 26%; }
+  .metric-table textarea { @apply w-full resize-y border p-2 text-xs; border-radius: var(--radius-md, 6px); border-color: var(--color-input, var(--color-border, #d9dee8)); background: var(--color-background, #fff); color: var(--color-foreground); }
+  .metric-table code { @apply line-clamp-4 whitespace-pre-wrap text-[11px]; }
+  .metric-goal { @apply grid gap-1; }
+  .metric-goal label { @apply flex items-center gap-1.5 text-[11px]; }
+  .conn-table .metric-goal input[type="checkbox"] { @apply size-3.5 shrink-0 p-0; }
   .conn-table td { @apply h-12 border-t px-4 py-2 align-middle; border-color: var(--color-border, #e4e8ee); overflow-wrap: anywhere; }
   .conn-table select, .conn-table input { @apply h-8 w-full min-w-0 border px-2 py-0 text-xs; border-radius: var(--radius-md, 6px); border-color: var(--color-input, var(--color-border, #d9dee8)); background: var(--color-background, #fff); color: var(--color-foreground); }
   .conn-table :is(select, input):focus-visible { outline: 2px solid var(--color-ring, var(--color-primary, #2b6ef2)); outline-offset: -1px; }
@@ -256,6 +294,9 @@ body {
   .ed-filter button { @apply border-0 bg-transparent text-base; color: var(--color-muted-foreground); cursor: pointer; }
   .bi-filter-def { @apply grid gap-1 rounded border p-1.5; border-color: var(--color-border, #e4e8ee); }
   .bi-filter-def .ed-filter { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 22px; }
+  .bi-filter-def .ed-filter.single { grid-template-columns: 1fr; }
+  .bi-date-default { @apply grid grid-cols-2 gap-1; }
+  .bi-date-default select:only-child { grid-column: 1 / -1; }
   .bi-filter-row { @apply grid grid-cols-[minmax(0,1fr)_92px] items-center gap-1; }
   .bi-hint { @apply mt-1.5 text-[10px] leading-relaxed; color: var(--color-muted-foreground); }
   .bi-hint code { font-family: var(--font-mono, monospace); }
@@ -318,6 +359,9 @@ body {
   .bi-date-range { @apply flex items-center gap-1.5; }
   .bi-date-range input { @apply min-w-0; }
   .bi-date-range span { color: var(--color-muted-foreground); }
+  .bi-date-preset { @apply relative grid size-7 shrink-0 place-items-center rounded border; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); }
+  .bi-date-preset:hover, .bi-date-preset:focus-within { border-color: var(--color-primary, #2b6ef2); }
+  .bi-date-preset select, .filter-card .bi-date-preset select { @apply absolute inset-0 h-full w-full p-0; opacity: 0; cursor: pointer; }
   .bi-date-clear { @apply grid size-5 shrink-0 place-items-center rounded border-0 bg-transparent text-sm; color: var(--color-muted-foreground); cursor: pointer; }
   .bi-date-clear:hover { background: var(--dbx-bi-hover); color: var(--color-foreground); }
   .bi-filter-clear { @apply self-start rounded border px-1.5 py-0.5 text-[10px]; border-color: var(--color-input, #d9dee8); color: var(--color-muted-foreground); cursor: pointer; }

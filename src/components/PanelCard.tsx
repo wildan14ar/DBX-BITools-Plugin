@@ -1,6 +1,6 @@
 import { memo, useEffect, useRef, useState } from "react";
 import type { DataFormat } from "../lib/export-data";
-import type { Panel, PanelFilterDef, QueryResult } from "../types";
+import type { Metric, Panel, PanelFilterDef, QueryResult } from "../types";
 import ChartVisual from "./charts/chart-visual";
 import PanelTitle from "./charts/panel-title";
 import RunMeta from "./charts/run-meta";
@@ -15,6 +15,7 @@ export interface PanelActions {
   setFilterValue: (key: string, value: string) => void;
   setFilterValues: (values: Record<string, string>) => void;
   duplicate: (panel: Panel) => void;
+  drill: (panel: Panel, row?: unknown[]) => void;
 }
 
 interface PanelCardProps {
@@ -25,11 +26,14 @@ interface PanelCardProps {
   filters: PanelFilterDef[];
   busy?: boolean;
   selected: boolean;
+  /** True when a click leads somewhere. */
+  drills: boolean;
+  metric?: Metric;
   actions: PanelActions;
 }
 
 export default memo(function PanelCard({
-  panel, editable, result, filterValues, filters, busy, selected, actions,
+  panel, editable, result, filterValues, filters, busy, selected, drills, metric, actions,
 }: PanelCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -57,7 +61,7 @@ export default memo(function PanelCard({
     selected && "selected",
   ].filter(Boolean).join(" ");
   const titlePosition = panel.config.titlePosition ?? "top";
-  const titleEl = panel.chartType === "text" || isFilter ? null : <PanelTitle title={panel.title} config={panel.config} />;
+  const titleEl = panel.chartType === "text" || isFilter ? null : <PanelTitle title={panel.title} config={panel.config} metric={metric} />;
   const metaEl = panel.chartType === "text" || isFilter ? null : <><RunMeta result={result} />{busy && <span className="card-busy">…</span>}</>;
 
   function header(withTitle: boolean) {
@@ -106,6 +110,7 @@ export default memo(function PanelCard({
           onFilterValueChange={actions.setFilterValue}
           filters={filters}
           onFilter={editable ? undefined : actions.setFilterValues}
+          onDrill={drills && !editable ? (row) => actions.drill(panel, row) : undefined}
         />
       </div>
 

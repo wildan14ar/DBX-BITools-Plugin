@@ -24,11 +24,14 @@ export default function ChartVisual({
   onFilterValueChange,
   filters = NO_FILTERS,
   onFilter,
+  onDrill,
 }: {
   panel: Panel;
   result?: QueryResult;
   filterValues: Record<string, string>;
   onFilterValueChange: (key: string, value: string) => void;
+  /** Opens what the panel leads to, with the clicked row; replaces click-to-filter. */
+  onDrill?: (row?: unknown[]) => void;
 } & Omit<ClickFilterProps, "filterValues">) {
   const colors = useChartColors();
   const option = useMemo(
@@ -42,14 +45,18 @@ export default function ChartVisual({
   function selectCategory(name: string) {
     // Skip marks that are not data, such as the total of a waterfall.
     const row = resultRows(result).find((item) => String(item[panel.config.xColumn ?? 0] ?? "") === name);
+    if (onDrill) {
+      if (row) onDrill(row);
+      return;
+    }
     const next = row && clickFilter && clickValues(clickFilter, filters, name, filterValues);
     if (next) onFilter?.(next);
   }
 
   switch (panel.chartType) {
     case "text": return <TextChart config={panel.config} />;
-    case "kpi": return <KpiChart config={panel.config} result={result} />;
-    case "table": return <TableChart config={panel.config} result={result} filters={filters} filterValues={filterValues} onFilter={onFilter} />;
+    case "kpi": return <KpiChart config={panel.config} result={result} onDrill={onDrill && (() => onDrill())} />;
+    case "table": return <TableChart config={panel.config} result={result} filters={filters} filterValues={filterValues} onFilter={onFilter} onDrill={onDrill} />;
     case "filter":
       return (
         <FilterChart
@@ -62,6 +69,6 @@ export default function ChartVisual({
         />
       );
     default:
-      return option ? <EChart option={option} onSelect={clickFilter ? selectCategory : undefined} /> : <EmptyState />;
+      return option ? <EChart option={option} onSelect={clickFilter || onDrill ? selectCategory : undefined} /> : <EmptyState />;
   }
 }
