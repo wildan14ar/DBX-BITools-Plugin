@@ -1,5 +1,5 @@
-import { toJpeg, toPng } from "html-to-image";
-import { prepareChartsForExport } from "./chart-registry";
+import { toCanvas } from "html-to-image";
+import { chartsIn } from "./chart-registry";
 
 const encoder = new TextEncoder();
 
@@ -9,41 +9,66 @@ function backdrop(node: HTMLElement): string {
   return getComputedStyle(document.body).backgroundColor || "#ffffff";
 }
 
-async function capture(node: HTMLElement, format: "png" | "jpeg"): Promise<string> {
-  const backgroundColor = backdrop(node);
-  const cleanup = prepareChartsForExport(backgroundColor);
-  try {
+/** Waits until charts have been set up and numbers and marks have stopped moving, so that no half-way value is exported. */
+async function settled(node: HTMLElement): Promise<void> {
+  const deadline = Date.now() + 3000;
+  do {
     await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-    for (const options of [
-      { pixelRatio: 2, backgroundColor },
-      { pixelRatio: 2, backgroundColor, skipFonts: true },
-    ]) {
-      try {
-        return format === "png"
-          ? await toPng(node, options)
-          : await toJpeg(node, { ...options, quality: 0.92 });
-      } catch {
-        // retry with a simpler capture strategy
-      }
-    }
-    throw new Error("Dashboard capture failed.");
-  } finally {
-    cleanup();
+  } while (node.querySelector("[data-animating], .bi-echart:empty") && Date.now() < deadline);
+}
+
+/**
+ * Draws the page through an SVG, then the charts straight onto the result.
+ * WebKit (DBX on Linux and macOS) may draw an SVG before the pictures inside it
+ * have loaded, so a chart must never go through the SVG as a picture.
+ */
+async function capture(node: HTMLElement): Promise<HTMLCanvasElement> {
+  for (const chart of chartsIn(node)) chart.resize();
+  await settled(node);
+
+  // Taken now, because a refresh may replace a chart while the page is drawn.
+  const page = node.getBoundingClientRect();
+  const pictures = chartsIn(node).map((chart) => ({ box: chart.element.getBoundingClientRect(), picture: chart.render(2) }));
+  // Better no file than a file with blank charts.
+  if (pictures.length < node.querySelectorAll(".bi-echart").length) throw new Error("Some charts are not ready.");
+
+  const options = {
+    pixelRatio: 2,
+    backgroundColor: backdrop(node),
+    filter: (element: HTMLElement) => !(element instanceof HTMLCanvasElement),
+  };
+  const canvas = await toCanvas(node, options).catch(() => toCanvas(node, { ...options, skipFonts: true }));
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Dashboard capture failed.");
+
+  // A very tall dashboard is scaled down to the largest canvas a browser allows.
+  const scaleX = canvas.width / page.width;
+  const scaleY = canvas.height / page.height;
+  for (const { box, picture } of pictures) {
+    if (!picture) throw new Error("A chart could not be drawn.");
+    context.drawImage(
+      picture,
+      (box.left - page.left) * scaleX, (box.top - page.top) * scaleY,
+      box.width * scaleX, box.height * scaleY,
+    );
   }
+  return canvas;
 }
 
-export async function dashboardPng(node: HTMLElement): Promise<string> {
-  return capture(node, "png");
+async function encode(canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Uint8Array> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
+  if (!blob) throw new Error("The image could not be created.");
+  return new Uint8Array(await blob.arrayBuffer());
 }
 
-export async function dashboardPdf(node: HTMLElement): Promise<Blob> {
-  const url = await capture(node, "jpeg");
-  const image = new Image();
-  image.src = url;
-  await image.decode();
-  const binary = atob(url.slice(url.indexOf(",") + 1));
-  const jpeg = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-  return jpegToPdf(jpeg, image.naturalWidth, image.naturalHeight);
+export async function elementPng(node: HTMLElement): Promise<Uint8Array> {
+  return encode(await capture(node), "image/png");
+}
+
+export async function elementPdf(node: HTMLElement): Promise<Uint8Array> {
+  const canvas = await capture(node);
+  const pdf = jpegToPdf(await encode(canvas, "image/jpeg", 0.92), canvas.width, canvas.height);
+  return new Uint8Array(await pdf.arrayBuffer());
 }
 
 /** Minimal single-page PDF that embeds one JPEG at 96 DPI, so nothing is cropped. */
@@ -97,9 +122,8 @@ export function jpegToPdf(jpeg: Uint8Array, width: number, height: number): Blob
   return new Blob(parts as BlobPart[], { type: "application/pdf" });
 }
 
-export function dataUrlBytes(dataUrl: string): Uint8Array {
-  const binary = atob(dataUrl.slice(dataUrl.indexOf(",") + 1));
-  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+export function fileSlug(title: string, fallback: string): string {
+  return title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || fallback;
 }
 
 /** Uses DBX's native save dialog when available; returns false when the user cancels. */

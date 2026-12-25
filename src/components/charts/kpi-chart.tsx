@@ -15,7 +15,8 @@ function Sparkline({ values }: { values: number[] }) {
     `${(index / (values.length - 1)) * 100},${26 - ((value - min) / span) * 24}`).join(" ");
   return (
     <svg className="bi-kpi-trend" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
-      <polyline points={points} vectorEffect="non-scaling-stroke" />
+      {/* Attributes, because an export does not copy the CSS of SVG shapes. */}
+      <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -74,7 +75,7 @@ export default function KpiChart({ config, result }: { config: PanelConfig; resu
   const size = { "--kpi-chars": Math.max(formatNumber(value, format).length, 4) } as CSSProperties;
 
   return (
-    <div className="bi-kpi">
+    <div className="bi-kpi" data-animating={shown === value ? undefined : ""}>
       <span className="bi-kpi-label">{label}</span>
       <span className="bi-kpi-value" style={size}>{formatNumber(shown, format)}</span>
       {reference !== null && <Change config={config} value={value} reference={reference} format={format} />}

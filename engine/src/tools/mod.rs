@@ -103,10 +103,10 @@ pub fn mcp_tools() -> Value {
             write("bitools_set_folder_collapsed", "Expand or collapse a folder in the sidebar.",
                 json!({ "folderId": { "type": "string" }, "collapsed": { "type": "boolean" } }),
                 json!(["folderId", "collapsed"])),
-            read("bitools_list_resources", "List BITools resources (dashboards, settings, chart config, layout guide).", json!({}), json!([])),
-            read("bitools_read_resource", "Read one BITools resource by URI.",
+            read("bitools_list_resources", "List BITools resources: dashboards, settings, chart config, layout guide, and the data analyst and business analyst skills.", json!({}), json!([])),
+            read("bitools_read_resource", "Read one BITools resource by URI. Read bitools://skills/data-analyst before answering a data question or writing panel SQL, and bitools://skills/business-analyst before choosing KPIs, explaining a change or recommending actions.",
                 json!({ "uri": { "type": "string" } }), json!(["uri"])),
-            read("bitools_list_prompts", "List reusable BITools prompt templates.", json!({}), json!([])),
+            read("bitools_list_prompts", "List reusable BITools prompt templates, such as analyze-data, business-review and check-dashboard.", json!({}), json!([])),
             read("bitools_get_prompt", "Render a BITools prompt template with arguments.",
                 json!({ "name": { "type": "string" }, "arguments": { "type": "object" } }), json!(["name"]))
         ]

@@ -8,6 +8,8 @@ use crate::tools::settings::get_settings;
 const SETTINGS_URI: &str = "bitools://settings";
 const CONFIG_URI: &str = "bitools://chart-config";
 const LAYOUT_URI: &str = "bitools://layout-guide";
+const ANALYST_URI: &str = "bitools://skills/data-analyst";
+const BUSINESS_URI: &str = "bitools://skills/business-analyst";
 const DASHBOARD_PREFIX: &str = "bitools://dashboard/";
 
 /// Config keys per chart type, shared with the workbench Inspector.
@@ -36,6 +38,18 @@ pub fn list_resources() -> Value {
             "name": "BITools layout guide",
             "description": "Mandatory grid and connection rules and a proven panel recipe before creating dashboards.",
             "mimeType": "application/json"
+        }),
+        json!({
+            "uri": ANALYST_URI,
+            "name": "Data analyst skill",
+            "description": "How to answer a data question: explore the tables, write correct SQL, check the result, pick the chart and report.",
+            "mimeType": "text/markdown"
+        }),
+        json!({
+            "uri": BUSINESS_URI,
+            "name": "Business analyst skill",
+            "description": "How to choose metrics, explain why a result moved and recommend actions, with formulas for sales, stock, marketplace, people and finance.",
+            "mimeType": "text/markdown"
         }),
     ];
     for dashboard in dashboards(state) {
@@ -104,6 +118,12 @@ pub fn read_resource(args: &Value) -> Value {
             ]
         }));
     }
+    if uri == ANALYST_URI {
+        return tool_text(include_str!("../skills/data-analyst.md"), false);
+    }
+    if uri == BUSINESS_URI {
+        return tool_text(include_str!("../skills/business-analyst.md"), false);
+    }
     if let Some(id) = uri.strip_prefix(DASHBOARD_PREFIX) {
         let state = read_raw();
         let state = state.get("dashboard").unwrap_or(&state);
@@ -134,6 +154,16 @@ pub fn list_prompts() -> Value {
         ])),
         prompt_entry("build-dashboard", "Plan a new dashboard from a business question.", json!([
             { "name": "goal", "description": "Business question or goal", "required": true }
+        ])),
+        prompt_entry("analyze-data", "Answer a data question as a data analyst, with checked numbers.", json!([
+            { "name": "question", "description": "The data question", "required": true }
+        ])),
+        prompt_entry("business-review", "Explain a dashboard's results as a business analyst and recommend actions.", json!([
+            { "name": "dashboardId", "description": "Dashboard id", "required": true },
+            { "name": "focus", "description": "Optional question or area to focus on", "required": false }
+        ])),
+        prompt_entry("check-dashboard", "Check whether a dashboard's numbers and charts can be trusted.", json!([
+            { "name": "dashboardId", "description": "Dashboard id", "required": true }
         ])),
         prompt_entry("filter-guide", "Explain how to configure dashboard filters.", json!([])),
         prompt_entry("layout-guide", "Mandatory 12-column grid layout rules before building a dashboard.", json!([]))
@@ -172,7 +202,27 @@ pub fn get_prompt(args: &Value) -> Value {
         "build-dashboard" => {
             let goal = arguments.get("goal").and_then(Value::as_str).unwrap_or("");
             format!(
-                "Design a BITools dashboard for this goal: {goal}. FIRST read bitools://layout-guide and follow its 12-column recipe exactly, including a first-row text panel that explains the dashboard's purpose, data source, refresh cadence and filters. List metrics and dimensions, then call bitools_create_dashboard and bitools_add_panel sequentially (never in parallel) and pin every panel with bitools_set_panel_layout. Use read-only SQL, and bind every panel with targetConnection set to a BITools connection: pick one from bitools_get_settings, or create it with bitools_save_connection. Before setting any config, read bitools://chart-config: use one palette for the whole dashboard and leave the individual color keys out unless the user asks for specific colors."
+                "Design a BITools dashboard for this goal: {goal}. FIRST read bitools://layout-guide and follow its 12-column recipe exactly, including a first-row text panel that explains the dashboard's purpose, data source, refresh cadence and filters. Read bitools://skills/business-analyst to choose the metrics and bitools://skills/data-analyst to write and check the SQL. List metrics and dimensions, then call bitools_create_dashboard and bitools_add_panel sequentially (never in parallel) and pin every panel with bitools_set_panel_layout. Use read-only SQL, and bind every panel with targetConnection set to a BITools connection: pick one from bitools_get_settings, or create it with bitools_save_connection. Before setting any config, read bitools://chart-config: use one palette for the whole dashboard and leave the individual color keys out unless the user asks for specific colors."
+            )
+        }
+        "analyze-data" => {
+            let question = arguments.get("question").and_then(Value::as_str).unwrap_or("");
+            format!(
+                "Answer this data question: {question}. FIRST read bitools://skills/data-analyst and follow it: frame the question, learn the grain of the tables, write read-only SQL, run the checks, then report the answer with definitions and caveats. If the question asks why something moved or what to do, also read bitools://skills/business-analyst. Pick the connection from bitools_get_settings. Do not create or change a dashboard unless the user asks for it."
+            )
+        }
+        "business-review" => {
+            let id = arguments.get("dashboardId").and_then(Value::as_str).unwrap_or("");
+            let focus = arguments.get("focus").and_then(Value::as_str).filter(|text| !text.trim().is_empty())
+                .map(|text| format!(" Focus on: {text}.")).unwrap_or_default();
+            format!(
+                "Review the results in BITools dashboard {id} for the business.{focus} FIRST read bitools://skills/business-analyst and bitools://skills/data-analyst, then bitools://dashboard/{id}. The resource holds SQL and config, not results: run the panels' SQL read-only on the connection that bitools_get_settings shows, with the saved filter values. Explain what moved and which drivers explain it, and recommend at most five actions with their expected effect. Do not change the dashboard unless the user asks for it."
+            )
+        }
+        "check-dashboard" => {
+            let id = arguments.get("dashboardId").and_then(Value::as_str).unwrap_or("");
+            format!(
+                "Check whether BITools dashboard {id} can be trusted. FIRST read bitools://skills/data-analyst, then bitools://dashboard/{id} and bitools://chart-config. For each panel check the SQL (grain, joins, rates, NULLs, unfinished periods, row limit), whether the same metric is defined the same way in every panel, and whether the chart, title and number format fit. Run read-only queries to confirm a suspected error. List the problems by severity with the panel, the effect and the corrected SQL or config, and end with a verdict: ready to share, share with caveats, or needs revision. Do not change panels unless the user asks for it."
             )
         }
         "layout-guide" => (
@@ -258,6 +308,40 @@ mod tests {
             assert!(text(name).contains("palette"), "{name}");
         }
         assert!(text("panel-insight").contains("inspect panel p1"));
+    }
+
+    #[test]
+    fn skills_are_listed_and_readable() {
+        let resources = payload(&list_resources());
+        for uri in [ANALYST_URI, BUSINESS_URI] {
+            assert!(resources["resources"].as_array().unwrap().iter().any(|item| item["uri"] == json!(uri)), "{uri}");
+            let result = read_resource(&json!({ "uri": uri }));
+            assert_eq!(result["isError"], json!(false));
+            let text = result.pointer("/content/0/text").and_then(Value::as_str).unwrap();
+            assert!(text.starts_with("# Skill"));
+            // Every resource and tool that a skill names must exist.
+            for word in text.split(|c: char| c.is_whitespace() || "(),;`".contains(c)) {
+                let word = word.trim_end_matches(['.', ':']);
+                if word.starts_with("bitools://") {
+                    assert_eq!(read_resource(&json!({ "uri": word }))["isError"], json!(false), "{word}");
+                }
+                if word.starts_with("bitools_") {
+                    assert!(crate::tools::mcp_tools().to_string().contains(&format!("\"{word}\"")), "{word}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn analysis_prompts_point_to_the_skills() {
+        let text = |name: &str, arguments: Value| payload(&get_prompt(&json!({ "name": name, "arguments": arguments })))
+            .pointer("/messages/0/content/text").and_then(Value::as_str).unwrap().to_string();
+        assert!(text("analyze-data", json!({ "question": "Why did sales drop?" })).contains("Why did sales drop?"));
+        assert!(text("business-review", json!({ "dashboardId": "d1", "focus": "margin" })).contains("Focus on: margin."));
+        assert!(!text("business-review", json!({ "dashboardId": "d1" })).contains("Focus on"));
+        for name in ["analyze-data", "business-review", "check-dashboard", "build-dashboard"] {
+            assert!(text(name, json!({ "dashboardId": "d1" })).contains(ANALYST_URI), "{name}");
+        }
     }
 
     #[test]

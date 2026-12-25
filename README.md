@@ -3,7 +3,7 @@
   <h1>BITools</h1>
   <p><strong>Business Intelligence dashboards built inside DBX — powered by your existing connections.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.20.68-blue.svg" alt="version" />
+    <img src="https://img.shields.io/badge/version-0.20.69-blue.svg" alt="version" />
     <img src="https://img.shields.io/badge/license-Apache--2.0-green.svg" alt="license" />
     <img src="https://img.shields.io/badge/DBX-%3E%3D0.6-orange.svg" alt="DBX version" />
     <img src="https://img.shields.io/badge/stack-React%20%7C%20Rust-575fc9.svg" alt="stack" />
@@ -68,7 +68,7 @@ bun run build
 npx @dbx-app/plugin-cli package .
 ```
 
-Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.68-linux-x64.dbxp`.
+Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.69-linux-x64.dbxp`.
 
 To install locally:
 
@@ -133,6 +133,10 @@ Tool writes change plugin storage directly. The workbench polls storage every se
 - **Cell colors** in tables, from rules such as "below the target column is red".
 - **Rows to load**: a query returns up to 1,000 rows by default and 5,000 at most (the DBX limit). A panel that hits its limit shows `⚠ First … rows`, because its totals can be too low; group the data in SQL instead.
 
+## 🔍 Full table values
+
+Long values are cut off with `…` in a table. Rest the pointer on one to see all of it.
+
 ## 🖱️ Click to filter
 
 Outside Edit mode, clicking a bar, slice, point or table cell sets the dashboard filter with the same name as that result column; clicking it again clears the filter. Choose another filter, or turn it off, under **Click to filter** in Chart Config.
@@ -147,8 +151,10 @@ Outside Edit mode, clicking a bar, slice, point or table cell sets the dashboard
 
 DBX's plugin MCP bridge currently exposes only tools (`mcp/tools` + `mcp/call`), so resources and prompts are provided as read-only tools rather than MCP `resources/*` / `prompts/*` methods:
 
-- `bitools_list_resources` / `bitools_read_resource` — saved dashboards as `bitools://dashboard/<id>`, plus `bitools://settings` (including the BITools connections), `bitools://chart-config` (including the palettes) and `bitools://layout-guide`.
-- `bitools_list_prompts` / `bitools_get_prompt` — reusable templates: `dashboard-summary`, `panel-insight`, `build-dashboard`, `filter-guide`, `layout-guide`.
+- `bitools_list_resources` / `bitools_read_resource` — saved dashboards as `bitools://dashboard/<id>`, plus `bitools://settings` (including the BITools connections), `bitools://chart-config` (including the palettes), `bitools://layout-guide` and two skills: `bitools://skills/data-analyst` (explore, query, check, chart, report) and `bitools://skills/business-analyst` (metrics, drivers, variance, recommendations).
+- `bitools_list_prompts` / `bitools_get_prompt` — reusable templates: `dashboard-summary`, `panel-insight`, `build-dashboard`, `analyze-data`, `business-review`, `check-dashboard`, `filter-guide`, `layout-guide`.
+
+The skills live in `engine/src/skills/*.md`; edit them there to add your company's own metric definitions, then rebuild. They were written for BITools, drawing on the `data` and `finance` plugins in [anthropics/knowledge-work-plugins](https://github.com/anthropics/knowledge-work-plugins).
 
 The `chartType` enum in `add_panel`/`update_panel` now includes all 17 chart types.
 

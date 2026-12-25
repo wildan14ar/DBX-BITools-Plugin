@@ -42,11 +42,13 @@ export default function EChart({ option, onSelect }: {
     if (!element.current) return;
     chart.current = echarts.init(element.current, chartTheme());
     chart.current.on("click", (event) => { if (event.name) select.current?.(event.name); });
+    const host = element.current;
+    chart.current.on("finished", () => { delete host.dataset.animating; });
     const stopThemeWatch = onThemeChange(() => chart.current?.setTheme(chartTheme()));
     const resize = () => chart.current?.resize();
     const unregister = registerChart({
       resize,
-      getDataURL: (options) => chart.current?.getDataURL(options) ?? "",
+      render: (pixelRatio) => chart.current?.renderToCanvas({ pixelRatio, backgroundColor: "transparent" }),
       element: element.current,
     });
     const observer = new ResizeObserver(resize);
@@ -63,7 +65,8 @@ export default function EChart({ option, onSelect }: {
   }, []);
 
   useEffect(() => {
-    if (!chart.current) return;
+    if (!chart.current || !element.current) return;
+    element.current.dataset.animating = "";
     chart.current.setOption(option as Parameters<echarts.EChartsType["setOption"]>[0], true);
   }, [option]);
 

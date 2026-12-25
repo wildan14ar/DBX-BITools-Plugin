@@ -2,6 +2,7 @@ import { useState } from "react";
 import { aggregate, pageSlice, resultColumns, resultRows } from "../../lib/chart";
 import { formatNumber } from "../../lib/format";
 import type { PanelConfig, QueryResult } from "../../types";
+import { useCellTooltip } from "./cell-tooltip";
 import EmptyState from "./empty-state";
 import TablePager from "./table-pager";
 
@@ -38,6 +39,7 @@ export function computePivot(
 
 export default function PivotTable({ config, result }: { config: PanelConfig; result?: QueryResult }) {
   const [page, setPage] = useState(0);
+  const { handlers, tooltip } = useCellTooltip();
   const fmt = (value: number) => formatNumber(value, { locale: config.format?.locale, ...config.columnFormats?.[config.pivotValueCol ?? 2] });
   if (!result) return <EmptyState />;
   const view = computePivot(
@@ -53,7 +55,7 @@ export default function PivotTable({ config, result }: { config: PanelConfig; re
   return (
     <div className="bi-table-pane">
       <div className={`bi-table-wrap${config.tableScroll === "horizontal" ? " horizontal" : ""}`}>
-        <table className="bi-table">
+        <table className="bi-table" {...handlers}>
           <thead>
             <tr>
               <th>{view.rowLabel || "Rows"}</th>
@@ -85,6 +87,7 @@ export default function PivotTable({ config, result }: { config: PanelConfig; re
         </table>
       </div>
       <TablePager {...rows} pageSize={pageSize} onChange={setPage} />
+      {tooltip}
     </div>
   );
 }

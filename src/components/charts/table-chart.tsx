@@ -5,6 +5,7 @@ import { formatNumber, hasFormat, toNumber } from "../../lib/format";
 import { cellColor, columnTotal } from "../../lib/table";
 import type { PanelConfig, PanelFilterDef, QueryResult } from "../../types";
 import EmptyState from "./empty-state";
+import { useCellTooltip } from "./cell-tooltip";
 import PivotTable from "./table-pivot";
 import TablePager from "./table-pager";
 
@@ -21,6 +22,7 @@ export default function TableChart({ config, result, filters = [], filterValues 
 } & ClickFilterProps) {
   const [page, setPage] = useState(0);
   const [overrideSize, setOverrideSize] = useState<number | null>(null);
+  const { handlers, tooltip } = useCellTooltip();
   if (!result) return <EmptyState />;
   if (config.tableMode === "pivot") return <PivotTable config={config} result={result} />;
 
@@ -46,7 +48,7 @@ export default function TableChart({ config, result, filters = [], filterValues 
         type="button"
         className={`bi-cell-filter${active ? " active" : ""}`}
         aria-pressed={active}
-        title={active ? "Clear this filter" : `Filter by ${text}`}
+        aria-label={active ? `Clear the filter ${text}` : `Filter by ${text}`}
         onClick={() => onFilter?.(next)}
       >{text}</button>
     );
@@ -67,7 +69,7 @@ export default function TableChart({ config, result, filters = [], filterValues 
   return (
     <div className="bi-table-pane">
       <div className={`bi-table-wrap${config.tableScroll === "horizontal" ? " horizontal" : ""}`}>
-        <table className="bi-table">
+        <table className="bi-table" {...handlers}>
           <thead>
             <tr>{indices.map((i, position) => <th key={i} className={hasFormat(formats[position]) ? "bi-num" : undefined}>{columns[i] || `Column ${i + 1}`}</th>)}</tr>
           </thead>
@@ -99,6 +101,7 @@ export default function TableChart({ config, result, filters = [], filterValues 
         onPageSizeChange={(size) => { setOverrideSize(size); setPage(0); }}
         onChange={setPage}
       />
+      {tooltip}
     </div>
   );
 }

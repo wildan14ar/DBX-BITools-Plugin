@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
-import { toPng } from "html-to-image";
 import { GridLayout, useContainerWidth } from "react-grid-layout";
 import { toast, Toaster } from "sonner";
 import "react-grid-layout/css/styles.css";
@@ -16,8 +15,7 @@ import RefreshMenu from "./components/RefreshMenu";
 import ResizablePane from "./components/ResizablePane";
 import Sidebar from "./components/Sidebar";
 import { useDashboardWorkspace } from "./hooks/useDashboardWorkspace";
-import { prepareChartsForExport } from "./lib/chart-registry";
-import { dashboardPdf, dashboardPng, dataUrlBytes, saveExport } from "./lib/export-dashboard";
+import { elementPdf, elementPng, fileSlug, saveExport } from "./lib/export-dashboard";
 import { dataFile, resultTable } from "./lib/export-data";
 import type { DataFormat } from "./lib/export-data";
 import type { Panel } from "./types";
@@ -107,40 +105,37 @@ export default function App() {
     );
   }
 
-  function downloadJson(json: string, name: string) {
-    const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = name;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  /** Creates a file and saves it, with a notice for how it went. */
+  async function saveFile(name: string, type: string, create: () => Promise<Uint8Array>, done: string) {
+    try {
+      if (await saveExport(name, await create(), type)) toast.success(done, { id: "bitools-notice" });
+    } catch {
+      toast.error(`${name} could not be saved.`, { id: "bitools-notice" });
+    }
+  }
+
+  function saveJson(json: string, name: string) {
+    return saveFile(name, "application/json", async () => new TextEncoder().encode(json), "Backup saved.");
   }
 
   function handleExportDashboard(id: string) {
-    const title = w.dashboards.find((dashboard) => dashboard.id === id)?.title ?? "dashboard";
-    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "dashboard";
-    downloadJson(w.exportData(id), `bitools-${slug}-${new Date().toISOString().slice(0, 10)}.json`);
+    const title = w.dashboards.find((dashboard) => dashboard.id === id)?.title ?? "";
+    void saveJson(w.exportData(id), `bitools-${fileSlug(title, "dashboard")}-${new Date().toISOString().slice(0, 10)}.json`);
   }
 
   function handleExportAll() {
-    downloadJson(w.exportData(), `bitools-backup-${new Date().toISOString().slice(0, 10)}.json`);
+    void saveJson(w.exportData(), `bitools-backup-${new Date().toISOString().slice(0, 10)}.json`);
   }
 
   async function handleExportImage(format: "png" | "pdf") {
     const node = containerRef.current;
     if (!node || !w.activeDashboard) return;
     setExporting(true);
-    try {
-      const slug = w.activeDashboard.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "dashboard";
-      const saved = format === "png"
-        ? await saveExport(`${slug}.png`, dataUrlBytes(await dashboardPng(node)), "image/png")
-        : await saveExport(`${slug}.pdf`, new Uint8Array(await (await dashboardPdf(node)).arrayBuffer()), "application/pdf");
-      if (saved) toast.success(`Dashboard exported as ${format.toUpperCase()}.`, { id: "bitools-notice" });
-    } catch {
-      toast.error("Dashboard export failed.", { id: "bitools-notice" });
-    } finally {
-      setExporting(false);
-    }
+    const name = `${fileSlug(w.activeDashboard.title, "dashboard")}.${format}`;
+    const done = `Dashboard exported as ${format.toUpperCase()}.`;
+    if (format === "png") await saveFile(name, "image/png", () => elementPng(node), done);
+    else await saveFile(name, "application/pdf", () => elementPdf(node), done);
+    setExporting(false);
   }
 
   async function handleImport(file: File) {
@@ -149,23 +144,7 @@ export default function App() {
 
   async function handleDownloadPanel(panel: Panel) {
     const node = document.querySelector<HTMLElement>(`[data-panel-id="${panel.id}"]`);
-    if (!node) return;
-    const cleanup = prepareChartsForExport();
-    try {
-      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-      for (const options of [{ pixelRatio: 2 }, { pixelRatio: 2, skipFonts: true }]) {
-        try {
-          const url = await toPng(node, options);
-          const slug = panel.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "panel";
-          await saveExport(`${slug}.png`, dataUrlBytes(url), "image/png");
-          return;
-        } catch {
-          // try the next capture strategy
-        }
-      }
-    } finally {
-      cleanup();
-    }
+    if (node) await saveFile(`${fileSlug(panel.title, "panel")}.png`, "image/png", () => elementPng(node), "Image saved.");
   }
 
   function handleDownloadData(panel: Panel, format: DataFormat) {
@@ -174,13 +153,8 @@ export default function App() {
       toast("No data to download yet.", { id: "bitools-notice" });
       return;
     }
-    const url = URL.createObjectURL(dataFile(table, format));
-    const slug = panel.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "panel";
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${slug}.${format}`;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    const file = dataFile(table, format);
+    void saveFile(`${fileSlug(panel.title, "panel")}.${format}`, file.type, async () => new Uint8Array(await file.arrayBuffer()), "Data saved.");
   }
 
   return (

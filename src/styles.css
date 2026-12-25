@@ -276,7 +276,6 @@ body {
   .bi-empty-text { @apply text-xs font-medium tracking-wide; }
   .bi-panel-title { @apply mb-2; }
   .bi-echart { @apply relative h-full min-h-0 w-full; }
-  .bi-export-snapshot { @apply pointer-events-none absolute inset-0 z-[5] h-full w-full; object-fit: contain; }
   .bi-text { @apply flex h-full min-h-full w-full flex-col leading-relaxed; }
   .bi-kpi { @apply flex h-full min-h-0 w-full flex-col items-center justify-center; container-type: size; }
   .bi-kpi-label { @apply text-[10px] font-bold uppercase tracking-widest; color: var(--color-muted-foreground); }
@@ -284,8 +283,7 @@ body {
   .bi-kpi-change b { @apply font-semibold; }
   .bi-kpi-change.good b { color: var(--color-success, #0a8f1f); }
   .bi-kpi-change.bad b { color: var(--color-destructive, #dc3c3d); }
-  .bi-kpi-trend { @apply mt-1 h-7 w-full shrink px-2; min-height: 0; }
-  .bi-kpi-trend polyline { fill: none; stroke: var(--color-info, var(--color-primary, #2b6ef2)); stroke-width: 2; stroke-linejoin: round; }
+  .bi-kpi-trend { @apply mt-1 h-7 w-full shrink px-2; min-height: 0; color: var(--color-info, var(--color-primary, #2b6ef2)); }
   @container (max-height: 105px) { .bi-kpi-trend { display: none; } }
   .bi-kpi-value { @apply mt-1 whitespace-nowrap font-bold leading-tight tabular-nums; font-size: clamp(12px, calc(96cqw / (var(--kpi-chars, 6) * 0.62)), 34px); color: var(--color-info, var(--color-primary)); }
   .visual:has(.bi-table-pane) { @apply flex-col items-stretch justify-stretch; }
@@ -308,6 +306,7 @@ body {
   .bi-cell-warning { background: color-mix(in srgb, #fbb315 28%, transparent); }
   .bi-cell-critical { background: color-mix(in srgb, #dc3c3d 24%, transparent); }
   .bi-cell-filter { @apply max-w-full cursor-pointer truncate border-0 bg-transparent p-0 align-bottom; color: inherit; font: inherit; }
+  .cell-tooltip { @apply pointer-events-none fixed z-50 overflow-hidden whitespace-pre-wrap rounded-md border px-2.5 py-1.5 text-[11px] leading-relaxed; width: max-content; overflow-wrap: anywhere; background: var(--color-card, #fff); color: var(--color-foreground, #262d3d); border-color: var(--color-border, #d9dee8); box-shadow: 0 6px 20px rgb(0 0 0 / 25%); }
   .bi-cell-filter:hover { text-decoration: underline; }
   .bi-cell-filter.active { @apply font-bold; color: var(--color-primary, #2b6ef2); }
   .bi-filters { @apply grid gap-2.5 py-1; }
