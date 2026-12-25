@@ -9,6 +9,7 @@
     <img src="https://img.shields.io/badge/stack-React%20%7C%20Rust-575fc9.svg" alt="stack" />
   </p>
   <p>
+    <a href="https://wildan14ar.github.io/DBX-BITools-Plugin/">User guide</a> ·
     <a href="#-features">Features</a> ·
     <a href="#-quick-start">Quick Start</a> ·
     <a href="#-mcp-tools">MCP Tools</a> ·
@@ -22,16 +23,25 @@
 
 BITools is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds dashboards on top of connections and read-only query execution that the host already provides — no own driver, Prisma schema, or Python engine.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.webp" />
+  <img src="docs/images/overview.webp" alt="A sales dashboard in BITools with key figures, a combined bar and line chart, and a donut" />
+</picture>
+
+**New here?** The [user guide](https://wildan14ar.github.io/DBX-BITools-Plugin/) explains everything step by step with pictures. Offline, open `docs/index.html` in a browser. This README is the technical reference. All pictures show a fictional shop.
+
 ## ✨ Features
 
-- 📊 **Multiple dashboards** at the root or inside a folder tree. Folders support rename, delete, subfolders, and drag-to-nest with cycle protection.
+- 📊 **Multiple dashboards** at the root or inside a folder tree. Drag to sort or nest them, search in closed folders, and widen the sidebar for long names.
 - 📈 **17 chart types**: Text, KPI, Table (plain/pivot), Bar, Line, Area, Pie, Combo (bar + line, dual axis), Scatter, Gauge, Funnel, Treemap, Waterfall, Heatmap, Histogram, Progress (value vs target), and Filter. Bar/Line/Area support stacking by a series column.
+- 🔎 **Filter bar** above the charts: searchable lists, a calendar with quick periods, number ranges and text, added to the SQL for you.
+- 🥧 **Readable by default**: a pie shows its 5 largest items and joins the rest into *Other*; bars show 10.
 - 🧱 **12-column canvas** with `react-grid-layout` — drag and resize panels in edit mode; view mode keeps the same static layout.
 - ⚙️ **Inspector** with chart type, axes, aggregation, styles, title styling, padding, pivot settings, connection and database pickers, and read-only SQL.
 - 🔌 **Host-powered data**: `host.connections:read` lists connections; `queryData()` runs SQL. Filter values are escaped into `{{column}}` placeholders.
 - 🎨 **Theme-aware**: consumes DBX `--color-*`, `--radius-*`, and `--font-*` tokens, with fallbacks for the CLI dev host.
 - ⏱️ **Auto-refresh** per dashboard, from every 5 seconds to every hour, or off.
-- 💾 **Portable backup**: export one dashboard from a card menu, import it under *Backup* in the sidebar.
+- 💾 **Portable backup**: save one dashboard from its `⋮` menu in the sidebar or all of them under *Backup*, and import either there.
 - 📄 **Table pagination**: plain and pivot tables show 50 rows per page with `Prev`/`Next` controls; the page survives auto-refresh.
 - 🖼️ **Full-dashboard export**: topbar `PNG` or `PDF` (before `Edit`) captures the whole canvas; DBX's native save dialog lets you choose the local destination, with a browser download fallback. Per-panel image, XLSX and CSV downloads remain in the card menu.
 - ⚡ **Near-instant MCP sync**: workbench state is re-read every second, so tool writes show up without a manual reload.
@@ -86,7 +96,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development conventions.
 ```text
 src/App.tsx                    # layout composition
 src/hooks/                     # workspace state, queries, storage sync, sidebar drag
-src/components/Sidebar.tsx     # folder tree, search, action menu
+src/components/Sidebar.tsx     # folder tree, search, menus
+src/components/FilterBar.tsx   # filter bar; FilterPicker.tsx holds the choices
 src/components/PanelCard.tsx   # panel shell, card menu, layout handle
 src/components/Inspector.tsx   # chart config + live preview
 src/components/charts/         # chart visuals
@@ -96,6 +107,7 @@ src/dashboard.ts               # model + normalization
 engine/src/main.rs             # Rust sidecar server
 engine/src/core/               # storage.rs, util.rs
 engine/src/tools/              # MCP catalog and tool modules
+docs/                          # user guide, published with GitHub Pages
 ```
 
 ## 💾 Data & Backup
@@ -104,7 +116,7 @@ State lives in `host.storage` under key `dashboard`, at `plugin-data/io.github.w
 
 > ⚠️ The plugin ID changed from `io.github.wildan14ar.dbx-bi` to `io.github.wildan14ar.bitools`. Old data lives in the previous plugin-data directory and is not read automatically — export a dashboard from the old plugin before switching, then import it here.
 
-- **Export:** card `⋮` → *Export dashboard*
+- **Export:** `⋮` beside a dashboard in the sidebar → *Export*; *Backup* → *Back up all dashboards* for everything
 - **Import:** *Backup* in the sidebar → *Import a backup* (full backups replace the workspace; dashboard backups merge and keep your other filters and settings)
 - **BITools connections:** *Connections* at the bottom of the sidebar creates named connections that link to a DBX connection and database. Panels use the name, so after a move or restore you only change the link. *Edit* opens a row, which is saved or cancelled on its own. Existing panels can be converted there with *Convert*. Removing one leaves its panels on the DBX connection it linked to.
 - **Match connections:** DBX gives every connection a random ID, so a backup also records the name and type of the DBX connections it uses (never hosts or passwords). An import first shows a page where you choose the DBX connection for each one; the same ID or a unique matching name is preselected. A dashboard import reuses BITools connections you already have.
@@ -146,12 +158,16 @@ Long values are cut off with `…` in a table. Rest the pointer on one to see al
 
 ## 🗂️ Tabs, drill-down and presentation
 
+<img src="docs/images/tab-products.webp" alt="The Products tab of a dashboard with a treemap, a bar chart and a stacked area chart" />
+
 - **Tabs:** *Edit → + Add tabs*. The charts you have stay in the first tab. The open tab can be renamed, moved or removed; its charts then move to the tab beside it. **Tab** in Chart Config moves one chart, and *All tabs* suits shared filters. Filters work on every tab. PNG and PDF export the open tab.
 - **Drill-down:** under **Click opens** in Chart Config, choose a tab or another dashboard. A click on the KPI, mark or table row goes there with the filters both sides share and the clicked value, when a filter there is named like the result column. The **←** button returns with the old filters. It replaces click-to-filter for that chart.
 - **Present:** shows this dashboard, its folder or all of them in turn, scrolling through long ones first. Arrow keys move, `Esc` ends. It uses the full screen if DBX allows that, otherwise the whole plugin tab.
 - **Loading:** only panels on or near the screen are queried; the rest load when you scroll to them, and before an export.
 
 ## 📖 Metrics
+
+<img src="docs/images/metrics.webp" alt="The Metrics page with definitions, formulas and targets" />
 
 **Metrics** in the sidebar holds your own definitions: name, definition, SQL, unit and target. Link a chart under **Metric** in Chart Config to show the definition at its title. AI tools read them as `bitools://metrics` before they write SQL or explain a result, and can add confirmed ones; the prompt `draft-metrics` proposes a first list from your dashboards. Backups include them.
 
@@ -161,7 +177,9 @@ Outside Edit mode, clicking a bar, slice, point or table cell sets the dashboard
 
 ## 🕘 Backup and history
 
-- **+ → Back up all dashboards** saves everything in one file; **Import backup** restores it.
+<img src="docs/images/history.webp" alt="The History page with earlier versions and Restore buttons" />
+
+- **Backup → Back up all dashboards** in the sidebar saves everything in one file; **Import a backup** restores it.
 - **History** keeps the last 20 versions of each dashboard, whenever you or an AI tool changes or deletes it. They are stored by the sidecar in `history/` inside the plugin data folder, not in backups.
 - Auto-refresh is set per dashboard and can be turned off.
 
@@ -174,9 +192,9 @@ DBX's plugin MCP bridge currently exposes only tools (`mcp/tools` + `mcp/call`),
 
 The skills live in `engine/src/skills/*.md`; your company's own metric definitions belong on the Metrics page. They were written for BITools, drawing on the `data` and `finance` plugins in [anthropics/knowledge-work-plugins](https://github.com/anthropics/knowledge-work-plugins).
 
-The `chartType` enum in `add_panel`/`update_panel` now includes all 17 chart types.
-
 ## 🔎 Dashboard filters
+
+<img src="docs/images/filter-dates.webp" alt="The date filter with quick periods and a calendar" />
 
 All filters of a dashboard sit in one bar above the charts. Each is a button that shows its value and opens the choices: a list with search, a calendar with quick periods, a number range or a text. `×` clears one filter, **Reset** goes back to the defaults. Clicking beside an open filter keeps what you chose; `Esc` drops it. Values are stored per dashboard.
 
@@ -203,6 +221,10 @@ Relative periods are `today`, `yesterday`, `last_7_days`, `last_30_days`, and `t
 Changing a filter re-runs the panels it affects automatically. MCP can drive the same state with `bitools_set_filter_value`, `bitools_set_filter_values` and `bitools_clear_filters` (all accept an optional `dashboardId`).
 
 ## 🎛️ Chart configuration
+
+<img src="docs/images/chart-gallery.webp" alt="Fifteen of the chart types in BITools" />
+
+<img src="docs/images/chart-config.webp" alt="Chart Config beside a dashboard in Edit mode" />
 
 **Items to show:** pie shows the 5 largest items, bar, combo and funnel 10, treemap 20. Pie and treemap join the rest into *Other*, so shares stay right. Hours, dates and other sequences are shown in full. Change it for good under **Items to show** in Chart Config (`limit`, 0 for all; `groupOther`), or just for now with the *Top 5* list in the card header, which appears when something is left out.
 

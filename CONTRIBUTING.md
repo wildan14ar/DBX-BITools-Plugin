@@ -33,6 +33,7 @@ npx @dbx-app/plugin-cli package .
 - Do not imply official DBX affiliation or reuse DBX logos; see the Ethics section in the README.
 - Keep dependency license notices in `THIRD_PARTY_NOTICES.md` up to date when adding packages.
 - Add tests for non-trivial model or backup changes.
+- Update `README.md` and `docs/index.html` when something people see changes. Pictures go in `docs/images/` and must not show real company data.
 - Update `manifest.json` and `.dbx-store.json` `releaseNotes` when behavior changes.
 
 ## Pull requests
@@ -40,6 +41,6 @@ npx @dbx-app/plugin-cli package .
 1. Fork and create a focused branch, e.g. `fix/pivot-sort` or `feat/mcp-tool`.
 2. Run `bun test`, `bun run typecheck`, and `bun run build`.
 3. Describe what changed, how you tested it, and any DBX version requirements.
-4. Open the PR against `main`.
+4. Open the PR against `master`.
 
 By contributing, you agree that your contribution is licensed under Apache-2.0. See [LICENSE](LICENSE).

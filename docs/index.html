@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BITools guide</title>
+<meta name="description" content="How to build dashboards inside DBX with the BITools plugin: install, charts, filters, tabs, metrics, AI tools and backup.">
+<link rel="canonical" href="https://wildan14ar.github.io/DBX-BITools-Plugin/">
+<meta property="og:title" content="BITools guide">
+<meta property="og:description" content="Dashboards inside DBX, on the connections you already have.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://wildan14ar.github.io/DBX-BITools-Plugin/">
+<meta property="og:image" content="https://wildan14ar.github.io/DBX-BITools-Plugin/images/overview.webp">
+<link rel="icon" href="images/logo.svg">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#141419);--ink:light-dark(#17172b,#ececf4);--soft:light-dark(#55566e,#a6a7ba);
+--line:light-dark(#dfe0ea,#33343f);--tint:light-dark(#f3f3fa,#1d1d25);--link:light-dark(#4b3bd6,#a59bff);
+--hero:light-dark(#5546d8,#2c2480);--accent:#2cc9a7}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:var(--link)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:4px}
+.in{max-width:1180px;margin:auto;padding-inline:max(5vw,16px)}
+.hero{background:var(--hero);color:#fff;padding-top:clamp(36px,6vw,72px)}
+.hero .in{display:grid;gap:clamp(28px,4vw,48px)}
+.name{display:flex;align-items:center;gap:12px;font-weight:600}
+.name img{width:40px;height:40px;border-radius:10px}
+h1{font-size:clamp(34px,5.2vw,52px);line-height:1.08;letter-spacing:-.02em;margin:20px 0 14px;max-width:17em;text-wrap:balance}
+.hero p{margin:0;max-width:60ch;font-size:18px;color:#eceaff}
+.go{display:flex;flex-wrap:wrap;gap:12px;margin-top:24px}
+.go a{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:8px;font-weight:600;text-decoration:none;color:#fff;border:1px solid #ffffff80}
+.go a:first-child{background:#fff;color:#33279f}
+.hero figure{margin:0;height:clamp(220px,44vw,540px);overflow:hidden;border-radius:12px 12px 0 0;box-shadow:0 -2px 50px #0004}
+.hero figure img{border:0;border-radius:0}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .in{display:flex;gap:16px;overflow-x:auto;scrollbar-width:none}
+nav a{flex:none;line-height:52px;font-size:14.5px;color:var(--soft);text-decoration:none}
+nav a:hover{color:var(--ink)}
+section{padding-block:clamp(44px,6vw,80px);border-bottom:1px solid var(--line)}
+section.tint{background:var(--tint)}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.15;letter-spacing:-.015em;margin:0 0 12px;text-wrap:balance}
+h3{font-size:19px;line-height:1.3;margin:28px 0 6px}
+p,li{max-width:68ch}
+p{margin:0 0 14px}
+ul,ol{margin:0 0 14px;padding-left:1.25em}
+li{margin-bottom:7px}
+.lead{font-size:18px;color:var(--soft);margin-bottom:26px}
+img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px}
+figure{margin:0}
+figcaption{font-size:14px;color:var(--soft);margin-top:8px}
+.two{display:grid;gap:clamp(24px,4vw,48px);align-items:start}
+.wide{margin-top:30px}
+@media(min-width:820px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.two.text{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.two h3:first-child{margin-top:0}
+.scroll{overflow-x:auto;margin:18px 0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 16px 10px 0;border-bottom:1px solid var(--line)}
+th{font-weight:600;color:var(--soft)}
+td:first-child{font-weight:600}
+code{font:.88em/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace;background:light-dark(#ecebf7,#2a2a36);padding:2px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:#1c1a33;color:#eceaff;padding:16px 18px;border-radius:10px;margin:14px 0}
+pre code{background:none;padding:0;overflow-wrap:normal}
+kbd{font:inherit;font-size:.88em;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px}
+.steps{list-style:none;padding:0;counter-reset:s}
+.steps li{counter-increment:s;position:relative;padding-left:44px;margin-bottom:18px}
+.steps li::before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--hero);color:#fff;font-weight:600;font-size:14px;display:grid;place-items:center}
+.note{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:14px 18px;margin:20px 0}
+.note p{margin:0}
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:600;padding:14px 0}
+details p{padding-bottom:4px}
+footer{padding-block:36px 56px;color:var(--soft);font-size:15px}
+@media(max-width:600px){table{font-size:14px}th,td{padding-right:12px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{nav,.go{display:none}section{break-inside:auto}figure{break-inside:avoid}}
+</style>
+</head>
+<body>
+
+<header class="hero"><div class="in">
+  <div>
+    <div class="name"><img src="images/logo.svg" alt=""> BITools for DBX</div>
+    <h1>Dashboards inside DBX, on the connections you already have</h1>
+    <p>Write a query, choose a chart, share the picture. BITools needs no server of its own, and it only reads your databases.</p>
+    <div class="go"><a href="#install">Install</a><a href="#first">Build your first dashboard</a></div>
+  </div>
+  <figure><picture>
+    <source srcset="images/overview-dark.webp" media="(prefers-color-scheme: dark)">
+    <img src="images/overview.webp" width="1600" height="1000" alt="A sales dashboard with four key figures, a combined bar and line chart, and a donut of payment methods">
+  </picture></figure>
+</div></header>
+
+<nav aria-label="Sections"><div class="in">
+  <a href="#install">Install</a><a href="#first">First dashboard</a><a href="#sidebar">Sidebar</a><a href="#filters">Filters</a><a href="#charts">Charts</a><a href="#tables">Tables and KPIs</a><a href="#tabs">Tabs and presenting</a><a href="#connections">Connections</a><a href="#metrics">Metrics</a><a href="#ai">AI tools</a><a href="#backup">Backup and history</a><a href="#help">Help</a>
+</div></nav>
+
+<main>
+<section id="install"><div class="in two">
+  <div>
+    <h2>Install the package in DBX</h2>
+    <p class="lead">You need DBX desktop 0.6 or later and a BITools <code>.dbxp</code> file for your system.</p>
+    <ol class="steps">
+      <li>Open <strong>Plugin Center → Settings → developer options</strong> and allow unsigned development packages.</li>
+      <li>On the same page, choose <strong>Install .dbxp</strong> and select the file.</li>
+      <li>Open <strong>BITools</strong>. Restart DBX if it does not appear.</li>
+    </ol>
+    <p>To update, install the newer file the same way. Your dashboards stay; make a <a href="#backup">backup</a> first if they matter.</p>
+  </div>
+  <div>
+    <h3>Build the file yourself</h3>
+    <p>This takes Node.js 22 or later, Bun and stable Rust.</p>
+<pre><code>bun install
+bun run build
+npx @dbx-app/plugin-cli package .</code></pre>
+    <p>The package lands in <code>dist/</code>. The <a href="https://github.com/wildan14ar/DBX-BITools-Plugin/blob/master/CONTRIBUTING.md">contributing notes</a> cover tests and conventions.</p>
+  </div>
+</div></section>
+
+<section id="first" class="tint"><div class="in">
+  <h2>Build your first dashboard</h2>
+  <p class="lead">Five steps from an empty workspace to a chart.</p>
+  <div class="two text">
+    <ol class="steps">
+      <li><strong>Link a connection.</strong> Open <strong>Connections</strong> at the bottom of the sidebar, choose <strong>+ New connection</strong>, name it, and pick a DBX connection and database.</li>
+      <li><strong>Create a dashboard.</strong> Press <strong>+</strong> at the top of the sidebar, then <strong>New dashboard</strong>, and type its name.</li>
+      <li><strong>Add a chart.</strong> Press <strong>+</strong> and <strong>New panel in this dashboard</strong>. Chart Config opens on the right.</li>
+      <li><strong>Write the query.</strong> Choose the connection, enter a <code>SELECT</code>, run it, then pick the chart type and columns.</li>
+      <li><strong>Arrange and save.</strong> Drag charts to move them, pull the corner to resize, and press <strong>Save</strong>. <strong>Cancel</strong> drops every change since you pressed <strong>Edit</strong>.</li>
+    </ol>
+    <figure><img src="images/chart-config.webp" width="1600" height="1000" loading="lazy" alt="Edit mode: a donut chart is selected and Chart Config on the right shows its connection, preview, chart types and color palettes">
+    <figcaption>Edit mode. Drag the left edge of Chart Config to make it wider.</figcaption></figure>
+  </div>
+</div></section>
+
+<section id="sidebar"><div class="in">
+  <h2>Keep dashboards in order</h2>
+  <p class="lead">Folders can hold dashboards and other folders. The number beside a folder counts everything in it.</p>
+  <div class="two">
+    <figure><img src="images/sidebar-menu.webp" width="840" height="940" loading="lazy" alt="The sidebar with three folders and an open menu: Rename, Duplicate, Export, Delete"></figure>
+    <div>
+      <ul>
+        <li><strong>Move:</strong> drag a dashboard onto a folder, or between two dashboards. A blue line shows where it lands.</li>
+        <li><strong>Menu:</strong> press <strong>⋮</strong> or right-click a row to rename, duplicate, export or delete it. <kbd>F2</kbd> renames the focused row.</li>
+        <li><strong>Search:</strong> looks into closed folders too. <kbd>Enter</kbd> opens the first result and <kbd>Esc</kbd> clears the search.</li>
+        <li><strong>Width:</strong> drag the right edge to fit long names. Double-click it for the usual width.</li>
+        <li><strong>Delete a folder:</strong> its dashboards are kept and move out of it.</li>
+      </ul>
+      <figure><img src="images/sidebar-search.webp" width="840" height="560" loading="lazy" alt="Searching for “st” shows two dashboards with the matching letters marked"></figure>
+    </div>
+  </div>
+</div></section>
+
+<section id="filters" class="tint"><div class="in">
+  <h2>Filter the whole dashboard at once</h2>
+  <p class="lead">Every filter sits in one bar above the charts and shows its current value.</p>
+  <div class="two">
+    <figure><img src="images/filter-dates.webp" width="1520" height="940" loading="lazy" alt="The Period filter open: quick periods on the left, a calendar on the right">
+    <figcaption>A quick period such as “This month” moves along with the calendar.</figcaption></figure>
+    <figure><img src="images/filter-list.webp" width="1520" height="940" loading="lazy" alt="The City filter open: a searchable list with two cities ticked">
+    <figcaption>Several options wait for <strong>Apply</strong>, so the queries run once.</figcaption></figure>
+  </div>
+  <ul class="wide">
+    <li>Clicking beside an open filter keeps your choice; <kbd>Esc</kbd> drops it. <strong>×</strong> clears one filter and <strong>Reset</strong> returns all to their defaults.</li>
+    <li>Outside Edit mode, clicking a bar, slice or table cell filters by that value. Clicking it again clears the filter.</li>
+    <li>PNG and PDF files and presentations print the active filters above the charts.</li>
+  </ul>
+
+  <div class="two text wide">
+    <div>
+      <h3>Add or change a filter</h3>
+      <p>In Edit mode, press <strong>+ Add filter</strong>, or click a filter to open its settings. Give it a name, a type and the column it filters. Options come from a query or from your own list.</p>
+      <p>You do not have to change your SQL. The condition is added to every chart whose query uses that column, before <code>GROUP BY</code>. <strong>Filters on this chart</strong> in Chart Config shows which ones reach a chart, and lets you change that.</p>
+      <p><strong>Options follow</strong> narrows one list by another, for example cities by the chosen region.</p>
+    </div>
+    <figure><img src="images/filter-settings.webp" width="1600" height="1000" loading="lazy" alt="Edit mode with the Channel filter selected and its settings on the right"></figure>
+  </div>
+
+  <div class="scroll"><table>
+    <thead><tr><th>Type</th><th>What you choose</th><th>What the query gets</th></tr></thead>
+    <tbody>
+      <tr><td>One option</td><td>A single value</td><td><code>region = 'East'</code></td></tr>
+      <tr><td>Several options</td><td>Any number of values</td><td><code>city IN ('Lakemont', 'Redcliff')</code></td></tr>
+      <tr><td>Dates</td><td>A quick period, or days in a calendar</td><td><code>order_date &gt;= '2026-12-01'</code> and <code>&lt;</code> the day after the last one</td></tr>
+      <tr><td>Numbers</td><td>From and to</td><td><code>revenue &gt;= 100</code> and <code>revenue &lt;= 500</code></td></tr>
+      <tr><td>Text</td><td>Part of a word</td><td><code>lower(name) LIKE lower('%mug%')</code></td></tr>
+    </tbody>
+  </table></div>
+  <details><summary>Place a filter yourself in the SQL</summary>
+    <p>Use a placeholder when the automatic position does not fit. <code>{{?region:region}}</code> becomes a condition, or <code>1=1</code> while the filter is empty. <code>{{?period_from:order_date}}</code> and <code>{{?period_to:order_date}}</code> do the same for dates, and <code>{{region}}</code> is the plain value.</p>
+  </details>
+</div></section>
+
+<section id="charts"><div class="in">
+  <h2>Pick the chart that answers the question</h2>
+  <p class="lead">Fifteen of them are shown here. Text panels and filters complete the set of seventeen.</p>
+  <figure><img src="images/chart-gallery.webp" width="1600" height="1427" loading="lazy" alt="Fifteen charts: line, stacked area, bar, pie, combo, scatter, funnel, treemap, waterfall, heatmap, histogram, gauge, KPI, progress and table"></figure>
+  <div class="two wide">
+    <div>
+      <h3>How many items a chart shows</h3>
+      <p>A chart with forty slices says nothing, so each type starts with its largest items:</p>
+      <div class="scroll"><table>
+        <thead><tr><th>Chart</th><th>Items</th><th>The rest</th></tr></thead>
+        <tbody>
+          <tr><td>Pie</td><td>5</td><td>Joined into “Other”</td></tr>
+          <tr><td>Treemap</td><td>20</td><td>Joined into “Other”</td></tr>
+          <tr><td>Bar, combo, funnel</td><td>10</td><td>Left out</td></tr>
+        </tbody>
+      </table></div>
+      <p>Hours, dates and other sequences stay complete in bar, combo and funnel charts. Use the <strong>Top 5</strong> list on the card to look further for now, or <strong>Items to show</strong> in Chart Config to change it for good. Avoid <code>LIMIT</code> in the SQL of a pie, because “Other” would then be too small.</p>
+    </div>
+    <div>
+      <h3>Colors and numbers</h3>
+      <p>Choose a palette per chart or for the whole dashboard. Palettes follow the light and dark theme of DBX, and you can set your own colors.</p>
+      <p><strong>Number format</strong> writes values as currency or percent, with a fixed number of decimals or in short form such as <code>1.2M</code>.</p>
+      <h3>Click opens</h3>
+      <p>A chart can lead to a tab or another dashboard instead of filtering. The clicked value goes along when a filter there has the same name as the column, and <strong>←</strong> brings you back.</p>
+      <h3>Export</h3>
+      <p><strong>PNG</strong> and <strong>PDF</strong> at the top save the open tab. The <strong>⋮</strong> menu of a chart saves its image, or its data as XLSX or CSV.</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="tables" class="tint"><div class="in">
+  <h2>Make tables and key figures speak</h2>
+  <figure class="wide"><img src="images/table-colors.webp" width="1600" height="635" loading="lazy" alt="A table of stores where the share of target reached is green, yellow or red"></figure>
+  <div class="two wide">
+    <div>
+      <h3>Tables</h3>
+      <ul>
+        <li><strong>Cell colors</strong> follow rules: a fixed value, or another column of the same row, such as “below target is red”.</li>
+        <li>Each column can have its own number format.</li>
+        <li>Text that is cut off with “…” shows in full when you rest the pointer on it.</li>
+        <li><strong>Pivot</strong> mode turns the values of one column into column headings.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Key figures</h3>
+      <ul>
+        <li>Compare with the previous row, another column or a target.</li>
+        <li>Turn on the trend line to show the values that led here.</li>
+        <li>Set “lower is better” for costs and returns, so a drop is green.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<section id="tabs"><div class="in">
+  <h2>Split long dashboards, then present them</h2>
+  <div class="two text wide">
+    <div>
+      <h3>Tabs</h3>
+      <p>In Edit mode, press <strong>+ Add tabs</strong>. Your charts stay in the first tab. The <strong>Tab</strong> setting of a chart moves it, and <strong>All tabs</strong> shows it everywhere. Filters work on every tab.</p>
+      <p>Charts load when they come into view, so a long dashboard opens quickly.</p>
+    </div>
+    <figure><img src="images/tab-products.webp" width="1600" height="1000" loading="lazy" alt="The Products tab with a treemap, a bar chart of units sold and a stacked area chart"></figure>
+  </div>
+  <div class="two text wide">
+    <div>
+      <h3>Present</h3>
+      <p>Press <strong>Present</strong> and choose this dashboard, its folder or all of them, and how long each view stays. Long dashboards scroll down before the next one starts, in the order of the sidebar.</p>
+      <p><kbd>←</kbd> and <kbd>→</kbd> move by hand and <kbd>Esc</kbd> ends it.</p>
+    </div>
+    <figure><img src="images/presentation.webp" width="1600" height="1000" loading="lazy" alt="A presentation: the dashboard fills the window, with the active period as text and a small control bar"></figure>
+  </div>
+</div></section>
+
+<section id="connections" class="tint"><div class="in">
+  <h2>Connections survive a move</h2>
+  <p class="lead">Charts use a name such as “Shop warehouse”. That name points to a connection in DBX.</p>
+  <figure><img src="images/connections.webp" width="1600" height="467" loading="lazy" alt="The Connections page: three names, each with a DBX connection, a database and the number of panels that use it"></figure>
+  <ul class="wide">
+    <li>After moving to another computer or database, change where the name points. The charts need no change.</li>
+    <li>When you import a backup, BITools asks which DBX connection belongs to each name.</li>
+    <li>Passwords stay in DBX. BITools never stores or exports them.</li>
+    <li>Any SQL connection in DBX works. Databases without SQL, such as MongoDB or Redis, cannot be queried by plugins.</li>
+  </ul>
+</div></section>
+
+<section id="metrics"><div class="in">
+  <h2>Agree once on what a number means</h2>
+  <p class="lead">The Metrics page is a dictionary: name, definition, formula, unit and target.</p>
+  <figure><img src="images/metrics.webp" width="1600" height="578" loading="lazy" alt="The Metrics page with definitions for revenue, average order, gross margin and return rate"></figure>
+  <p class="wide">Link a chart to a metric in Chart Config and an <strong>ⓘ</strong> at its title shows the definition. AI tools read the same page before they write SQL or explain a result. A metric calculates nothing by itself, so an empty list changes nothing in your charts.</p>
+</div></section>
+
+<section id="ai" class="tint"><div class="in">
+  <h2>Let an AI tool build and check dashboards</h2>
+  <p class="lead">BITools adds 39 tools to the MCP server of DBX.</p>
+  <div class="two">
+    <div>
+      <h3>Turn them on</h3>
+      <ol class="steps">
+        <li>In <strong>Plugin Center → Installed</strong>, enable the built-in AI tools of BITools.</li>
+        <li>Create a <strong>BITools</strong> connection in DBX, open it and attach it to the conversation.</li>
+        <li>In <strong>Settings → MCP → Capabilities → BITools</strong>, press <strong>Review</strong> and approve the tools that may change dashboards.</li>
+      </ol>
+      <p>Tools that only read need no approval. If an outside AI tool sees no BITools tools, set <strong>External plugin tool delivery</strong> to <strong>List directly</strong> in the advanced settings.</p>
+    </div>
+    <div>
+      <h3>Things to ask</h3>
+      <ul>
+        <li>“Build a sales dashboard from the orders table, with filters for period and region.”</li>
+        <li>“Check the Sales overview dashboard. Are the numbers right?”</li>
+        <li>“Why did revenue drop last month, and what should we do?”</li>
+        <li>“Draft a metric dictionary from my dashboards.”</li>
+      </ul>
+      <p>Two built-in guides, data analyst and business analyst, tell the AI how to write queries, check them and explain the outcome.</p>
+      <p>BITools reports to the AI whether a chart failed, how many rows it returned and its column names. It never passes on the rows. The dashboard must be open for that.</p>
+    </div>
+  </div>
+  <p>The <a href="https://github.com/wildan14ar/DBX-BITools-Plugin/blob/master/README.md#-mcp-tools">README</a> lists every tool, resource and prompt.</p>
+</div></section>
+
+<section id="backup"><div class="in">
+  <h2>Undo a change, or take everything with you</h2>
+  <figure class="wide"><img src="images/history.webp" width="1600" height="578" loading="lazy" alt="The History page: earlier versions of dashboards, who replaced them, and a Restore button"></figure>
+  <div class="two wide">
+    <div>
+      <h3>History</h3>
+      <p>BITools keeps the last 20 versions of each dashboard, whether you or an AI tool changed or deleted it. <strong>Restore</strong> brings one back and keeps the current version too. History stays on this computer and is not part of a backup.</p>
+    </div>
+    <div>
+      <h3>Backup</h3>
+      <p><strong>Backup</strong> in the sidebar saves all dashboards in one file, with connection names, metrics and SQL but no query results. <strong>Export</strong> in a dashboard’s menu saves just that one.</p>
+      <p><strong>Import a backup</strong> with all dashboards replaces your workspace. A file with one dashboard is added to it.</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="help" class="tint"><div class="in">
+  <h2>When something looks wrong</h2>
+  <details><summary>A chart says its connection is not linked</summary><p>The DBX connection was removed or has a new identity. Open <strong>Connections</strong>, press the pencil beside the name and choose the DBX connection again.</p></details>
+  <details><summary>A card shows “⚠ First … rows”</summary><p>The query returned more rows than the chart loads, so totals can be too low. Group the data in SQL, or raise <strong>Rows to load</strong>. The default is 1,000 and DBX allows 5,000.</p></details>
+  <details><summary>A filter does not change a chart</summary><p>The query must use the filtered column. Check <strong>Filters on this chart</strong> in Chart Config, or place the filter yourself with a placeholder.</p></details>
+  <details><summary>A bar chart shows only 10 bars</summary><p>That is the default. Choose more in the list on the card. If the list is missing, the SQL itself has a <code>LIMIT</code>.</p></details>
+  <details><summary>The AI cannot change dashboards</summary><p>Changing tools stay hidden until you approve them under <strong>Settings → MCP → Capabilities → BITools → Review</strong>. The BITools connection must also be open and attached to the conversation.</p></details>
+  <details><summary>Where is my data?</summary><p>In the DBX plugin data folder, under <code>io.github.wildan14ar.bitools</code>. It holds dashboards, SQL, filter values and metrics. It never holds passwords or query results.</p></details>
+  <p style="margin-top:24px">Something else? <a href="https://github.com/wildan14ar/DBX-BITools-Plugin/issues">Open an issue</a> with your DBX version, BITools version and database type.</p>
+</div></section>
+</main>
+
+<footer><div class="in">
+  <p>The pictures show a fictional shop with made-up numbers.</p>
+  <p>BITools is an independent community plugin for DBX. It is not affiliated with or endorsed by DBX. Licensed under <a href="https://github.com/wildan14ar/DBX-BITools-Plugin/blob/master/LICENSE">Apache 2.0</a>. <a href="https://github.com/wildan14ar/DBX-BITools-Plugin">Source code</a></p>
+</div></footer>
+</body>
+</html>
