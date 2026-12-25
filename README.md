@@ -3,7 +3,7 @@
   <h1>BITools</h1>
   <p><strong>Business Intelligence dashboards built inside DBX — powered by your existing connections.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.20.70-blue.svg" alt="version" />
+    <img src="https://img.shields.io/badge/version-0.20.73-blue.svg" alt="version" />
     <img src="https://img.shields.io/badge/license-Apache--2.0-green.svg" alt="license" />
     <img src="https://img.shields.io/badge/DBX-%3E%3D0.6-orange.svg" alt="DBX version" />
     <img src="https://img.shields.io/badge/stack-React%20%7C%20Rust-575fc9.svg" alt="stack" />
@@ -31,7 +31,7 @@ BITools is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds 
 - 🔌 **Host-powered data**: `host.connections:read` lists connections; `queryData()` runs SQL. Filter values are escaped into `{{column}}` placeholders.
 - 🎨 **Theme-aware**: consumes DBX `--color-*`, `--radius-*`, and `--font-*` tokens, with fallbacks for the CLI dev host.
 - ⏱️ **Auto-refresh** per dashboard, from every 5 seconds to every hour, or off.
-- 💾 **Portable backup**: export one dashboard from a card menu, import via the sidebar `+` menu.
+- 💾 **Portable backup**: export one dashboard from a card menu, import it under *Backup* in the sidebar.
 - 📄 **Table pagination**: plain and pivot tables show 50 rows per page with `Prev`/`Next` controls; the page survives auto-refresh.
 - 🖼️ **Full-dashboard export**: topbar `PNG` or `PDF` (before `Edit`) captures the whole canvas; DBX's native save dialog lets you choose the local destination, with a browser download fallback. Per-panel image, XLSX and CSV downloads remain in the card menu.
 - ⚡ **Near-instant MCP sync**: workbench state is re-read every second, so tool writes show up without a manual reload.
@@ -71,7 +71,7 @@ bun run build
 npx @dbx-app/plugin-cli package .
 ```
 
-Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.70-linux-x64.dbxp`.
+Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.73-linux-x64.dbxp`.
 
 To install locally:
 
@@ -105,7 +105,7 @@ State lives in `host.storage` under key `dashboard`, at `plugin-data/io.github.w
 > ⚠️ The plugin ID changed from `io.github.wildan14ar.dbx-bi` to `io.github.wildan14ar.bitools`. Old data lives in the previous plugin-data directory and is not read automatically — export a dashboard from the old plugin before switching, then import it here.
 
 - **Export:** card `⋮` → *Export dashboard*
-- **Import:** sidebar `+` → *Import Dashboard* (full backups replace the workspace; dashboard backups merge and keep your other filters and settings)
+- **Import:** *Backup* in the sidebar → *Import a backup* (full backups replace the workspace; dashboard backups merge and keep your other filters and settings)
 - **BITools connections:** *Connections* at the bottom of the sidebar creates named connections that link to a DBX connection and database. Panels use the name, so after a move or restore you only change the link. *Edit* opens a row, which is saved or cancelled on its own. Existing panels can be converted there with *Convert*. Removing one leaves its panels on the DBX connection it linked to.
 - **Match connections:** DBX gives every connection a random ID, so a backup also records the name and type of the DBX connections it uses (never hosts or passwords). An import first shows a page where you choose the DBX connection for each one; the same ID or a unique matching name is preselected. A dashboard import reuses BITools connections you already have.
 - A panel whose connection no longer exists shows an error instead of querying another connection.
@@ -178,19 +178,19 @@ The `chartType` enum in `add_panel`/`update_panel` now includes all 17 chart typ
 
 ## 🔎 Dashboard filters
 
-Add a `filter` panel, then define filters in its Inspector config: `key`, `label`, `column`, `type` and optional static `options`. Values are stored per dashboard.
+All filters of a dashboard sit in one bar above the charts. Each is a button that shows its value and opens the choices: a list with search, a calendar with quick periods, a number range or a text. `×` clears one filter, **Reset** goes back to the defaults. Clicking beside an open filter keeps what you chose; `Esc` drops it. Values are stored per dashboard.
 
-Filter panels live in the grid like other panels, but render without visible card chrome: just the filter title and controls. The card still supports the `⋮` menu, drag and resize. Supported types:
+In Edit mode, **+ Add filter** adds one, and clicking a filter opens its settings: name, type, column, where the options come from, default, and which other filter its options follow. A filter is stored as a `filter` panel; its position only sets the order in the bar, and filters with only dates, numbers, text or fixed options run no query. **Filters on this chart** in Chart Config shows which filters reach a chart. Supported types:
 
 | Type | Control | Injected SQL |
 | --- | --- | --- |
-| `enum` | Select | `column = 'value'` |
-| `multi_enum` | Checkboxes | `column IN ('a', 'b')` |
-| `date_range` | Quick period, or two date inputs | `column >= 'from'` / `column < 'day after to'` |
+| `enum` | List, one choice | `column = 'value'` |
+| `multi_enum` | List, several choices | `column IN ('a', 'b')` |
+| `date_range` | Quick period, or a calendar | `column >= 'from'` / `column < 'day after to'` |
 | `number_range` | Two number inputs | `column >= 100` / `column <= 500` |
 | `text_contains` | Text input | `lower(column) LIKE lower('%value%')` |
 
-Filters are **injected automatically** into every non-filter panel whose SQL references the filter's `column` (or every panel using `SELECT *`). The condition goes into the outermost `SELECT` that references the column (every branch of a `UNION`), before `GROUP BY` / `ORDER BY` / `LIMIT`; an existing `WHERE` containing `OR` is grouped first. Values are escaped and columns validated. The filter panel's own result stays unfiltered so its options remain complete. Filters are included in PNG/PDF exports because they are part of the canvas.
+Filters are **injected automatically** into every non-filter panel whose SQL references the filter's `column` (or every panel using `SELECT *`). The condition goes into the outermost `SELECT` that references the column (every branch of a `UNION`), before `GROUP BY` / `ORDER BY` / `LIMIT`; an existing `WHERE` containing `OR` is grouped first. Values are escaped and columns validated. The filter panel's own result stays unfiltered so its options remain complete. PNG/PDF exports and presentations show the active filters as text above the charts.
 
 Explicit placeholders are still supported when you need custom placement:
 
@@ -204,9 +204,11 @@ Changing a filter re-runs the panels it affects automatically. MCP can drive the
 
 ## 🎛️ Chart configuration
 
+**Items to show:** pie shows the 5 largest items, bar, combo and funnel 10, treemap 20. Pie and treemap join the rest into *Other*, so shares stay right. Hours, dates and other sequences are shown in full. Change it for good under **Items to show** in Chart Config (`limit`, 0 for all; `groupOther`), or just for now with the *Top 5* list in the card header, which appears when something is left out.
+
 ECharts panels share these options where they apply: `colors`, `legend`, `showLabels`, `axisTitleX`, `axisTitleY`, `sort` (`none`/`asc`/`desc`), `limit` and `opacity`. Per-type options: `smooth`/`areaOpacity` (line/area), `labelMode`/`minAngle` (pie/funnel), `barColor`/`lineColor`/`lineSmooth`/`barOpacity` (combo), `symbolSizeRange`/`colorScale`/`trendLine` (scatter), `unit`/`precision`/`showPointer`/`thresholds` (gauge/progress), `gap` (funnel), `breadcrumb`/`roam` (treemap), `positiveColor`/`negativeColor`/`showTotal` (waterfall), `colorRange`/`cellLabels`/`min`/`max` (heatmap), `densityMode` (histogram), and `pageSize`/`showTotals`/`rowHeight` (table). `thresholds` color the range up to each value (0–1). The Inspector shows only the options a chart type supports; the full list per type is in `engine/src/chart-config.json` and is served to agents as `bitools://chart-config`.
 
-Filters also support `defaultValue` (`from..to` for ranges, or a period such as `@this_month` for dates), `searchable` and `dependsOn` for cascading options. Quote columns that contain spaces, such as `"order date"`. Options or multi-select values that contain commas are written as a JSON array: `["PT Maju, Tbk", "CV A"]`.
+Filters also support `defaultValue` (`from..to` for ranges, or a period such as `@this_month` for dates), `searchable` (always show the search box) and `dependsOn` for cascading options. Quote columns that contain spaces, such as `"order date"`. Options or multi-select values that contain commas are written as a JSON array: `["PT Maju, Tbk", "CV A"]`.
 
 ## ⚖️ Ethics & Attribution
 

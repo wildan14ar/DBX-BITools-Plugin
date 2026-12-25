@@ -4,6 +4,7 @@ import { createQueue } from "../lib/async";
 import { maxRowsOf } from "../lib/chart-config";
 import { missingConnectionMessage, resolveTarget } from "../lib/connections";
 import { resolveDates } from "../lib/dates";
+import { needsQuery } from "../lib/filter-text";
 import { panelRun, reportRun } from "../lib/panel-status";
 import { applyFilters, renderSql } from "../lib/sql";
 import { queryResultSchema } from "../lib/validation";
@@ -65,7 +66,7 @@ export function usePanelQueries({
   const activeDashboardId = activeDashboard?.id ?? "";
 
   function requestFor(panel: Panel) {
-    if (panel.chartType === "text") return null;
+    if (!needsQuery(panel)) return null;
     // Relative periods become dates here, so a refresh after midnight moves along.
     const values = resolveDates(filterValues);
     const rendered = renderSql(panel.sql, values);

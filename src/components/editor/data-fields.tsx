@@ -1,6 +1,5 @@
 import type { ChangeEvent } from "react";
 import { filterKey } from "../../lib/filters";
-import { DATE_PRESETS, isDateDefault, presetLabel, presetOf } from "../../lib/dates";
 import { ALL_TABS } from "../../lib/tabs";
 import type { ChartType, ColorRule, Dashboard, Metric, NumberFormat, PanelConfig, PanelFilterDef } from "../../types";
 import { Field, NumberField, TextField } from "./controls";
@@ -259,21 +258,5 @@ export function MetricField({ value = "", metrics, onChange }: { value?: string;
         {value && !metrics.some((metric) => metric.id === value) && <option value={value}>Metric not found</option>}
       </select>
     </Field>
-  );
-}
-
-/** Default of a date range: a period that moves along, or fixed dates. */
-export function DateDefaultField({ value = "", onChange }: { value?: string; onChange: (value: string) => void }) {
-  const preset = presetOf(value);
-  return (
-    <>
-      <select aria-label="Default period" value={preset} onChange={(event: Select) => onChange(event.currentTarget.value ? `@${event.currentTarget.value}` : "")}>
-        <option value="">{value ? "Fixed dates" : "No default period"}</option>
-        {DATE_PRESETS.map((item) => <option key={item} value={item}>{presetLabel(item)}</option>)}
-      </select>
-      {!preset && (
-        <TextField commitOnBlur value={value} placeholder="or from..to" aria-label="Default dates" aria-invalid={!!value && !isDateDefault(value)} onChange={(text) => onChange(text.trim())} />
-      )}
-    </>
   );
 }

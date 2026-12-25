@@ -4,6 +4,8 @@ import {
   addPanel,
   createDashboard,
   createFolder,
+  createPanel,
+  defaultConfig,
   duplicateDashboard,
   duplicatePanel,
   removePanel,
@@ -18,6 +20,7 @@ import { supportsConfig, withPalette } from "../lib/chart-config";
 import type { ParsedBackup } from "../lib/backup";
 import { drillTarget, drillValues } from "../lib/drill";
 import { dashboardFilters as filtersOf, defaultValues } from "../lib/filters";
+import { moveInBar } from "../lib/filter-text";
 import { changedPanels } from "../lib/history";
 import { addTab, moveTab, removeTab, renameTab, tabOf, tabPanels, ALL_TABS } from "../lib/tabs";
 import { applyConnectionEdits, applyConnectionMap, connectionInfo, connectionSources, resolveState, usualConnection } from "../lib/connections";
@@ -626,7 +629,7 @@ export function useDashboardWorkspace() {
     if (!editing || !activeDashboard) return;
     const panels = [
       ...activeDashboard.panels,
-      { ...panel, tabId: tabForNew, x: 0, y: activeDashboard.panels.length * 4, w: 6, h: 4 },
+      { ...panel, tabId: panel.chartType === "filter" && tabForNew ? ALL_TABS : tabForNew, x: 0, y: activeDashboard.panels.length * 4, w: 6, h: 4 },
     ];
     patchActive({ panels });
     setSelectedPanelId(panel.id);
@@ -660,7 +663,28 @@ export function useDashboardWorkspace() {
     }));
   }
 
-  const setFilterValue = (key: string, value: string) => setActiveFilters({ [key]: value });
+  /** Back to the defaults of the filters. */
+  function resetFilters() {
+    setFilterValues((prev) => ({ ...prev, [activeDashboardId]: {} }));
+  }
+
+  /** Adds a filter to the bar; with tabs it works on all of them. */
+  function addFilter() {
+    if (!editing || !activeDashboard) return;
+    const panel = createPanel("filter", {
+      targetConnection: usualConnection(activeDashboard.panels, biConnections),
+      tabId: activeDashboard.tabs?.length ? ALL_TABS : undefined,
+      sql: "",
+      config: { ...defaultConfig("filter"), filters: [{ key: "", column: "", type: "enum", options: [] }] },
+      x: 0, y: 200, w: 3, h: 2,
+    });
+    patchActive({ panels: [...activeDashboard.panels, panel] });
+    selectPanel(panel.id);
+  }
+
+  function moveFilter(id: string, step: -1 | 1) {
+    if (editing && activeDashboard) patchActive({ panels: moveInBar(activeDashboard.panels, shownPanels, id, step) });
+  }
 
   return {
     ready, folders, dashboards, activeDashboardId, activeDashboard,
@@ -679,7 +703,7 @@ export function useDashboardWorkspace() {
     loadDatabases,
     addFolder, renameDashboard, deleteDashboard,
     renameFolder, deleteFolder, toggleFolder,
-    add, addPanelFromMenu, createPanelFrom, removeSelected, removePanelById, setFilterValue, patchActive,
+    add, addPanelFromMenu, createPanelFrom, removeSelected, removePanelById, resetFilters, addFilter, moveFilter, patchActive,
     patchSelected, setPaletteForAll, updateLayout,
     runPanel, runAll, loadPanels, setPanelsOnScreen,
     activeTabId, shownPanels, openTab, editTabs,

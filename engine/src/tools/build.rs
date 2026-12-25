@@ -145,7 +145,7 @@ fn plan(state: &Value, args: &Value) -> Result<Value, Vec<String>> {
     let catalog = chart_catalog();
     let shared = optional_str(args, "targetConnection");
     let mut placed: Vec<(String, Box4, String)> = Vec::new();
-    let mut panels = Vec::new();
+    let mut panels: Vec<Value> = Vec::new();
     for (index, item) in items.iter().enumerate() {
         let chart_type = optional_str(item, "chartType").unwrap_or("");
         let panel_title = optional_str(item, "title").unwrap_or("");
@@ -212,14 +212,21 @@ fn plan(state: &Value, args: &Value) -> Result<Value, Vec<String>> {
             problems.push("w and h must be whole numbers from 1 to 12.".into());
         } else {
             let spot = match (number("x"), number("y")) {
+                // Filters show in the bar above the grid; their place only sets the order there.
+                (None, None) if chart_type == "filter" => {
+                    let before = panels.iter().filter(|panel| panel["chartType"] == json!("filter")).count() as i64;
+                    ((before % 3) * 4, before / 3 * 2, w, h)
+                }
                 (None, None) => free_place(&neighbours.iter().map(|(spot, _)| *spot).collect::<Vec<_>>(), w, h),
                 (x, y) => (x.unwrap_or(0), y.unwrap_or(i64::MIN), w, h),
             };
             if spot.0 < 0 || spot.0 + w > 12 || !(0..=200).contains(&spot.1) {
                 problems.push("give both x and y with x + w at most 12 and y from 0 to 200, or leave both out to have it placed.".into());
             } else {
-                if let Some((_, other)) = neighbours.iter().find(|(other, _)| overlaps(spot, *other)) { problems.push(format!("overlaps {other}.")); }
-                placed.push((tab.clone(), spot, label.clone()));
+                if chart_type != "filter" {
+                    if let Some((_, other)) = neighbours.iter().find(|(other, _)| overlaps(spot, *other)) { problems.push(format!("overlaps {other}.")); }
+                    placed.push((tab.clone(), spot, label.clone()));
+                }
                 let mut panel = new_panel(chart_type, panel_title, sql, index, &target, Value::Object(config));
                 for (key, value) in [("x", spot.0), ("y", spot.1), ("w", w), ("h", h)] { panel[key] = json!(value); }
                 if !tab.is_empty() { panel["tabId"] = json!(tab); }
@@ -291,9 +298,9 @@ mod tests {
         let panels = result["panels"].as_array().unwrap();
         assert_eq!(result["order"], json!(5));
         assert_eq!(panels[0]["tabId"], json!("*"));
-        assert_eq!((&panels[1]["x"], &panels[1]["y"]), (&json!(4), &json!(0)));
-        assert_eq!((&panels[2]["x"], &panels[2]["y"]), (&json!(7), &json!(0)));
-        assert_eq!((&panels[3]["x"], &panels[3]["y"]), (&json!(0), &json!(2)));
+        assert_eq!((&panels[1]["x"], &panels[1]["y"]), (&json!(0), &json!(0)));
+        assert_eq!((&panels[2]["x"], &panels[2]["y"]), (&json!(3), &json!(0)));
+        assert_eq!((&panels[3]["x"], &panels[3]["y"]), (&json!(0), &json!(0)));
         assert_eq!(panels[1]["targetConnection"], json!("Gold"));
         assert_eq!(panels[1]["config"]["metric"], json!("m1"));
         assert_eq!(panels[1]["config"]["agg"], json!("sum"));

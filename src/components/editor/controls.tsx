@@ -47,7 +47,7 @@ export function TextField({
   );
 }
 
-export function ListField({ value, onChange, placeholder, label }: {
+function ListField({ value, onChange, placeholder, label }: {
   value?: string[];
   onChange: (items: string[]) => void;
   placeholder?: string;

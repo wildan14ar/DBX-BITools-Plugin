@@ -1,6 +1,6 @@
 import { biConnectionOf, usualConnection } from "../lib/connections";
 import { useState } from "react";
-import type { ChangeEvent } from "react";
+import type { ChangeEvent, ReactNode } from "react";
 import { AGGREGATIONS, CHART_TYPES, createPanel } from "../dashboard";
 import type {
   Aggregation,
@@ -17,13 +17,17 @@ import type {
 import ChartVisual from "./charts/chart-visual";
 import EmptyState from "./charts/empty-state";
 import PanelTitle from "./charts/panel-title";
-import { ColorField, ColorListField, Field, ListField, NumberField, PaletteField, RangeField, Segmented, TextField, ThresholdField } from "./editor/controls";
-import { ClickFilterField, ColorRulesField, ColumnFormatsField, CompareField, DateDefaultField, DrillField, FormatField, LocaleSelect, MetricField, TabField } from "./editor/data-fields";
+import { ColorField, ColorListField, Field, NumberField, PaletteField, RangeField, Segmented, TextField, ThresholdField } from "./editor/controls";
+import { ClickFilterField, ColorRulesField, ColumnFormatsField, CompareField, DrillField, FormatField, LocaleSelect, MetricField, TabField } from "./editor/data-fields";
 import { cellClickFilter, chartClickFilter } from "../lib/click-filter";
 import { DEFAULT_PALETTE, paletteColors } from "../lib/chart-colors";
 import { useChartColors } from "../lib/chart-theme";
 import { configForType, DEFAULT_MAX_ROWS, hasOwnColors, MAX_ROWS, showsLabels, showsLegend, supportsConfig, withPalette } from "../lib/chart-config";
-import { filterKey, isSafeColumn } from "../lib/filters";
+import { resultRows } from "../lib/chart";
+import { needsQuery } from "../lib/filter-text";
+import { defaultLimit, limitChoices } from "../lib/top-items";
+import { dashboardFilters, filterKey } from "../lib/filters";
+import { ChartFiltersField, FilterFields } from "./editor/filter-fields";
 
 const CHART_LABELS: Record<ChartType, string> = {
   text: "Text", kpi: "KPI", table: "Table", bar: "Bar",
@@ -49,7 +53,7 @@ interface InspectorProps {
   columns: string[];
   result?: QueryResult;
   filterValues: Record<string, string>;
-  onFilterValueChange: (key: string, value: string) => void;
+  onFilterValues: (values: Record<string, string>) => void;
   onOpenConnections: () => void;
   onSavePanel: () => Promise<void> | void;
   onRunPreview: (panel: Panel) => void;
@@ -106,7 +110,7 @@ export default function Inspector({
   columns,
   result,
   filterValues,
-  onFilterValueChange,
+  onFilterValues,
   onOpenConnections,
   onSavePanel,
   onRunPreview,
@@ -123,26 +127,30 @@ export default function Inspector({
   const isDraft = !selectedPanel;
   const current = selectedPanel ?? draft ?? createPanel("bar", { targetConnection: usualConnection([], biConnections) });
 
+  const isFilter = current.chartType === "filter";
+
   function applyPatch(patch: Partial<Panel>) {
     if (selectedPanel) onPatch(patch);
     else setDraft({ ...current, ...patch });
   }
 
+  const connection = (
+    <ConnectionField
+      panel={current}
+      connections={connections}
+      biConnections={biConnections}
+      onOpenConnections={onOpenConnections}
+      onPatch={applyPatch}
+    />
+  );
+
   return (
     <aside className="inspector">
-      <div className="inspector-head">Chart Config</div>
+      <div className="inspector-head">{isFilter ? "Filter" : "Chart Config"}</div>
 
-      {current.chartType !== "text" && (
-        <ConnectionField
-          panel={current}
-          connections={connections}
-          biConnections={biConnections}
-          onOpenConnections={onOpenConnections}
-          onPatch={applyPatch}
-        />
-      )}
+      {!isFilter && needsQuery(current) && connection}
 
-      <div className="config-preview">
+      {!isFilter && (<div className="config-preview">
         {current.chartType !== "text" && <PanelTitle title={current.title} config={current.config} metric={metrics.find((metric) => metric.id === current.config.metric)} />}
         {!result?.rows?.length ? (
           <div className="preview-empty">
@@ -155,11 +163,11 @@ export default function Inspector({
               panel={current}
               result={result}
               filterValues={filterValues}
-              onFilterValueChange={onFilterValueChange}
+              onFilterValues={onFilterValues}
             />
           </div>
         )}
-      </div>
+      </div>)}
 
       <ConfigFields
         panel={current}
@@ -173,6 +181,8 @@ export default function Inspector({
         dashboards={dashboards}
         metrics={metrics}
         inDashboard={!isDraft}
+        onRunPreview={onRunPreview}
+        connection={isFilter ? connection : null}
       />
 
       <div className="inspector-actions">
@@ -241,6 +251,8 @@ function ConfigFields({
   dashboards,
   metrics,
   inDashboard,
+  onRunPreview,
+  connection,
 }: {
   panel: Panel;
   columns: string[];
@@ -254,6 +266,9 @@ function ConfigFields({
   metrics: Metric[];
   /** False for a chart that has not been added yet; it lands on the open tab. */
   inDashboard: boolean;
+  onRunPreview: (panel: Panel) => void;
+  /** Shown beside the query of a filter. */
+  connection: ReactNode;
 }) {
   const config = panel.config;
   const theme = useChartColors();
@@ -268,12 +283,6 @@ function ConfigFields({
   ).flatMap((filter) => (filter ? [filter.label || filterKey(filter)] : [])))];
   const patchConfig = (patch: Partial<PanelConfig>) => onPatch({ config: { ...config, ...patch } });
 
-  function updateFilter(index: number, patch: Partial<PanelFilterDef>) {
-    const filters = [...(config.filters ?? [])];
-    filters[index] = { ...filters[index], ...patch };
-    patchConfig({ filters });
-  }
-
   function moveColumn(from: number, to: number) {
     const next = [...(config.columns ?? [])];
     if (from < 0 || to < 0 || from >= next.length || to >= next.length || from === to) return;
@@ -284,7 +293,7 @@ function ConfigFields({
 
   return (
     <>
-      <Field label="Chart type">
+      {!(inDashboard && chartType === "filter") && <Field label="Chart type">
         <div className="ed-segment" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(64px, 1fr))" }}>
           {CHART_TYPES.map((type) => (
             <button
@@ -295,7 +304,7 @@ function ConfigFields({
             >{CHART_LABELS[type]}</button>
           ))}
         </div>
-      </Field>
+      </Field>}
 
       {inDashboard && <TabField value={panel.tabId} dashboard={dashboard} onChange={(tabId) => onPatch({ tabId })} />}
 
@@ -337,7 +346,18 @@ function ConfigFields({
           />
         </Field>
       )}
-      {supports("limit") && (
+      {supports("limit") && defaultLimit(chartType) > 0 && (
+        <Field label="Items to show">
+          <select aria-label="Items to show" value={config.limit ?? ""} onChange={(e: ChangeEvent<HTMLSelectElement>) => patchConfig({ limit: e.currentTarget.value === "" ? undefined : Number(e.currentTarget.value) })}>
+            <option value="">Default (top {defaultLimit(chartType)})</option>
+            {limitChoices(chartType, config.limit).map((count) => <option key={count} value={count}>Top {count}</option>)}
+            <option value={0}>All</option>
+          </select>
+          {supports("groupOther") && <Toggle label="Join the rest as Other" value={config.groupOther !== false} onChange={(value) => patchConfig({ groupOther: value ? undefined : false })} />}
+          {config.limit == null && !supports("groupOther") && <p className="bi-hint">Hours, dates and other sequences are always shown in full by default.</p>}
+        </Field>
+      )}
+      {supports("limit") && !defaultLimit(chartType) && (
         <Field label="Row limit">
           <input type="number" min={1} max={2000} value={config.limit ?? ""} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({
             limit: Number(e.currentTarget.value) || undefined,
@@ -360,12 +380,22 @@ function ConfigFields({
         </Field>
       )}
 
-      {chartType !== "text" && (
+      {chartType === "filter" && (
+        <FilterFields
+          key={panel.id}
+          value={config.filters ?? []}
+          all={filters}
+          data={{ columns, rows: resultRows(result), truncated: result?.truncated }}
+          onChange={(filters) => patchConfig({ filters })}
+        />
+      )}
+
+      {chartType !== "text" && chartType !== "filter" && (
         <>
           <Field label="Title">
             <input value={panel.title} placeholder="Panel title" aria-label="Panel title" onChange={(e: ChangeEvent<HTMLInputElement>) => onPatch({ title: e.currentTarget.value })} />
           </Field>
-          {chartType !== "filter" && <MetricField value={config.metric} metrics={metrics} onChange={(metric) => patchConfig({ metric })} />}
+          <MetricField value={config.metric} metrics={metrics} onChange={(metric) => patchConfig({ metric })} />
           <Field label="Padding">
             <RangeField value={config.padding ?? 4} onChange={(value) => patchConfig({ padding: value })} min={0} max={32} step={2} suffix="px" />
           </Field>
@@ -723,80 +753,30 @@ function ConfigFields({
         />
       )}
 
-      {chartType !== "text" && (
-        <Field label="Filters">
-          {(config.filters ?? []).map((filter, index) => {
-            const key = filter.key || filter.column;
-            return (
-              <div className="bi-filter-def" key={index}>
-                <div className="ed-filter">
-                  <TextField commitOnBlur value={key} placeholder="key ({{key}})" aria-label="Filter key" onChange={(text) => updateFilter(index, { key: text.trim() })} />
-                  <input value={filter.label ?? ""} placeholder="label" onChange={(e: ChangeEvent<HTMLInputElement>) => updateFilter(index, { label: e.currentTarget.value })} />
-                  <button type="button" aria-label="Remove filter" onClick={() => patchConfig({ filters: (config.filters ?? []).filter((_, i) => i !== index) })}>×</button>
-                </div>
-                {!isSafeColumn(filter.column || key) && (
-                  <p className="bi-hint">This column is not applied. Quote names with spaces or symbols, for example <code>"order date"</code>.</p>
-                )}
-                <div className="bi-filter-row">
-                  <TextField commitOnBlur value={filter.column} placeholder="SQL column" aria-label="Filter column" aria-invalid={!isSafeColumn(filter.column || key)} onChange={(text) => updateFilter(index, { column: text.trim() })} />
-                  <select value={filter.type} onChange={(e: ChangeEvent<HTMLSelectElement>) => updateFilter(index, { type: e.currentTarget.value as PanelFilterDef["type"] })}>
-                    <option value="enum">Enum</option>
-                    <option value="multi_enum">Multi select</option>
-                    <option value="date_range">Date range</option>
-                    <option value="number_range">Number range</option>
-                    <option value="text_contains">Text contains</option>
-                  </select>
-                </div>
-                {(filter.type === "enum" || filter.type === "multi_enum") && (
-                  <ListField
-                    value={filter.options}
-                    label="Filter options"
-                    placeholder="options, comma separated (blank = from result)"
-                    onChange={(options) => updateFilter(index, { options })}
-                  />
-                )}
-                {filter.type === "date_range" && (
-                  <div className="bi-date-default">
-                    <DateDefaultField value={filter.defaultValue} onChange={(defaultValue) => updateFilter(index, { defaultValue })} />
-                  </div>
-                )}
-                <div className={`ed-filter${filter.type === "date_range" ? " single" : ""}`}>
-                  {filter.type !== "date_range" && <TextField commitOnBlur value={filter.defaultValue ?? ""} placeholder={filter.type.endsWith("_range") ? "default from..to" : "default value"} aria-label="Default value" onChange={(text) => updateFilter(index, { defaultValue: text.trim() })} />}
-                  <input value={filter.dependsOn ?? ""} placeholder="depends on key" onChange={(e: ChangeEvent<HTMLInputElement>) => updateFilter(index, { dependsOn: e.currentTarget.value })} />
-                  {filter.type !== "date_range" && <button
-                    type="button"
-                    className={`ed-option${filter.searchable ? " active" : ""}`}
-                    title="Searchable options"
-                    onClick={() => updateFilter(index, { searchable: !filter.searchable })}
-                  >S</button>}
-                </div>
-              </div>
-            );
-          })}
-          <button
-            type="button"
-            className="btn subtle small"
-            onClick={() => patchConfig({ filters: [...(config.filters ?? []), {
-              key: columns[0] ?? "", column: columns[0] ?? "", label: columns[0] ?? "", type: "enum", options: [],
-            }] })}
-          >+ Add filter</button>
-        </Field>
+      {chartType !== "text" && chartType !== "filter" && (
+        <ChartFiltersField
+          panel={panel}
+          bar={dashboardFilters(dashboard.panels.filter((item) => item.chartType === "filter"))}
+          onChange={(filters) => patchConfig({ filters })}
+        />
       )}
 
-      {chartType !== "text" && (
+      {needsQuery(panel) && (
       <>
       <div className="inspector-divider" />
+      {connection}
 
-      <Field label="Read-only SQL">
-        <textarea rows={5} spellCheck={false} value={panel.sql} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => onPatch({ sql: e.currentTarget.value })} />
+      <Field label={chartType === "filter" ? "Query for the options" : "Read-only SQL"}>
+        <textarea rows={5} placeholder={chartType === "filter" ? "SELECT DISTINCT region FROM sales" : undefined} spellCheck={false} value={panel.sql} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => onPatch({ sql: e.currentTarget.value })} />
       </Field>
+      {chartType === "filter" && <button type="button" className="btn subtle small" disabled={!panel.sql.trim()} onClick={() => onRunPreview(panel)}>Load options</button>}
       <Field label={`Rows to load (up to ${MAX_ROWS.toLocaleString()})`}>
         <NumberField value={config.maxRows} placeholder={String(DEFAULT_MAX_ROWS)} onChange={(maxRows) => patchConfig({ maxRows })} />
         {result?.truncated && (
           <p className="bi-hint warn">The query returned more rows than this, so totals can be too low. Group the data in SQL with SUM and GROUP BY, or load more rows.</p>
         )}
       </Field>
-      <p className="bi-hint">Use <code>{'{{column}}'}</code>, <code>{'{{column_from}}'}</code> and <code>{'{{column_to}}'}</code> for filter values.</p>
+      {chartType !== "filter" && <p className="bi-hint">Use <code>{'{{column}}'}</code>, <code>{'{{column_from}}'}</code> and <code>{'{{column_to}}'}</code> for filter values.</p>}
       </>
       )}
     </>

@@ -1,6 +1,5 @@
 // The ids are shared with the sidecar, which checks them in filter defaults.
 import catalog from "../../engine/src/chart-config.json";
-import { isIsoDate } from "./filters";
 
 /** Relative periods. A filter stores `@this_month` in both bounds, so it moves along with the calendar. */
 export const DATE_PRESETS = catalog.datePresets;
@@ -50,11 +49,4 @@ export function resolveDates(values: Record<string, string>, now = new Date()): 
     const range = presetRange(presetOf(value), now);
     return [key, range ? range[key.endsWith("_to") ? 1 : 0] : value];
   }));
-}
-
-/** A default for a date range: a known period, or `from..to` with at least one date. */
-export function isDateDefault(text: string): boolean {
-  if (presetOf(text)) return true;
-  const parts = text.split("..").map((part) => part.trim());
-  return parts.length <= 2 && parts.some(Boolean) && parts.every((part) => !part || isIsoDate(part));
 }

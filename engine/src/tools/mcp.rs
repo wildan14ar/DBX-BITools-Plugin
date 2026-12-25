@@ -105,6 +105,8 @@ pub fn read_resource(args: &Value) -> Value {
             "clickNote": "Clicking a category or table cell sets the dashboard filter whose key or column has the same name as the result column. clickFilter names another filter key; 'none' turns it off.",
             "drillNote": "drill makes a click on a kpi, a mark or a table row open something instead of filtering: { dashboardId } another dashboard, { tab } a tab of this dashboard by title, or both. Filters with the same key go along, and so do clicked values whose result column is named like a filter there.",
             "metricNote": "metric names an entry of bitools://metrics; the panel title then shows its definition.",
+            "defaultLimit": catalog["defaultLimit"],
+            "limitNote": "limit is how many items a chart shows, picked by largest value; leave it out for defaultLimit of the chart type, set 0 for all. Dates, hours and other sequences are never cut by default. Pie and treemap join the rest into Other, so return every category from SQL instead of using LIMIT; groupOther: false leaves the rest out.",
             "rowsNote": "maxRows (default 1000, at most 5000) is how many rows a query may return. Rows beyond it are missing from every total, so aggregate in SQL instead of loading raw rows.",
             "textNote": "chartType 'text' renders config.content only; it needs no SQL, connection or database. Use it for dashboard descriptions and instructions."
         }));
@@ -118,6 +120,7 @@ pub fn read_resource(args: &Value) -> Value {
                 "Above about 15 panels, split the dashboard into tabs by question or reader. Put shared filters on every tab with tab '*'. A detail tab with a table goes well with drill on the KPIs. Panels are placed per tab, each starting at y 0.",
                 "Plan x/y/w/h for every panel BEFORE calling add_panel; never leave it to chance.",
                 "Keep x + w <= 12, w 1..12, h 1..12, y >= 0. Omitting layout creates overlapping panels.",
+                "Filter panels show in one bar above the charts, not in the grid: they take no space, may overlap anything, and their y and x only set the order. Give every filter a short label, one filter per panel, and leave it out of the rows you plan.",
                 "View mode compacts vertically, so gaps in y are wasted space — stack panels in reading order.",
                 "Call set_panel_layout right after each add_panel to pin position and size.",
                 "Do NOT call add_panel in parallel: concurrent writes to ui-storage.json corrupt the file. Call tools sequentially and verify with get_dashboard.",
@@ -127,12 +130,12 @@ pub fn read_resource(args: &Value) -> Value {
             ],
             "recipe": [
                 { "row": 0, "panels": "1 full-width text panel (w=12, h=2) with the dashboard explanation" },
-                { "row": 2, "panels": "3 filters, w=4 each, h=2" },
-                { "row": 4, "panels": "4 KPIs, w=3 each, h=3" },
-                { "row": 7, "panels": "2 trend charts, w=6 each, h=5" },
-                { "row": 12, "panels": "pie w=4 + bar w=8, h=5" },
-                { "row": 17, "panels": "full-width table, w=12, h=6" },
-                { "row": 23, "panels": "2 side-by-side tables, w=6 each, h=7" }
+                { "row": "bar", "panels": "filters, dates first" },
+                { "row": 2, "panels": "4 KPIs, w=3 each, h=3" },
+                { "row": 5, "panels": "2 trend charts, w=6 each, h=5" },
+                { "row": 10, "panels": "pie w=4 + bar w=8, h=5" },
+                { "row": 15, "panels": "full-width table, w=12, h=6" },
+                { "row": 21, "panels": "2 side-by-side tables, w=6 each, h=7" }
             ]
         }));
     }
@@ -253,7 +256,7 @@ pub fn get_prompt(args: &Value) -> Value {
         "filter-guide" => (
             "Explain BITools filter types (enum, multi_enum, date_range, number_range, text_contains). \
              Show how to set config.filters with key/column/type and how values are injected into panel SQL. \
-             Mention defaultValue, including periods such as @this_month, searchable and dependsOn."
+             Mention defaultValue, including periods such as @this_month, and dependsOn. Filter panels show in one bar above the charts; lists longer than 8 options get a search box by themselves."
         ).to_string(),
         _ => return tool_text(&format!("Unknown prompt: {name}"), true),
     };

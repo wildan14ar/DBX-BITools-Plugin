@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
+import { flushSync } from "react-dom";
 import { GridLayout, useContainerWidth } from "react-grid-layout";
 import { toast, Toaster } from "sonner";
 import "react-grid-layout/css/styles.css";
@@ -10,6 +11,7 @@ import HistoryPage from "./components/HistoryPage";
 import MetricsPage from "./components/MetricsPage";
 import Inspector from "./components/Inspector";
 import { BrandIcon, SidebarIcon } from "./components/icons";
+import FilterBar, { FilterSummary } from "./components/FilterBar";
 import PanelCard from "./components/PanelCard";
 import type { PanelActions } from "./components/PanelCard";
 import { PresentBar, PresentMenu } from "./components/Presentation";
@@ -20,6 +22,7 @@ import Sidebar from "./components/Sidebar";
 import TabBar from "./components/TabBar";
 import { useDashboardWorkspace } from "./hooks/useDashboardWorkspace";
 import { usePanelsOnScreen } from "./hooks/usePanelsOnScreen";
+import { isChanged } from "./lib/filter-text";
 import { drillTarget } from "./lib/drill";
 import { ALL_TABS } from "./lib/tabs";
 import { elementPdf, elementPng, fileSlug, saveExport } from "./lib/export-dashboard";
@@ -48,7 +51,8 @@ export default function App() {
     return () => observer.disconnect();
   }, [containerRef, shownDashboard]);
 
-  const activePanels = w.shownPanels;
+  // Filters have a bar of their own; the grid holds the rest.
+  const activePanels = useMemo(() => w.shownPanels.filter((panel) => panel.chartType !== "filter"), [w.shownPanels]);
   const activeTab = w.activeDashboard?.tabs?.find((tab) => tab.id === w.activeTabId);
   const canvasKey = `${shownDashboard?.id ?? ""}/${w.activeTabId}`;
   usePanelsOnScreen(containerRef, mounted && shownDashboard ? `${canvasKey}/${activePanels.map((panel) => panel.id).join()}` : "", w.setPanelsOnScreen);
@@ -86,7 +90,6 @@ export default function App() {
     remove: w.removePanelById,
     downloadImage: (panel: Panel) => void handleDownloadPanel(panel),
     downloadData: handleDownloadData,
-    setFilterValue: w.setFilterValue,
     setFilterValues: w.setActiveFilters,
     duplicate: (panel: Panel) => w.copyPanel(panel.id),
     drill: w.drill,
@@ -98,7 +101,6 @@ export default function App() {
     remove: (panel) => latestHandlers.current.remove(panel),
     downloadImage: (panel) => latestHandlers.current.downloadImage(panel),
     downloadData: (panel, format) => latestHandlers.current.downloadData(panel, format),
-    setFilterValue: (key, value) => latestHandlers.current.setFilterValue(key, value),
     setFilterValues: (values) => latestHandlers.current.setFilterValues(values),
     duplicate: (panel) => latestHandlers.current.duplicate(panel),
     drill: (panel, row) => latestHandlers.current.drill(panel, row),
@@ -146,7 +148,8 @@ export default function App() {
   async function handleExportImage(format: "png" | "pdf") {
     const node = containerRef.current;
     if (!node || !w.activeDashboard) return;
-    setExporting(true);
+    // Drawn at once, because the file also says how the dashboard is filtered.
+    flushSync(() => setExporting(true));
     // Panels that were never scrolled to have not been loaded yet.
     await w.loadPanels(activePanels.map((panel) => panel.id));
     const name = `${fileSlug([w.activeDashboard.title, activeTab?.title].filter(Boolean).join(" "), "dashboard")}.${format}`;
@@ -193,7 +196,7 @@ export default function App() {
 
   return (
     <div className={`app${plan ? " presenting" : ""}`}>
-      <Toaster position="top-center" theme="system" />
+      <Toaster position="bottom-center" theme="system" />
       <div className="app-body">
         <Sidebar
           collapsed={!w.sidebarOpen || !!plan}
@@ -343,6 +346,28 @@ export default function App() {
           <TabBar tabs={w.activeDashboard.tabs ?? []} activeId={w.activeTabId} editing={w.editing} onOpen={w.openTab} onEdit={w.editTabs} />
         )}
 
+        {w.activeDashboard && !plan && (
+          <FilterBar
+            panels={w.shownPanels}
+            filters={w.dashboardFilters}
+            values={w.activeFilterValues}
+            results={w.results}
+            errors={w.errors}
+            busy={w.busy}
+            editing={w.editing}
+            selectedId={inspectorPanel?.id ?? ""}
+            changed={w.dashboardFilters.some((filter) => isChanged(filter, w.activeFilterValues))}
+            onChange={w.setActiveFilters}
+            onReset={w.resetFilters}
+            onAdd={w.addFilter}
+            onSelect={w.editPanel}
+            onMove={w.moveFilter}
+            onDuplicate={w.copyPanel}
+            onRemove={w.removePanelById}
+            onShown={w.setPanelsOnScreen}
+          />
+        )}
+
         <div className="body">
           <main className="content" ref={content}>
             {!w.activeDashboard ? (
@@ -362,6 +387,7 @@ export default function App() {
             ) : (
               <>
                 <div ref={containerRef} className="dashboard-canvas">
+                {(exporting || plan) && <FilterSummary filters={w.dashboardFilters} values={w.activeFilterValues} />}
                 <div className="rgl-wrap">
                   {mounted && (
                     <GridLayout
@@ -393,7 +419,7 @@ export default function App() {
           </main>
 
           {w.activeDashboard && w.editing && (
-            <ResizablePane label="chart config">
+            <ResizablePane label="chart config" storageKey="bitools:config-width" defaultWidth={288} minWidth={240} limit={720}>
               <Inspector
                 selectedPanel={inspectorPanel}
                 connections={w.connections}
@@ -401,7 +427,7 @@ export default function App() {
                 columns={w.selectedColumns}
                 result={inspectorPanel ? w.results[inspectorPanel.id] : undefined}
                 filterValues={w.activeFilterValues}
-                onFilterValueChange={w.setFilterValue}
+                onFilterValues={w.setActiveFilters}
                 onOpenConnections={() => void w.openConnections()}
                 onSavePanel={w.savePanelEdit}
                 onRunPreview={w.runPanel}

@@ -176,3 +176,12 @@ export function applyFilters(
   }
   return output;
 }
+
+/** Whether a filter changes this query by itself, through its column or a placeholder. */
+export function reachesChart(sql: string, filter: PanelFilterDef): boolean {
+  const key = filterKey(filter);
+  if ([key, `${key}_from`, `${key}_to`].some((name) => sql.includes(`{{${name}}}`) || sql.includes(`{{?${name}:`))) return true;
+  const probe = filter.type === "date_range" ? "2000-01-01" : "1";
+  const values = { [key]: probe, [`${key}_from`]: probe, [`${key}_to`]: probe };
+  return applyFilters(sql, [filter], values) !== sql;
+}

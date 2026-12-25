@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { createDashboard, createPanel, duplicateDashboard, normalizeState } from "../src/dashboard";
 import { createBackup, mergeBackup, parseBackup } from "../src/lib/backup";
-import { DATE_PRESETS, isDateDefault, presetLabel, presetRange, resolveDates } from "../src/lib/dates";
+import { DATE_PRESETS, presetLabel, presetRange, resolveDates } from "../src/lib/dates";
 import { drillTarget, drillValues } from "../src/lib/drill";
 import { defaultValues } from "../src/lib/filters";
 import { changedPanels, replacedDashboards } from "../src/lib/history";
@@ -39,8 +39,6 @@ test("a relative default is stored as a period and becomes dates when it is used
   expect(resolveDates({ ...values, region: "@home" }, at("2026-12-25"))).toEqual({ tgl_from: "2026-12-01", tgl_to: "2026-12-31", region: "@home" });
   const plain = { region: "Timur" };
   expect(resolveDates(plain)).toBe(plain);
-  expect(["@today", "2025-01-01..", "2025-01-01..2025-02-01"].every(isDateDefault)).toBe(true);
-  expect(["@soon", "today", "..", "1/2/2025"].some(isDateDefault)).toBe(false);
 });
 
 test("tabs split a dashboard, move and merge without losing panels", () => {

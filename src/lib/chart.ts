@@ -2,6 +2,7 @@ import { LIGHT_COLORS, paletteColors } from "./chart-colors";
 import type { ChartColors } from "./chart-colors";
 import { showsLabels, showsLegend, supportsConfig } from "./chart-config";
 import { formatNumber, hasFormat } from "./format";
+import { topItems } from "./top-items";
 import type { Aggregation, ChartType, NumberFormat, PanelConfig, QueryResult } from "../types";
 
 export const TABLE_PAGE_SIZE = 50;
@@ -64,17 +65,6 @@ const animation = {
 
 const palette = (config: PanelConfig, colors: ChartColors) => config.colors?.length ? config.colors : colors.series;
 
-function ordered(config: PanelConfig, rows: unknown[][], valueIdx: number): unknown[][] {
-  let result = rows;
-  if (config.sort === "asc" || config.sort === "desc") {
-    const direction = config.sort === "asc" ? 1 : -1;
-    result = [...rows].sort((a, b) => (num(a[valueIdx]) - num(b[valueIdx])) * direction);
-  }
-  const limit = Number(config.limit);
-  if (Number.isFinite(limit) && limit > 0) result = result.slice(0, Math.min(limit, 2000));
-  return result;
-}
-
 /** One row per category, with the value column aggregated. Keeps first-seen order. */
 function aggregateRows(rows: unknown[][], xIdx: number, yIdx: number, agg: Aggregation): unknown[][] {
   const groups = new Map<string, unknown[][]>();
@@ -103,7 +93,7 @@ function lineBarOption(config: PanelConfig, chartType: ChartType, rows: unknown[
   const yIdx = config.yColumn ?? 1;
   const seriesIdx = config.stacked ? config.seriesColumn : undefined;
   const agg = config.yAgg ?? "sum";
-  const dataRows = ordered(config, seriesIdx == null ? aggregateRows(rows, xIdx, yIdx, agg) : rows, yIdx);
+  const { rows: dataRows } = topItems(config, chartType, seriesIdx == null ? aggregateRows(rows, xIdx, yIdx, agg) : rows, xIdx, yIdx);
   const categories = [...new Set(dataRows.map((row) => text(row[xIdx])))];
   const isLine = chartType === "line" || chartType === "area";
   const type = isLine ? "line" : "bar";
@@ -156,7 +146,7 @@ function comboOption(config: PanelConfig, rows: unknown[][], colors: ChartColors
   const xIdx = config.xColumn ?? 0;
   const barIdx = config.barColumn ?? 1;
   const lineIdx = config.lineColumn ?? 2;
-  const dataRows = ordered(config, rows, barIdx);
+  const { rows: dataRows } = topItems(config, "combo", rows, xIdx, barIdx);
   const secondary = config.secondaryAxis !== false;
   return {
     ...BASE,
@@ -182,13 +172,21 @@ function comboOption(config: PanelConfig, rows: unknown[][], colors: ChartColors
   };
 }
 
+/** Points are not items: a limit keeps the first ones. */
+function scatterRows(config: PanelConfig, rows: unknown[][], valueIdx: number): unknown[][] {
+  const direction = config.sort === "asc" ? 1 : -1;
+  const sorted = config.sort === "asc" || config.sort === "desc" ? [...rows].sort((a, b) => (num(a[valueIdx]) - num(b[valueIdx])) * direction) : rows;
+  const limit = Number(config.limit);
+  return limit > 0 ? sorted.slice(0, Math.min(limit, 2000)) : sorted;
+}
+
 function scatterOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
   const xIdx = config.xColumn ?? 0;
   const yIdx = config.yColumn ?? 1;
   const sizeIdx = config.sizeColumn != null && config.sizeColumn >= 0 ? config.sizeColumn : undefined;
   const colorIdx = config.colorColumn != null && config.colorColumn >= 0 ? config.colorColumn : undefined;
   const [minSize, maxSize] = config.symbolSizeRange ?? [6, 30];
-  const dataRows = ordered(config, rows, yIdx);
+  const dataRows = scatterRows(config, rows, yIdx);
   const point = (row: unknown[]) => sizeIdx != null ? [num(row[xIdx]), num(row[yIdx]), Math.abs(num(row[sizeIdx]))] : [num(row[xIdx]), num(row[yIdx])];
   const size = sizeIdx != null ? (value: number[]) => Math.max(minSize, Math.min(maxSize, (value[2] ?? 1) * 2)) : maxSize / 2;
   const groupNames = colorIdx != null ? [...new Set(dataRows.map((row) => text(row[colorIdx])))].sort() : [];
@@ -263,7 +261,7 @@ function gaugeOption(config: PanelConfig, rows: unknown[][], colors: ChartColors
 function funnelOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
   const xIdx = config.xColumn ?? 0;
   const yIdx = config.yColumn ?? 1;
-  const dataRows = ordered(config, rows, yIdx);
+  const { rows: dataRows } = topItems(config, "funnel", rows, xIdx, yIdx);
   const data = dataRows.map((row) => ({ name: text(row[xIdx]), value: num(row[yIdx]) }));
   data.sort((a, b) => config.sort === "asc" ? a.value - b.value : b.value - a.value);
   const formatter = config.labelMode === "value" ? "{c}" : config.labelMode === "percent" ? "{d}%" : "{b}";
@@ -279,10 +277,21 @@ function funnelOption(config: PanelConfig, rows: unknown[][], colors: ChartColor
   };
 }
 
-function treemapOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
+/** The parts of a whole: the largest ones, and the others together so that shares stay right. */
+function parts(config: PanelConfig, type: ChartType, rows: unknown[][], colors: ChartColors) {
   const xIdx = config.xColumn ?? 0;
   const yIdx = config.yColumn ?? 1;
-  const dataRows = ordered(config, rows, yIdx);
+  const all = aggregateRows(rows, xIdx, yIdx, "sum");
+  let { rows: kept, rest } = topItems(config, type, all, xIdx, yIdx);
+  const grouped = config.groupOther !== false;
+  // One item left over is clearer under its own name.
+  if (grouped && rest.length === 1) [kept, rest] = [topItems({ ...config, limit: 0 }, type, all, xIdx, yIdx).rows, []];
+  const data: Array<{ name: string; value: number; itemStyle?: { color: string } }> = kept.map((row) => ({ name: text(row[xIdx]), value: num(row[yIdx]) }));
+  if (grouped && rest.length) data.push({ name: `Other (${rest.length})`, value: aggregate(rest.map((row) => row[yIdx]), "sum"), itemStyle: { color: colors.muted } });
+  return data;
+}
+
+function treemapOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
   const tiles = palette(config, colors);
   return {
     ...BASE,
@@ -296,9 +305,7 @@ function treemapOption(config: PanelConfig, rows: unknown[][], colors: ChartColo
       breadcrumb: { show: config.breadcrumb ?? false },
       label: labels(config, undefined, showsLabels("treemap", config)),
       itemStyle: { borderColor: colors.surface, borderWidth: 0, gapWidth: 2 },
-      data: dataRows.map((row, i) => ({
-        name: text(row[xIdx]), value: num(row[yIdx]), itemStyle: { color: tiles[i % tiles.length] },
-      })),
+      data: parts(config, "treemap", rows, colors).map((part, i) => ({ itemStyle: { color: tiles[i % tiles.length] }, ...part })),
     }],
   };
 }
@@ -508,9 +515,6 @@ function chartOption(
     case "progress":
       return progressOption(config, rows, colors);
     case "pie": {
-      const xIdx = config.xColumn ?? 0;
-      const yIdx = config.yColumn ?? 1;
-      const dataRows = ordered(config, rows, yIdx);
       const mode = config.pieMode || "donut";
       const thickness = Number(config.donutThickness) || 45;
       const radius = mode === "pie" ? ["0%", `${thickness}%`] : [`${100 - thickness}%`, "80%"];
@@ -527,8 +531,9 @@ function chartOption(
           ...animation,
           label: labels(config, formatter, showsLabels("pie", config)),
           labelLine: { length: 8, length2: 6 },
+          labelLayout: { hideOverlap: true },
           itemStyle: { borderColor: colors.surface, borderWidth: 1, opacity: config.opacity ?? 1 },
-          data: dataRows.map((row) => ({ name: text(row[xIdx]), value: num(row[yIdx]) })),
+          data: parts(config, "pie", rows, colors),
         }],
       };
     }

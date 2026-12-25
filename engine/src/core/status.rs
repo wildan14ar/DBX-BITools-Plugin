@@ -57,9 +57,21 @@ pub fn report(params: &Value) -> Result<(), String> {
     write_atomic(&file(), &serde_json::to_string(&runs).map_err(|error| error.to_string())?)
 }
 
+/// Text has no query, and neither has a filter with only dates, numbers, text or fixed options.
+fn has_query(panel: &Value) -> bool {
+    match text(panel, "chartType") {
+        "text" => false,
+        "filter" => panel.pointer("/config/filters").and_then(Value::as_array).into_iter().flatten().any(|filter| {
+            let listed = filter.get("options").and_then(Value::as_array).is_some_and(|options| !options.is_empty());
+            !listed && !["date_range", "number_range", "text_contains"].contains(&text(filter, "type"))
+        }),
+        _ => true,
+    }
+}
+
 fn describe(panel: &Value, run: Option<&Value>) -> Value {
     let mut status = json!({ "panelId": panel["id"], "title": panel["title"], "chartType": panel["chartType"] });
-    if text(panel, "chartType") == "text" {
+    if !has_query(panel) {
         status["state"] = json!("no_query");
         return status;
     }
@@ -100,6 +112,14 @@ fn summarize(dashboard: &Value, panel_id: Option<&str>, runs: &Map<String, Value
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_filters_that_list_values_from_sql_have_a_query() {
+        let filter = |config: Value| has_query(&json!({ "chartType": "filter", "config": { "filters": [config] } }));
+        assert!(filter(json!({ "type": "enum", "options": [] })));
+        assert!(!filter(json!({ "type": "enum", "options": ["a"] })));
+        assert!(!filter(json!({ "type": "date_range" })));
+    }
 
     #[test]
     fn a_run_counts_only_for_the_query_it_ran() {

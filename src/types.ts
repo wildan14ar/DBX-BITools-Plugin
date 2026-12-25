@@ -97,7 +97,10 @@ export interface PanelConfig {
   axisTitleX?: string;
   axisTitleY?: string;
   sort?: "asc" | "desc" | "none";
+  /** Items to show: the largest ones. Empty uses the default of the chart type, 0 shows all. */
   limit?: number;
+  /** Joins the items beyond the limit into "Other"; on unless false. */
+  groupOther?: boolean;
   opacity?: number;
   smooth?: boolean;
   areaOpacity?: number;

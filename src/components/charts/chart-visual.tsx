@@ -5,7 +5,7 @@ import { useChartColors } from "../../lib/chart-theme";
 import type { Panel, PanelFilterDef, QueryResult } from "../../types";
 import EChart from "./echart";
 import EmptyState from "./empty-state";
-import FilterChart from "./filter-chart";
+import FilterPicker from "../FilterPicker";
 import KpiChart from "./kpi-chart";
 import TableChart from "./table-chart";
 import type { ClickFilterProps } from "./table-chart";
@@ -21,7 +21,7 @@ export default function ChartVisual({
   panel,
   result,
   filterValues,
-  onFilterValueChange,
+  onFilterValues,
   filters = NO_FILTERS,
   onFilter,
   onDrill,
@@ -29,7 +29,7 @@ export default function ChartVisual({
   panel: Panel;
   result?: QueryResult;
   filterValues: Record<string, string>;
-  onFilterValueChange: (key: string, value: string) => void;
+  onFilterValues: (values: Record<string, string>) => void;
   /** Opens what the panel leads to, with the clicked row; replaces click-to-filter. */
   onDrill?: (row?: unknown[]) => void;
 } & Omit<ClickFilterProps, "filterValues">) {
@@ -59,14 +59,11 @@ export default function ChartVisual({
     case "table": return <TableChart config={panel.config} result={result} filters={filters} filterValues={filterValues} onFilter={onFilter} onDrill={onDrill} />;
     case "filter":
       return (
-        <FilterChart
-          filters={panel.config.filters ?? []}
-          values={filterValues}
-          columns={resultColumns(result)}
-          rows={resultRows(result)}
-          truncated={result?.truncated}
-          onChange={onFilterValueChange}
-        />
+        <div className="filter-preview">
+          {(panel.config.filters ?? []).map((filter, index) => (
+            <FilterPicker key={index} filter={filter} filters={panel.config.filters ?? []} values={filterValues} data={{ columns: resultColumns(result), rows: resultRows(result), truncated: result?.truncated }} onChange={onFilterValues} />
+          ))}
+        </div>
       );
     default:
       return option ? <EChart option={option} onSelect={clickFilter || onDrill ? selectCategory : undefined} /> : <EmptyState />;

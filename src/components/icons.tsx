@@ -120,7 +120,7 @@ export function ChevronRightIcon() {
 
 export function DashboardIcon() {
   return (
-    <Icon size={12}>
+    <Icon size={14}>
       <rect x="3" y="4" width="18" height="16" rx="2" />
       <path d="M3 9h18M9 9v11" />
     </Icon>
@@ -205,6 +205,71 @@ export function MetricIcon() {
   return (
     <Icon size={14}>
       <path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6" />
+    </Icon>
+  );
+}
+
+export function FilterIcon() {
+  return (
+    <Icon size={14}>
+      <path d="M4 6h16M7 12h10M10 18h4" />
+    </Icon>
+  );
+}
+
+export function CheckIcon() {
+  return (
+    <Icon size={12}>
+      <path d="m5 12 5 5 9-10" />
+    </Icon>
+  );
+}
+
+export function ListIcon() {
+  return (
+    <Icon size={13}>
+      <path d="m3 6 1.5 1.5L7 5M3 13l1.5 1.5L7 12M11 6h10M11 13h10M11 19h10" />
+    </Icon>
+  );
+}
+
+export function NumberIcon() {
+  return (
+    <Icon size={13}>
+      <path d="M9 4 7 20M17 4l-2 16M4 9h16M4 15h16" />
+    </Icon>
+  );
+}
+
+export function FolderIcon() {
+  return (
+    <Icon size={14}>
+      <path d="M3 7h6l2 2h10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
+    </Icon>
+  );
+}
+
+export function BackupIcon() {
+  return (
+    <Icon size={14}>
+      <rect x="3" y="4" width="18" height="5" rx="1" />
+      <path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4" />
+    </Icon>
+  );
+}
+
+export function CollapseIcon() {
+  return (
+    <Icon size={14}>
+      <path d="m7 4 5 5 5-5M7 20l5-5 5 5" />
+    </Icon>
+  );
+}
+
+export function ExpandIcon() {
+  return (
+    <Icon size={14}>
+      <path d="m7 9 5-5 5 5M7 15l5 5 5-5" />
     </Icon>
   );
 }

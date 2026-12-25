@@ -23,47 +23,58 @@ body {
   .app-body { @apply flex min-h-0 flex-1 overflow-hidden; }
 
   /* Sidebar */
-  .sidebar { @apply relative flex w-56 shrink-0 flex-col gap-1 overflow-hidden; background: var(--color-sidebar, var(--color-card, #fff)); color: var(--color-sidebar-foreground, var(--color-foreground)); border-right: 1px solid var(--color-sidebar-border, var(--color-border, #e4e8ee)); transition: width 200ms ease, opacity 200ms ease; }
-  .sidebar.collapsed { @apply w-0 opacity-0; border-right-width: 0; }
-  .sidebar-tools { @apply relative flex h-16 shrink-0 items-center gap-1.5 border-b px-3; border-color: var(--color-border, #e4e8ee); }
-  .search-box { @apply flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded border px-2; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-muted-foreground); }
-  .search-box input { @apply min-w-0 flex-1 border-0 bg-transparent p-0 text-[11px]; outline: none; color: var(--color-foreground); }
-  .tools-plus { @apply grid size-7 shrink-0 place-items-center rounded border-0; background: var(--color-primary, #2b6ef2); color: var(--color-primary-foreground, #fff); cursor: pointer; }
-  .side-nav { @apply mt-auto shrink-0 border-t p-2; border-color: var(--color-border, #e4e8ee); }
-  .side-nav button { @apply flex h-8 w-full items-center gap-2 rounded px-2 text-left text-xs; border: 0; background: transparent; color: inherit; cursor: pointer; }
-  .side-nav button:hover { background: var(--dbx-bi-hover); }
-  .side-nav button.active { background: var(--color-sidebar-accent, var(--color-accent)); color: var(--color-sidebar-accent-foreground, var(--color-foreground)); font-weight: 600; }
-  .tools-menu { @apply absolute right-2 z-20 flex min-w-[160px] flex-col gap-0.5 rounded border p-1 shadow-lg; top: calc(100% - 2px); background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
-  .tools-menu button { @apply flex items-center gap-2 rounded px-2 py-1.5 text-left text-[11px]; border: 0; background: transparent; color: var(--color-foreground); cursor: pointer; }
-  .tools-menu button:hover { background: var(--dbx-bi-hover); }
-  .tools-menu button:disabled { @apply cursor-default opacity-50; }
-  .tools-menu-label { @apply px-2 pt-1 text-[10px] font-semibold uppercase; color: var(--color-muted-foreground); }
-  .brand { @apply flex items-center gap-2 text-base font-bold; color: var(--color-primary, #2b6ef2); }
-  .mark { @apply grid size-6 place-items-center rounded text-sm; border-radius: var(--radius-sm, 4px); background: var(--color-primary, #2b6ef2); color: var(--color-primary-foreground, #fff); }
-  .root-zone { @apply flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-2 pt-3; }
-  .root-zone.drop { @apply rounded; background: var(--color-info-bg, var(--color-accent)); }
-  .folder { @apply mb-2; }
-  .folder.drop { @apply rounded; background: var(--color-info-bg, var(--color-accent)); }
+  .sidebar { @apply flex w-full min-w-0 flex-col overflow-hidden; background: var(--color-sidebar, var(--color-card, #fff)); color: var(--color-sidebar-foreground, var(--color-foreground)); border-right: 1px solid var(--color-sidebar-border, var(--color-border, #e4e8ee)); }
+  .side-head { @apply flex h-16 shrink-0 items-center gap-1.5 border-b pl-4 pr-3; border-color: var(--color-sidebar-border, var(--color-border, #e4e8ee)); }
+  .side-head h2 { @apply m-0 truncate text-sm font-semibold; }
+  .side-total { @apply mr-auto rounded-full px-1.5 text-[10px] font-medium leading-4 tabular-nums; background: var(--dbx-bi-hover); color: var(--color-muted-foreground); }
+  .side-head .icon-btn { @apply grid size-7 place-items-center p-0; }
+  .side-head .icon-btn:hover { background: var(--dbx-bi-hover); color: var(--color-foreground); }
+  .side-new { @apply grid size-7 shrink-0 place-items-center rounded-md border-0; background: var(--color-primary, #2b6ef2); color: var(--color-primary-foreground, #fff); cursor: pointer; }
+  .side-new:hover { filter: brightness(1.08); }
+  .side-search { @apply mx-3 mb-1 mt-3 flex h-8 shrink-0 items-center gap-2 rounded-md border px-2.5; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-muted-foreground); }
+  .side-search:focus-within { border-color: var(--color-primary, #2b6ef2); }
+  .side-search input { @apply min-w-0 flex-1 border-0 bg-transparent p-0 text-xs; outline: none; color: var(--color-foreground); }
+  .side-search button { @apply grid size-4 place-items-center border-0 bg-transparent p-0 text-sm leading-none; color: inherit; cursor: pointer; }
+  .side-list { @apply flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-3 pt-2; scrollbar-width: thin; }
+  .side-list.drop, .folder.drop { @apply rounded-md; background: var(--color-info-bg, var(--color-accent)); }
   .folder.drop-before > .folder-head, .dash-item.drop-before { box-shadow: inset 0 2px 0 var(--color-primary, #2b6ef2); }
-  .folder-head, .dash-item { @apply relative flex h-[30px] w-full items-center gap-2 rounded pr-7 text-left text-xs font-normal; border: 0; background: transparent; color: inherit; font-family: inherit; cursor: grab; padding-left: 8px; }
-  .folder-head:active, .dash-item:active { cursor: grabbing; }
-  .folder-head:hover, .dash-item:hover { background: var(--dbx-bi-hover); }
-  .dash-item.active { background: var(--color-sidebar-accent, var(--color-accent)); color: var(--color-sidebar-accent-foreground, var(--color-foreground)); font-weight: 600; }
-  .chev, .dash-icon { @apply grid w-3 shrink-0 place-items-center; color: var(--color-muted-foreground); }
-  .folder-name, .dash-name { @apply min-w-0 flex-1 truncate text-xs leading-none align-baseline; }
-  .side-more { @apply absolute right-[5px] top-1/2 grid size-5 -translate-y-1/2 place-items-center rounded border-0 bg-transparent text-sm; color: var(--color-muted-foreground); cursor: pointer; }
-  .side-more:hover { background: var(--dbx-bi-hover); color: var(--color-foreground); }
-  .side-menu { @apply absolute right-[5px] z-20 flex min-w-[124px] flex-col gap-0.5 rounded border p-1 shadow-lg; top: calc(100% + 4px); background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
-  .side-menu button { @apply flex items-center gap-2 rounded px-2 py-1 text-left text-[11px]; border: 0; background: transparent; color: var(--color-foreground); cursor: pointer; }
-  .side-menu button:hover { background: var(--dbx-bi-hover); }
-  .side-menu button svg { color: var(--color-muted-foreground); }
-  .side-menu-text { @apply px-2 py-1 text-[10px]; color: var(--color-muted-foreground); }
-  .side-rename { @apply min-w-0 flex-1 rounded border px-1 py-0.5 text-xs; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
-
-  /* Active markers */
-  .dash-item.active .dash-icon { color: var(--color-primary, #2b6ef2); }
-  .folder.active > .folder-head { @apply rounded; background: var(--color-sidebar-accent, var(--color-accent)); }
-  .folder.active > .folder-head .folder-name, .folder.active > .folder-head .chev { color: var(--color-primary, #2b6ef2); font-weight: 600; }
+  .folder-head, .dash-item { @apply relative flex h-8 w-full shrink-0 items-center gap-2 rounded-md pl-2 pr-1 text-left text-xs; color: inherit; cursor: pointer; user-select: none; }
+  .folder-head { @apply gap-1.5 pl-1 font-medium; }
+  .side-icon, .side-chev { @apply grid shrink-0 place-items-center; color: var(--color-muted-foreground); }
+  .side-chev { transition: transform 120ms ease; }
+  .side-chev.open { transform: rotate(90deg); }
+  .side-name { @apply min-w-0 flex-1 truncate; line-height: 1.5; }
+  .side-name mark { @apply rounded-sm; background: color-mix(in srgb, var(--color-primary, #2b6ef2) 25%, transparent); color: inherit; }
+  .side-count { @apply px-1.5 text-[10px] font-normal tabular-nums; color: var(--color-muted-foreground); }
+  /* The line ties the dashboards to their folder. */
+  .folder-items { @apply mb-1 ml-[11px] flex flex-col gap-0.5 border-l pl-2 pt-0.5; border-color: var(--color-sidebar-border, var(--color-border, #e4e8ee)); }
+  :is(.folder-head, .dash-item, .side-nav button):hover, :is(.folder-head, .dash-item).menu-open { background: var(--dbx-bi-hover); }
+  .dash-item.active, .side-nav button.active { @apply font-semibold; background: color-mix(in srgb, var(--color-primary, #2b6ef2) 13%, transparent); color: var(--color-foreground); }
+  .dash-item.active .side-icon, .side-nav button.active svg, .folder-head.holds-active .side-icon { color: var(--color-primary, #2b6ef2); }
+  .folder-head.holds-active { @apply font-semibold; }
+  .side-more { @apply hidden size-6 shrink-0 place-items-center rounded border-0 bg-transparent p-0; color: var(--color-muted-foreground); cursor: pointer; }
+  .side-more:hover { color: var(--color-foreground); background: color-mix(in srgb, var(--color-foreground) 10%, transparent); }
+  /* The menu button takes the place of the count. */
+  :is(.folder-head, .dash-item):is(:hover, :focus-within, .menu-open) .side-more { @apply grid; }
+  .folder-head:is(:hover, :focus-within, .menu-open) .side-count { @apply hidden; }
+  :is(.folder-head, .dash-item, .side-nav button, .side-new, .side-more, .side-menu button):focus-visible { outline: 2px solid var(--color-primary, #2b6ef2); outline-offset: -2px; }
+  .side-rename { @apply h-6 min-w-0 flex-1 rounded border px-1.5 text-xs font-normal; border-color: var(--color-primary, #2b6ef2); background: var(--color-background, #fff); color: var(--color-foreground); outline: none; }
+  .side-empty-folder { @apply h-7 border-0 bg-transparent px-2 text-left text-[11px]; color: var(--color-muted-foreground); cursor: pointer; }
+  .side-empty-folder:hover { color: var(--color-primary, #2b6ef2); }
+  .side-none { @apply m-0 px-2 py-6 text-center text-xs leading-relaxed; color: var(--color-muted-foreground); overflow-wrap: anywhere; }
+  .side-nav { @apply flex shrink-0 flex-col gap-0.5 border-t p-2; border-color: var(--color-sidebar-border, var(--color-border, #e4e8ee)); }
+  .side-nav button { @apply flex h-8 w-full items-center gap-2 rounded-md border-0 bg-transparent px-2 text-left text-xs; color: inherit; cursor: pointer; }
+  .side-nav svg { color: var(--color-muted-foreground); }
+  .side-menu { @apply fixed z-50 flex min-w-[176px] max-w-[260px] flex-col gap-0.5 rounded-lg border p-1 text-xs; background: var(--color-popover, var(--color-card, #fff)); color: var(--color-foreground); border-color: var(--color-border, #e4e8ee); box-shadow: 0 8px 28px rgb(0 0 0 / 18%); }
+  .side-menu > button { @apply flex h-8 items-center gap-2 rounded border-0 bg-transparent px-2 text-left; color: inherit; cursor: pointer; }
+  .side-menu > button:hover { background: var(--dbx-bi-hover); }
+  .side-menu > button:disabled { @apply cursor-default opacity-50; }
+  .side-menu > button svg { color: var(--color-muted-foreground); }
+  .side-menu > button.danger, .side-menu > button.danger svg { color: var(--color-destructive, #dc2626); }
+  .side-confirm { @apply p-2; overflow-wrap: anywhere; }
+  .side-confirm p { @apply mb-3 mt-1 leading-relaxed; color: var(--color-muted-foreground); }
+  .side-confirm div { @apply flex justify-end gap-1.5; }
+  .btn.side-delete { background: var(--color-destructive, #dc2626); border-color: transparent; color: #fff; }
 
   /* Header & buttons */
   .workspace { @apply flex min-w-0 flex-1 flex-col overflow-hidden; }
@@ -184,23 +195,6 @@ body {
 
   .dashboard-canvas { @apply w-full; }
   .rgl-wrap { @apply relative mx-auto w-full overflow-hidden; min-height: 0; }
-  .card.filter-card { @apply border-0 bg-transparent shadow-none; }
-  .filter-card .card-menu { @apply right-0 top-0; }
-  .filter-card .card-menu-trigger { @apply size-5 opacity-70; }
-  .filter-card.card-head { @apply h-auto min-h-0 items-stretch justify-center gap-0 bg-transparent p-0; }
-  .filter-card .card-head { @apply h-auto min-h-0 w-full bg-transparent px-0 py-0 pr-5; }
-  .filter-card .bi-panel-title { @apply mb-1.5; }
-  .filter-card .visual { @apply flex min-h-0 w-full flex-1 flex-col justify-center overflow-visible p-0; }
-  .filter-card .bi-filters { @apply grid w-full gap-1.5 py-0; }
-  .filter-card .bi-field { @apply w-full min-w-0; }
-  .filter-card .bi-date-range { @apply w-full gap-1; }
-  .filter-card .bi-field input, .filter-card .bi-field select { @apply h-7 w-full rounded border px-1.5 py-0 text-[11px]; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
-  .filter-card .bi-multi-options { @apply max-h-12 gap-0.5; }
-  .filter-card .bi-multi-option { @apply whitespace-nowrap px-1 py-0.5 text-[9px]; }
-  .filter-card .bi-multi-option input { @apply size-3 shrink-0 p-0; }
-  .bi-multi-options { @apply flex max-h-16 flex-wrap gap-1 overflow-auto; }
-  .bi-multi-option { @apply flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px]; border-color: var(--color-border, #e4e8ee); cursor: pointer; }
-  .bi-multi-option input { @apply m-0 size-3; }
   .rgl-panel { @apply h-full w-full overflow-hidden; }
   .rgl-panel .card { @apply h-full min-h-0 overflow-hidden; }
   .rgl-panel .visual { @apply min-h-0 overflow-hidden; }
@@ -229,13 +223,114 @@ body {
   .error { @apply mx-3.5 mb-2 text-[11px]; color: var(--color-destructive, #e7000b); }
   .visual { @apply flex min-h-0 flex-1 items-center justify-center overflow-hidden; }
   .visual > * { @apply w-full min-w-0; }
+  .top-items { @apply ml-auto h-5 shrink-0 rounded border-0 px-1 text-[10px]; background: var(--color-muted, #f0f3f8); color: var(--color-muted-foreground); cursor: pointer; }
+  .top-items:hover { color: var(--color-foreground); }
+  .card-head .top-items + .run-meta { @apply ml-0; }
   .run-meta { @apply inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[9px]; background: var(--color-muted, #f0f3f8); color: var(--color-muted-foreground); }
   .run-meta.partial { @apply font-semibold; background: color-mix(in srgb, #fbb315 28%, transparent); color: var(--color-foreground); }
   .run-meta-dot { @apply size-1.5 rounded-full; background: var(--color-success, #16a34a); }
   .card-busy { @apply text-xs; color: var(--color-muted-foreground); }
 
+  /* Filter bar */
+  .filter-bar { @apply flex shrink-0 flex-wrap items-center gap-1.5 border-b px-6 py-2; background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
+  .filter-icon { @apply mr-0.5 grid place-items-center; color: var(--color-muted-foreground); }
+  .filter-group { @apply inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-md; }
+  .filter-group.selected { @apply p-0.5; box-shadow: 0 0 0 1px var(--color-primary, #2b6ef2); }
+  .filter-chip { @apply inline-flex h-7 max-w-[280px] items-center rounded-md border text-xs; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); transition: border-color 120ms ease, background 120ms ease; }
+  .filter-chip:hover, .filter-field:hover { background: var(--dbx-bi-hover); }
+  .filter-chip.on { border-color: color-mix(in srgb, var(--color-primary, #2b6ef2) 45%, transparent); background: color-mix(in srgb, var(--color-primary, #2b6ef2) 10%, var(--color-card, #fff)); }
+  .filter-chip.open, .filter-field.open { border-color: var(--color-primary, #2b6ef2); }
+  .filter-chip.failed { border-color: var(--color-destructive, #dc2626); }
+  .filter-main { @apply flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md border-0 bg-transparent px-2.5; color: inherit; font: inherit; cursor: pointer; }
+  .filter-main svg { @apply shrink-0; color: var(--color-muted-foreground); }
+  .filter-name { @apply shrink-0 whitespace-nowrap; color: var(--color-muted-foreground); }
+  .filter-value { @apply truncate; }
+  .filter-chip.on .filter-value { @apply font-semibold; }
+  .filter-clear { @apply mr-1 grid size-5 shrink-0 place-items-center rounded border-0 bg-transparent text-sm leading-none; color: var(--color-muted-foreground); cursor: pointer; }
+  .filter-clear:hover { background: var(--dbx-bi-hover); color: var(--color-foreground); }
+  .filter-chip.on .filter-main { @apply pr-1; }
+  .filter-reset, .filter-add { @apply h-7 rounded-md border-0 bg-transparent px-2 text-xs; color: var(--color-muted-foreground); cursor: pointer; }
+  .filter-add { @apply border border-dashed; border-color: var(--color-input, #d9dee8); }
+  .filter-reset:hover, .filter-add:hover { background: var(--dbx-bi-hover); color: var(--color-foreground); }
+  .filter-tools { @apply inline-flex items-center; }
+  .filter-tools button { @apply grid size-6 place-items-center rounded border-0 bg-transparent text-sm; color: var(--color-muted-foreground); cursor: pointer; }
+  .filter-tools button:hover:not(:disabled) { background: var(--dbx-bi-hover); color: var(--color-foreground); }
+  .filter-tools button:disabled { @apply cursor-default opacity-35; }
+  .filter-summary { @apply flex px-3 pt-3 flex-wrap gap-x-4 gap-y-1 text-xs; color: var(--color-muted-foreground); }
+  .filter-summary strong { color: var(--color-foreground); font-weight: 600; }
+  :is(.filter-main, .filter-clear, .filter-reset, .filter-add, .pick button):focus-visible { outline: 2px solid var(--color-primary, #2b6ef2); outline-offset: -1px; }
+
+  /* What a filter opens */
+  .pick { @apply fixed z-50 flex flex-col overflow-y-auto rounded-lg border p-1.5 text-xs; background: var(--color-popover, var(--color-card, #fff)); color: var(--color-foreground); border-color: var(--color-border, #e4e8ee); box-shadow: 0 8px 28px rgb(0 0 0 / 18%); }
+  .pick input { @apply h-8 w-full min-w-0 rounded border px-2 text-xs; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); outline: none; }
+  .pick input:focus { border-color: var(--color-primary, #2b6ef2); }
+  .pick input[aria-invalid="true"], .filter-form input[aria-invalid="true"] { border-color: var(--color-destructive, #dc2626); }
+  .pick-list { @apply flex min-h-0 max-w-[320px] flex-col gap-1.5; }
+  .pick-search { @apply relative block shrink-0; }
+  .pick-search svg { @apply absolute left-2 top-1/2 -translate-y-1/2; color: var(--color-muted-foreground); }
+  .pick-search input { @apply pl-7; }
+  .pick-options { @apply flex max-h-64 min-h-0 flex-col overflow-y-auto; }
+  .pick-option { @apply flex min-h-7 w-full shrink-0 items-center gap-2 rounded border-0 bg-transparent px-2 text-left text-xs; color: inherit; cursor: pointer; }
+  .pick-option:hover, .pick-option.cursor { background: var(--dbx-bi-hover); }
+  .pick-option span { @apply min-w-0 truncate; }
+  .pick-option i { @apply grid size-3.5 shrink-0 place-items-center; color: var(--color-primary, #2b6ef2); }
+  .pick-option i svg { visibility: hidden; }
+  .pick-option.on i svg { visibility: visible; }
+  .pick-option.on span { @apply font-semibold; }
+  .pick-option.many i { @apply rounded-sm border; border-color: var(--color-input, #c3cad6); }
+  .pick-option.many.on i { background: var(--color-primary, #2b6ef2); border-color: var(--color-primary, #2b6ef2); color: var(--color-primary-foreground, #fff); }
+  .pick-note { @apply max-w-[300px] px-2 py-1 text-[11px] leading-relaxed; color: var(--color-muted-foreground); }
+  .pick-note.warn { color: var(--color-destructive, #dc2626); }
+  .pick-actions { @apply flex shrink-0 justify-between gap-2 border-t pt-1.5; border-color: var(--color-border, #e4e8ee); }
+  .pick-form { @apply grid w-56 gap-2; }
+  .pick-range { @apply grid grid-cols-2 gap-1.5; }
+  .pick-dates { @apply flex flex-wrap gap-2; }
+  .pick-presets { @apply flex w-28 shrink-0 flex-col border-r pr-1.5; border-color: var(--color-border, #e4e8ee); }
+  .pick-presets .pick-option.on { background: color-mix(in srgb, var(--color-primary, #2b6ef2) 12%, transparent); }
+  .pick-calendar { @apply grid w-56 content-start gap-2; }
+  .pick-month { @apply flex items-center justify-between; }
+  .pick-month button { @apply grid size-7 place-items-center rounded border-0 bg-transparent text-base; color: var(--color-muted-foreground); cursor: pointer; }
+  .pick-month button:hover { background: var(--dbx-bi-hover); color: var(--color-foreground); }
+  .pick-days { @apply grid grid-cols-7 gap-y-0.5 text-center; }
+  .pick-days span { @apply text-[10px] leading-6; color: var(--color-muted-foreground); }
+  .pick-days button { @apply h-7 rounded border-0 bg-transparent p-0 text-[11px] tabular-nums; color: inherit; cursor: pointer; }
+  .pick-days button:hover { background: var(--dbx-bi-hover); }
+  .pick-days .today { @apply font-bold; color: var(--color-primary, #2b6ef2); }
+  .pick-days .between { @apply rounded-none; background: color-mix(in srgb, var(--color-primary, #2b6ef2) 14%, transparent); }
+  .pick-days .edge, .pick-days .edge:hover { background: var(--color-primary, #2b6ef2); color: var(--color-primary-foreground, #fff); }
+
+  /* Filter settings */
+  .filter-field { @apply flex h-8 w-full items-center rounded border text-xs; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
+  .filter-field .filter-value { @apply flex-1 text-left; }
+  .filter-field:not(.on) .filter-value { color: var(--color-muted-foreground); }
+  .filter-form { @apply grid gap-3.5; }
+  .filter-types { @apply grid grid-cols-2 gap-1; }
+  .filter-types .ed-option { @apply flex min-h-8 items-center gap-1.5 px-2 text-left text-[11px]; }
+  .filter-suggest { @apply flex flex-wrap gap-1; }
+  .filter-suggest button { @apply rounded border border-dashed bg-transparent px-1.5 py-0.5 text-[10px]; border-color: var(--color-input, #d9dee8); color: var(--color-foreground); cursor: pointer; }
+  .filter-suggest button:hover { background: var(--dbx-bi-hover); }
+  .filter-more summary { @apply mb-1.5 text-[10px]; color: var(--color-muted-foreground); cursor: pointer; }
+  .filter-more input { @apply h-8 w-full rounded border px-2 text-xs; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
+  .filter-def { @apply grid gap-3 rounded-md border p-2; border-color: var(--color-border, #e4e8ee); }
+  .filter-def-head { @apply flex items-center gap-1; }
+  .filter-def-head button { @apply flex items-center gap-2 rounded border-0 bg-transparent p-1 text-xs; color: inherit; cursor: pointer; }
+  .filter-def-head button:first-child { @apply min-w-0 flex-1 text-left; }
+  .filter-def-name { @apply truncate font-semibold; }
+  .filter-def-type { @apply ml-auto shrink-0 text-[10px]; color: var(--color-muted-foreground); }
+  .filter-use { @apply grid gap-px overflow-hidden rounded border; border-color: var(--color-input, #d9dee8); }
+  .filter-use label { @apply flex h-8 items-center gap-2 px-2 text-xs; cursor: pointer; }
+  .filter-use label:hover { background: var(--dbx-bi-hover); }
+  .ed-field .filter-use input { @apply m-0 size-3.5 p-0; accent-color: var(--color-primary, #2b6ef2); }
+  .filter-use span { @apply min-w-0 flex-1 truncate; }
+  .filter-use small { @apply text-[10px]; color: var(--color-muted-foreground); }
+  .filter-preview { @apply flex flex-wrap gap-1.5 p-1; }
+
   /* Inspector & editor controls */
   .resizable-pane { @apply relative flex min-h-0 shrink-0; width: var(--pane-width); max-width: 70vw; }
+  .resizable-pane.left { transition: width 200ms ease; }
+  .resizable-pane.left.dragging { transition: none; }
+  .resizable-pane.collapsed { @apply w-0 overflow-hidden; visibility: hidden; }
+  .resizable-pane.left > .pane-handle { @apply -right-1 left-auto; }
   .pane-handle { @apply absolute inset-y-0 -left-1 z-20 w-2; cursor: col-resize; touch-action: none; }
   .pane-handle::after { content: ""; @apply absolute inset-y-0 left-[3px] w-0.5 transition-colors; }
   .pane-handle:is(:hover, .active, :focus-visible)::after { background: var(--color-primary, #2b6ef2); }
@@ -252,7 +347,7 @@ body {
   .config-fields:disabled { @apply opacity-60; }
   .inspector-actions { @apply mt-auto flex gap-2; }
   .field, .ed-field { @apply grid gap-1.5; }
-  .ed-label, .bi-field-label { @apply text-[10px]; color: var(--color-muted-foreground); }
+  .ed-label { @apply text-[10px]; color: var(--color-muted-foreground); }
   .ed-format, .ed-rule-row { @apply grid gap-1.5; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .ed-rule { @apply grid gap-1.5 rounded border p-2; border-color: var(--color-border, #e4e8ee); }
   .ed-rule-head { @apply flex items-center justify-between text-[11px] font-semibold; }
@@ -292,12 +387,6 @@ body {
   .column-list .ed-filter { grid-template-columns: 1fr 22px 22px 22px; }
   .column-name { @apply min-w-0 truncate text-[11px]; }
   .ed-filter button { @apply border-0 bg-transparent text-base; color: var(--color-muted-foreground); cursor: pointer; }
-  .bi-filter-def { @apply grid gap-1 rounded border p-1.5; border-color: var(--color-border, #e4e8ee); }
-  .bi-filter-def .ed-filter { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 22px; }
-  .bi-filter-def .ed-filter.single { grid-template-columns: 1fr; }
-  .bi-date-default { @apply grid grid-cols-2 gap-1; }
-  .bi-date-default select:only-child { grid-column: 1 / -1; }
-  .bi-filter-row { @apply grid grid-cols-[minmax(0,1fr)_92px] items-center gap-1; }
   .bi-hint { @apply mt-1.5 text-[10px] leading-relaxed; color: var(--color-muted-foreground); }
   .bi-hint code { font-family: var(--font-mono, monospace); }
 
@@ -310,7 +399,7 @@ body {
     from { opacity: 0; transform: translateY(6px); }
     to { opacity: 1; transform: translateY(0); }
   }
-  .bi-echart, .bi-kpi, .bi-text, .bi-filters { animation: bi-fade-in 320ms ease both; }
+  .bi-echart, .bi-kpi, .bi-text { animation: bi-fade-in 320ms ease both; }
   .bi-table tbody tr { animation: bi-row-in 300ms ease both; }
   .bi-empty { @apply flex h-full min-h-0 w-full flex-col items-center justify-center gap-2 text-center; color: var(--color-muted-foreground); animation: bi-fade-in 320ms ease both; }
   .bi-empty-icon { @apply grid size-9 place-items-center rounded-full border border-dashed opacity-70; }
@@ -350,24 +439,9 @@ body {
   .cell-tooltip { @apply pointer-events-none fixed z-50 overflow-hidden whitespace-pre-wrap rounded-md border px-2.5 py-1.5 text-[11px] leading-relaxed; width: max-content; overflow-wrap: anywhere; background: var(--color-card, #fff); color: var(--color-foreground, #262d3d); border-color: var(--color-border, #d9dee8); box-shadow: 0 6px 20px rgb(0 0 0 / 25%); }
   .bi-cell-filter:hover { text-decoration: underline; }
   .bi-cell-filter.active { @apply font-bold; color: var(--color-primary, #2b6ef2); }
-  .bi-filters { @apply grid gap-2.5 py-1; }
-  .bi-field { @apply grid items-center gap-x-2 gap-y-1; grid-template-columns: minmax(48px, 24%) minmax(0, 1fr); }
-  .bi-field-label { @apply truncate; }
-  .bi-field-body { @apply grid min-w-0 gap-1; }
-  .bi-field-note { @apply text-[9px]; color: var(--color-muted-foreground); }
-  .bi-filters input[aria-invalid="true"], .bi-filter-def input[aria-invalid="true"] { border-color: var(--color-destructive, #dc2626) !important; }
-  .bi-date-range { @apply flex items-center gap-1.5; }
-  .bi-date-range input { @apply min-w-0; }
-  .bi-date-range span { color: var(--color-muted-foreground); }
-  .bi-date-preset { @apply relative grid size-7 shrink-0 place-items-center rounded border; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); }
-  .bi-date-preset:hover, .bi-date-preset:focus-within { border-color: var(--color-primary, #2b6ef2); }
-  .bi-date-preset select, .filter-card .bi-date-preset select { @apply absolute inset-0 h-full w-full p-0; opacity: 0; cursor: pointer; }
-  .bi-date-clear { @apply grid size-5 shrink-0 place-items-center rounded border-0 bg-transparent text-sm; color: var(--color-muted-foreground); cursor: pointer; }
-  .bi-date-clear:hover { background: var(--dbx-bi-hover); color: var(--color-foreground); }
-  .bi-filter-clear { @apply self-start rounded border px-1.5 py-0.5 text-[10px]; border-color: var(--color-input, #d9dee8); color: var(--color-muted-foreground); cursor: pointer; }
 }
 
 @media (max-width: 820px) {
-  .sidebar { width: 170px; }
-  .resizable-pane { display: none; }
+  .resizable-pane.left:not(.collapsed) { width: 180px; }
+  .resizable-pane.right, .resizable-pane.left > .pane-handle { display: none; }
 }

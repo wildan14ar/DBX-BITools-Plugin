@@ -1,5 +1,6 @@
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import type { DataFormat } from "../lib/export-data";
+import { itemCount, limitChoices } from "../lib/top-items";
 import type { Metric, Panel, PanelFilterDef, QueryResult } from "../types";
 import ChartVisual from "./charts/chart-visual";
 import PanelTitle from "./charts/panel-title";
@@ -12,7 +13,6 @@ export interface PanelActions {
   remove: (panel: Panel) => void;
   downloadImage: (panel: Panel) => void;
   downloadData: (panel: Panel, format: DataFormat) => void;
-  setFilterValue: (key: string, value: string) => void;
   setFilterValues: (values: Record<string, string>) => void;
   duplicate: (panel: Panel) => void;
   drill: (panel: Panel, row?: unknown[]) => void;
@@ -36,6 +36,11 @@ export default memo(function PanelCard({
   panel, editable, result, filterValues, filters, busy, selected, drills, metric, actions,
 }: PanelCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
+  /** Another number of items, for looking around; the chart keeps its own. */
+  const [limit, setLimit] = useState<number | null>(null);
+  const shownPanel = useMemo(() => (limit === null ? panel : { ...panel, config: { ...panel.config, limit } }), [panel, limit]);
+  const saved = useMemo(() => itemCount(panel.config, panel.chartType, result), [panel.config, panel.chartType, result]);
+  useEffect(() => setLimit(null), [panel.config.limit, panel.chartType]);
   const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -52,17 +57,20 @@ export default memo(function PanelCard({
     };
   }, [menuOpen]);
 
-  const isFilter = panel.chartType === "filter";
   const classes = [
     "card",
-    isFilter && "filter-card",
-    // The whole filter card is the drag handle; controls are excluded by dragConfig.cancel.
-    isFilter && "card-head",
     selected && "selected",
   ].filter(Boolean).join(" ");
   const titlePosition = panel.config.titlePosition ?? "top";
-  const titleEl = panel.chartType === "text" || isFilter ? null : <PanelTitle title={panel.title} config={panel.config} metric={metric} />;
-  const metaEl = panel.chartType === "text" || isFilter ? null : <><RunMeta result={result} />{busy && <span className="card-busy">…</span>}</>;
+  const titleEl = panel.chartType === "text" ? null : <PanelTitle title={panel.title} config={panel.config} metric={metric} />;
+  const metaEl = panel.chartType === "text" ? null : <>
+    {saved && saved.shown < saved.total && (
+      <select className="top-items" aria-label="Items to show" title={`${saved.total.toLocaleString()} items in total`} value={limit ?? saved.shown} onChange={(event) => { const count = Number(event.target.value); setLimit(count === saved.shown ? null : count); }}>
+        {limitChoices(panel.chartType, saved.shown).filter((count) => count < saved.total).map((count) => <option key={count} value={count}>Top {count}</option>)}
+        <option value={0}>All {saved.total.toLocaleString()}</option>
+      </select>
+    )}
+    <RunMeta result={result} />{busy && <span className="card-busy">…</span>}</>;
 
   function header(withTitle: boolean) {
     return (
@@ -94,32 +102,21 @@ export default memo(function PanelCard({
         )}
       </div>
 
-      {isFilter ? (
-        titlePosition === "none" ? null : titlePosition === "bottom" ? null : (
-          <div className="card-head has-menu">
-            <PanelTitle title={panel.title} config={panel.config} />
-          </div>
-        )
-      ) : (titlePosition === "top" ? header(true) : (editable && titlePosition === "none" ? header(false) : null))}
+      {titlePosition === "top" ? header(true) : editable && titlePosition === "none" ? header(false) : null}
 
       <div className="visual" style={{ padding: panel.config.padding ?? 4 }}>
         <ChartVisual
-          panel={panel}
+          panel={shownPanel}
           result={result}
           filterValues={filterValues}
-          onFilterValueChange={actions.setFilterValue}
+          onFilterValues={actions.setFilterValues}
           filters={filters}
           onFilter={editable ? undefined : actions.setFilterValues}
           onDrill={drills && !editable ? (row) => actions.drill(panel, row) : undefined}
         />
       </div>
 
-      {isFilter && titlePosition === "bottom" && (
-        <div className="card-head has-menu">
-          <PanelTitle title={panel.title} config={panel.config} />
-        </div>
-      )}
-      {!isFilter && titlePosition === "bottom" && header(true)}
+      {titlePosition === "bottom" && header(true)}
     </article>
   );
 });

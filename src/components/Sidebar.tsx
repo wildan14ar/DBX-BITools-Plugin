@@ -1,14 +1,19 @@
 import { useEffect, useRef, useState } from "react";
-import type { DragEvent, KeyboardEvent, ReactNode } from "react";
+import type { DragEvent, KeyboardEvent, MouseEvent, ReactNode } from "react";
+import { dashboardsInTree, sidebarTree } from "../lib/sidebar-tree";
+import type { FolderNode } from "../lib/sidebar-tree";
 import type { Dashboard, Folder } from "../types";
 import {
-  ChevronDownIcon,
+  BackupIcon,
   ChevronRightIcon,
+  CollapseIcon,
   ConnectionIcon,
   CopyIcon,
   DashboardIcon,
   DashboardPlusIcon,
+  ExpandIcon,
   ExportIcon,
+  FolderIcon,
   FolderPlusIcon,
   HistoryIcon,
   ImportIcon,
@@ -19,6 +24,8 @@ import {
   SearchIcon,
   TrashIcon,
 } from "./icons";
+import ResizablePane from "./ResizablePane";
+import SideMenu from "./SideMenu";
 
 interface SidebarProps {
   collapsed: boolean;
@@ -62,345 +69,299 @@ interface SidebarProps {
   onRootDrop: (event: DragEvent<HTMLElement>) => void;
 }
 
-type MenuKey = `folder:${string}` | `dashboard:${string}`;
+type ItemKey = `folder:${string}` | `dashboard:${string}`;
+type MenuKey = ItemKey | "new" | "backup";
+
+/** A name with the searched part marked. */
+function Name({ text, query }: { text: string; query: string }) {
+  const at = query ? text.toLowerCase().indexOf(query) : -1;
+  return (
+    <span className="side-name" title={text}>
+      {at < 0 ? text : <>{text.slice(0, at)}<mark>{text.slice(at, at + query.length)}</mark>{text.slice(at + query.length)}</>}
+    </span>
+  );
+}
 
 export default function Sidebar(props: SidebarProps) {
-  const [menuId, setMenuId] = useState<MenuKey | null>(null);
-  const [renameId, setRenameId] = useState<MenuKey | null>(null);
-  const [renameValue, setRenameValue] = useState("");
-  const [confirmId, setConfirmId] = useState<MenuKey | null>(null);
+  const [menu, setMenu] = useState<{ key: MenuKey; anchor: HTMLElement } | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [rename, setRename] = useState<{ key: ItemKey; value: string } | null>(null);
   const [query, setQuery] = useState("");
-  const [toolsOpen, setToolsOpen] = useState(false);
-  const rootRef = useRef<HTMLElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    function closeOnOutsideClick(event: PointerEvent) {
-      const target = event.target;
-      if (!(target instanceof Element)) return;
-      if (target.closest(".side-menu") || target.closest(".side-more") || target.closest(".tools-menu") || target.closest(".tools-plus")) return;
-      setMenuId(null);
-      setConfirmId(null);
-      setToolsOpen(false);
-    }
-    function closeOnEscape(event: globalThis.KeyboardEvent) {
-      if (event.key === "Escape") {
-        setMenuId(null);
-        setConfirmId(null);
-        setToolsOpen(false);
-      }
-    }
-    document.addEventListener("pointerdown", closeOnOutsideClick);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOnOutsideClick);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, []);
-
-  useEffect(() => {
     if (!props.autoRename) return;
-    setRenameId(`${props.autoRename.kind}:${props.autoRename.id}` as MenuKey);
-    setRenameValue(props.autoRename.name);
-    setMenuId(null);
-    setConfirmId(null);
+    const { kind, id, name } = props.autoRename;
+    setRename({ key: `${kind}:${id}`, value: name });
+    setMenu(null);
+    // A new item must not stay hidden behind a search.
+    setQuery("");
   }, [props.autoRename?.id, props.autoRename?.kind]);
 
-  function startRename(key: MenuKey, value: string) {
-    setRenameId(key);
-    setRenameValue(value);
-    setMenuId(null);
+  useEffect(() => {
+    listRef.current?.querySelector(".dash-item.active")?.scrollIntoView({ block: "nearest" });
+  }, [props.activeDashboardId]);
+
+  const q = query.trim().toLowerCase();
+  const tree = sidebarTree(props.folders, props.dashboards, q);
+  const found = dashboardsInTree(tree);
+  const allCollapsed = props.folders.length > 0 && props.folders.every((folder) => props.collapsedFolderIds.includes(folder.id));
+  const pageOpen = props.connectionsOpen || props.metricsOpen || props.historyOpen;
+
+  const closeMenu = () => { setMenu(null); setConfirming(false); };
+  const toggleMenu = (key: MenuKey, anchor: HTMLElement) => {
+    setConfirming(false);
+    setMenu(menu?.key === key ? null : { key, anchor });
+  };
+  /** Runs a menu action and closes the menu. */
+  const run = (action: () => void) => () => { closeMenu(); action(); };
+
+  function toggleAll() {
+    for (const folder of props.folders) {
+      if (props.collapsedFolderIds.includes(folder.id) === allCollapsed) props.onToggleFolder(folder.id);
+    }
   }
 
   function commitRename() {
-    if (!renameId) return;
-    const value = renameValue.trim();
-    if (value) {
-      if (renameId.startsWith("folder:")) props.onRenameFolder(renameId.slice(7), value);
-      else props.onRenameDashboard(renameId.slice(10), value);
-    }
-    setRenameId(null);
-    setRenameValue("");
+    if (!rename) return;
+    const value = rename.value.trim();
+    const id = rename.key.slice(rename.key.indexOf(":") + 1);
+    if (value && rename.key.startsWith("folder:")) props.onRenameFolder(id, value);
+    else if (value) props.onRenameDashboard(id, value);
+    setRename(null);
   }
 
-  const q = query.trim().toLowerCase();
-  function matches(text: string) {
-    return !q || text.toLowerCase().includes(q);
-  }
-  function dashboardsFor(folderId: string, folderMatched: boolean) {
-    return props.dashboards.filter((dashboard) =>
-      dashboard.folderId === folderId && (folderMatched || matches(dashboard.title))
+  function nameOf(key: ItemKey, text: string) {
+    if (rename?.key !== key) return <Name text={text} query={q} />;
+    return (
+      <input
+        className="side-rename"
+        aria-label="Name"
+        autoFocus
+        value={rename.value}
+        onFocus={(event) => event.currentTarget.select()}
+        onChange={(event) => setRename({ key, value: event.currentTarget.value })}
+        onBlur={commitRename}
+        onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          event.stopPropagation();
+          if (event.key === "Enter") commitRename();
+          if (event.key === "Escape") setRename(null);
+        }}
+      />
     );
   }
-  function foldersFor(parentId: string, depth = 0): Folder[] {
-    if (depth > 20) return [];
-    return props.folders.filter((folder) =>
-      folder.parentId === parentId &&
-      (matches(folder.name) || foldersFor(folder.id, depth + 1).length > 0 || dashboardsFor(folder.id, false).length > 0)
-    );
-  }
 
-  function isFolderActive(folderId: string): boolean {
-    const stack = [folderId];
-    const seen = new Set<string>();
-    while (stack.length) {
-      const current = stack.pop() as string;
-      if (seen.has(current)) continue;
-      seen.add(current);
-      if (props.dashboards.some((dashboard) => dashboard.id === props.activeDashboardId && dashboard.folderId === current)) return true;
-      for (const folder of props.folders) if (folder.parentId === current) stack.push(folder.id);
-    }
-    return false;
-  }
+  const more = (key: ItemKey, label: string) => (
+    <button
+      type="button"
+      className="side-more"
+      aria-label={label}
+      aria-expanded={menu?.key === key}
+      onClick={(event) => { event.stopPropagation(); toggleMenu(key, event.currentTarget); }}
+    ><MoreVertical /></button>
+  );
 
-  function renderMenuItem(dashboard: Dashboard, depth: number): ReactNode {
-    const key: MenuKey = `dashboard:${dashboard.id}`;
+  /** Mouse, keyboard and right-click of a row. */
+  const row = (key: ItemKey, activate: () => void) => ({
+    role: "button",
+    tabIndex: 0,
+    draggable: rename?.key !== key,
+    onClick: () => { if (rename?.key !== key) { closeMenu(); activate(); } },
+    onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
+      if (event.target !== event.currentTarget) return;
+      if (event.key === "F2") setRename({ key, value: event.currentTarget.dataset.name ?? "" });
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      activate();
+    },
+    onContextMenu: (event: MouseEvent<HTMLDivElement>) => {
+      if (rename?.key === key) return;
+      event.preventDefault();
+      toggleMenu(key, event.currentTarget.querySelector<HTMLElement>(".side-more")!);
+    },
+  });
+
+  function renderDashboard(dashboard: Dashboard): ReactNode {
+    const key: ItemKey = `dashboard:${dashboard.id}`;
+    const active = !pageOpen && dashboard.id === props.activeDashboardId;
     return (
       <div
         key={dashboard.id}
+        {...row(key, () => props.onSelectDashboard(dashboard.id))}
         className={[
           "dash-item",
-          dashboard.id === props.activeDashboardId && "active",
+          active && "active",
+          menu?.key === key && "menu-open",
           props.dashboardDropId === dashboard.id && (props.dropInside ? "drop" : "drop-before"),
         ].filter(Boolean).join(" ")}
-        style={{ paddingLeft: 8 + depth * 14 }}
-        role="button"
-        tabIndex={0}
-        draggable
+        data-name={dashboard.title}
         aria-label={`Dashboard ${dashboard.title}`}
-        onClick={() => {
-          if (!renameId) {
-            setMenuId(null);
-            setConfirmId(null);
-            props.onSelectDashboard(dashboard.id);
-          }
-        }}
-        onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            props.onSelectDashboard(dashboard.id);
-          }
-        }}
-        onDragStart={(event) => { setMenuId(null); setConfirmId(null); props.onDashboardDragStart(event, dashboard.id); }}
-        onDragEnd={() => setMenuId(null)}
+        aria-current={active ? "page" : undefined}
+        onDragStart={(event) => { closeMenu(); props.onDashboardDragStart(event, dashboard.id); }}
         onDragOver={(event) => props.onDashboardDragOver(event, dashboard.id)}
         onDrop={(event) => props.onDashboardDrop(event, dashboard.id)}
       >
-        <span className="dash-icon"><DashboardIcon /></span>
-        {renameId === key ? (
-          <input
-            className="side-rename"
-            autoFocus
-            value={renameValue}
-            onChange={(event) => setRenameValue(event.currentTarget.value)}
-            onBlur={commitRename}
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => {
-              event.stopPropagation();
-              if (event.key === "Enter") commitRename();
-              if (event.key === "Escape") setRenameId(null);
-            }}
-          />
-        ) : (
-          <span className="dash-name" title={dashboard.title}>{dashboard.title}</span>
-        )}
-        <button
-          type="button"
-          className="side-more"
-          aria-label="Dashboard options"
-          onClick={(event) => { event.stopPropagation(); setMenuId(menuId === key ? null : key); setConfirmId(null); }}
-        ><MoreVertical /></button>
-        {menuId === key && (
-          <div className="side-menu" onClick={(event) => event.stopPropagation()}>
-            {confirmId === key ? (
-              <>
-                <span className="side-menu-text">Delete?</span>
-                <button type="button" onClick={() => { props.onDeleteDashboard(dashboard.id); setMenuId(null); setConfirmId(null); }}><TrashIcon /> Yes</button>
-                <button type="button" onClick={() => setConfirmId(null)}>Cancel</button>
-              </>
-            ) : (
-              <>
-                <button type="button" onClick={() => startRename(key, dashboard.title)}><PencilIcon /> Rename</button>
-                <button type="button" onClick={() => { props.onDuplicateDashboard(dashboard.id); setMenuId(null); }}><CopyIcon /> Duplicate</button>
-                <button type="button" onClick={() => { props.onExportDashboard(dashboard.id); setMenuId(null); }}><ExportIcon /> Export</button>
-                <button type="button" onClick={() => setConfirmId(key)}><TrashIcon /> Delete</button>
-              </>
-            )}
-          </div>
-        )}
+        <span className="side-icon"><DashboardIcon /></span>
+        {nameOf(key, dashboard.title)}
+        {more(key, `Options for ${dashboard.title}`)}
       </div>
     );
   }
 
-  function renderFolder(folder: Folder, depth: number): ReactNode {
-    const key: MenuKey = `folder:${folder.id}`;
-    const collapsed = props.collapsedFolderIds.includes(folder.id);
-    const folderMatched = matches(folder.name);
-    const items = dashboardsFor(folder.id, folderMatched);
-    const children = foldersFor(folder.id);
-    const visible = folderMatched || items.length > 0 || children.length > 0;
-    if (!visible) return null;
-
+  function renderFolder({ folder, dashboards, folders, count }: FolderNode): ReactNode {
+    const key: ItemKey = `folder:${folder.id}`;
+    // A search shows what it found, also in closed folders.
+    const open = !!q || !props.collapsedFolderIds.includes(folder.id);
+    const holdsActive = !open && !pageOpen && dashboardsInTree([{ kind: "folder", node: { folder, dashboards, folders, count } }]).some((item) => item.id === props.activeDashboardId);
     return (
       <div
-        className={[
-          "folder",
-          props.folderDropId === folder.id && (props.dropInside ? "drop" : "drop-before"),
-          isFolderActive(folder.id) && "active",
-        ].filter(Boolean).join(" ")}
         key={folder.id}
+        className={["folder", props.folderDropId === folder.id && (props.dropInside ? "drop" : "drop-before")].filter(Boolean).join(" ")}
         onDragOver={(event) => props.onFolderDragOver(event, folder.id)}
         onDrop={(event) => props.onFolderDrop(event, folder.id)}
       >
         <div
-          className="folder-head"
-          style={{ paddingLeft: 8 + depth * 14 }}
-          draggable
-          role="button"
-          tabIndex={0}
-          aria-label={`${collapsed ? "Expand" : "Collapse"} folder ${folder.name}`}
-          onDragStart={(event) => { setMenuId(null); setConfirmId(null); props.onFolderDragStart(event, folder.id); }}
-          onDragEnd={() => setMenuId(null)}
-          onClick={() => { if (renameId !== key) props.onToggleFolder(folder.id); }}
-          onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              props.onToggleFolder(folder.id);
-            }
-          }}
+          {...row(key, () => { if (!q) props.onToggleFolder(folder.id); })}
+          className={["folder-head", holdsActive && "holds-active", menu?.key === key && "menu-open"].filter(Boolean).join(" ")}
+          data-name={folder.name}
+          aria-expanded={open}
+          aria-label={`Folder ${folder.name}`}
+          onDragStart={(event) => { closeMenu(); props.onFolderDragStart(event, folder.id); }}
         >
-          <span className="chev">{collapsed ? <ChevronRightIcon /> : <ChevronDownIcon />}</span>
-          {renameId === key ? (
-            <input
-              className="side-rename"
-              autoFocus
-              value={renameValue}
-              onChange={(event) => setRenameValue(event.currentTarget.value)}
-              onBlur={commitRename}
-              onClick={(event) => event.stopPropagation()}
-              onKeyDown={(event) => {
-                event.stopPropagation();
-                if (event.key === "Enter") commitRename();
-                if (event.key === "Escape") setRenameId(null);
-              }}
-            />
-          ) : (
-            <span className="folder-name" title={folder.name}>{folder.name}</span>
-          )}
-          <button
-            type="button"
-            className="side-more"
-            aria-label="Folder options"
-            onClick={(event) => { event.stopPropagation(); setMenuId(menuId === key ? null : key); setConfirmId(null); }}
-          ><MoreVertical /></button>
-          {menuId === key && (
-            <div className="side-menu" onClick={(event) => event.stopPropagation()}>
-              {confirmId === key ? (
-                <>
-                  <span className="side-menu-text">Delete?</span>
-                  <button type="button" onClick={() => { props.onDeleteFolder(folder.id); setMenuId(null); setConfirmId(null); }}><TrashIcon /> Yes</button>
-                  <button type="button" onClick={() => setConfirmId(null)}>Cancel</button>
-                </>
-              ) : (
-                <>
-                  <button type="button" onClick={() => { props.onAddDashboard(folder.id); setMenuId(null); }}><DashboardPlusIcon /> New dashboard</button>
-                  <button type="button" onClick={() => { props.onAddFolder(folder.id); setMenuId(null); }}><FolderPlusIcon /> New subfolder</button>
-                  <button type="button" onClick={() => startRename(key, folder.name)}><PencilIcon /> Rename</button>
-                  <button type="button" onClick={() => setConfirmId(key)}><TrashIcon /> Delete</button>
-                </>
-              )}
-            </div>
-          )}
+          <span className={`side-chev${open ? " open" : ""}`}><ChevronRightIcon /></span>
+          <span className="side-icon"><FolderIcon /></span>
+          {nameOf(key, folder.name)}
+          <span className="side-count">{count}</span>
+          {more(key, `Options for folder ${folder.name}`)}
         </div>
-        {!collapsed && (
-          <>
-            {items.map((dashboard) => renderMenuItem(dashboard, depth + 1))}
-            {children.map((child) => renderFolder(child, depth + 1))}
-          </>
+        {open && (
+          <div className="folder-items">
+            {dashboards.map(renderDashboard)}
+            {folders.map(renderFolder)}
+            {!count && !folders.length && <button type="button" className="side-empty-folder" onClick={() => props.onAddDashboard(folder.id)}>+ Add a dashboard</button>}
+          </div>
         )}
       </div>
     );
   }
 
-  type RootNode =
-    | { kind: "folder"; order: number; folder: Folder }
-    | { kind: "dashboard"; order: number; dashboard: Dashboard };
-  const rootNodes: RootNode[] = [
-    ...foldersFor("").map((folder) => ({ kind: "folder" as const, order: folder.order, folder })),
-    ...dashboardsFor("", false).map((dashboard) => ({ kind: "dashboard" as const, order: dashboard.order, dashboard })),
-  ].sort((a, b) => a.order - b.order);
+  function menuItems(key: MenuKey): ReactNode {
+    if (key === "new") {
+      return (
+        <>
+          <button type="button" onClick={run(() => props.onAddDashboard())}><DashboardPlusIcon /> New dashboard</button>
+          <button type="button" onClick={run(() => props.onAddFolder())}><FolderPlusIcon /> New folder</button>
+          <button type="button" disabled={!props.activeDashboardId} onClick={run(props.onAddPanel)}><PlusIcon /> New panel in this dashboard</button>
+        </>
+      );
+    }
+    if (key === "backup") {
+      return (
+        <>
+          <button type="button" disabled={!props.dashboards.length} onClick={run(props.onExportAll)}><ExportIcon /> Back up all dashboards</button>
+          <button type="button" onClick={run(() => fileRef.current?.click())}><ImportIcon /> Import a backup</button>
+        </>
+      );
+    }
+    const id = key.slice(key.indexOf(":") + 1);
+    const folder = key.startsWith("folder:") ? props.folders.find((item) => item.id === id) : undefined;
+    const dashboard = folder ? undefined : props.dashboards.find((item) => item.id === id);
+    const name = folder?.name ?? dashboard?.title;
+    if (name === undefined) return null;
+    if (confirming) {
+      const panels = dashboard?.panels.length ?? 0;
+      return (
+        <div className="side-confirm">
+          <strong>Delete {name}?</strong>
+          <p>{folder ? "The dashboards in it are kept and move out of the folder." : `${panels} ${panels === 1 ? "panel goes" : "panels go"} with it.`}</p>
+          <div>
+            <button type="button" className="btn" onClick={closeMenu}>Cancel</button>
+            <button type="button" className="btn side-delete" onClick={run(() => (folder ? props.onDeleteFolder(id) : props.onDeleteDashboard(id)))}>Delete</button>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <>
+        {folder && <button type="button" onClick={run(() => props.onAddDashboard(id))}><DashboardPlusIcon /> New dashboard</button>}
+        {folder && <button type="button" onClick={run(() => props.onAddFolder(id))}><FolderPlusIcon /> New subfolder</button>}
+        <button type="button" onClick={run(() => setRename({ key: key as ItemKey, value: name }))}><PencilIcon /> Rename</button>
+        {dashboard && <button type="button" onClick={run(() => props.onDuplicateDashboard(id))}><CopyIcon /> Duplicate</button>}
+        {dashboard && <button type="button" onClick={run(() => props.onExportDashboard(id))}><ExportIcon /> Export</button>}
+        <button type="button" className="danger" onClick={() => setConfirming(true)}><TrashIcon /> Delete</button>
+      </>
+    );
+  }
+
+  const pages = [
+    { name: "Connections", icon: <ConnectionIcon />, open: props.connectionsOpen, onOpen: props.onOpenConnections },
+    { name: "Metrics", icon: <MetricIcon />, open: props.metricsOpen, onOpen: props.onOpenMetrics },
+    { name: "History", icon: <HistoryIcon />, open: props.historyOpen, onOpen: props.onOpenHistory },
+  ];
 
   return (
-    <aside className={`sidebar${props.collapsed ? " collapsed" : ""}`} ref={rootRef}>
-      <div className="sidebar-tools">
-        <div className="search-box">
+    <ResizablePane label="sidebar" side="left" storageKey="bitools:sidebar-width" defaultWidth={256} minWidth={200} limit={440} collapsed={props.collapsed}>
+      <aside className="sidebar" aria-label="Dashboards">
+        <div className="side-head">
+          <h2>Dashboards</h2>
+          <span className="side-total">{props.dashboards.length}</span>
+          {props.folders.length > 0 && (
+            <button type="button" className="icon-btn" disabled={!!q} aria-label={allCollapsed ? "Expand all folders" : "Collapse all folders"} title={allCollapsed ? "Expand all folders" : "Collapse all folders"} onClick={toggleAll}>
+              {allCollapsed ? <ExpandIcon /> : <CollapseIcon />}
+            </button>
+          )}
+          <button type="button" className="side-new" aria-label="New" title="New dashboard, folder or panel" aria-expanded={menu?.key === "new"} onClick={(event) => toggleMenu("new", event.currentTarget)}><PlusIcon /></button>
+        </div>
+
+        <div className="side-search">
           <SearchIcon />
           <input
             value={query}
             onChange={(event) => setQuery(event.currentTarget.value)}
-            placeholder="Search dashboards"
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setQuery("");
+              if (event.key === "Enter" && q && found[0]) props.onSelectDashboard(found[0].id);
+            }}
+            placeholder="Search"
             aria-label="Search dashboards"
           />
+          {query && <button type="button" aria-label="Clear search" title="Clear" onClick={() => setQuery("")}>×</button>}
         </div>
-        <button
-          type="button"
-          className="tools-plus"
-          aria-label="Sidebar actions"
-          aria-expanded={toolsOpen}
-          onClick={() => setToolsOpen((value) => !value)}
-        ><PlusIcon /></button>
-        {toolsOpen && (
-          <div className="tools-menu">
-            <button type="button" onClick={() => { props.onAddPanel(); setToolsOpen(false); }}><PlusIcon /> New panel</button>
-            <button type="button" onClick={() => { props.onAddDashboard(); setToolsOpen(false); }}><DashboardPlusIcon /> New dashboard</button>
-            <button type="button" onClick={() => { props.onAddFolder(); setToolsOpen(false); }}><FolderPlusIcon /> New folder</button>
-            <button type="button" onClick={() => { fileRef.current?.click(); setToolsOpen(false); }}><ImportIcon /> Import backup</button>
-            <button type="button" disabled={!props.dashboards.length} onClick={() => { props.onExportAll(); setToolsOpen(false); }}><ExportIcon /> Back up all dashboards</button>
-          </div>
-        )}
-      </div>
 
-      <div
-        className={["root-zone", props.rootDrop && "drop"].filter(Boolean).join(" ")}
-        onDragOver={props.onRootDragOver}
-        onDrop={props.onRootDrop}
-      >
-        {rootNodes.map((node) => node.kind === "folder"
-          ? renderFolder(node.folder, 0)
-          : renderMenuItem(node.dashboard, 0))}
-      </div>
+        <div
+          ref={listRef}
+          className={["side-list", props.rootDrop && "drop"].filter(Boolean).join(" ")}
+          onDragOver={props.onRootDragOver}
+          onDrop={props.onRootDrop}
+        >
+          {tree.map((item) => (item.kind === "folder" ? renderFolder(item.node) : renderDashboard(item.dashboard)))}
+          {!tree.length && (
+            <p className="side-none">{q ? `Nothing found for “${query.trim()}”.` : "No dashboards yet. Create one with +."}</p>
+          )}
+        </div>
 
-      <input
-        ref={fileRef}
-        type="file"
-        accept="application/json,.json"
-        className="hidden"
-        onChange={(event) => {
-          const file = event.currentTarget.files?.[0];
-          if (file) void props.onImportBackup(file);
-          event.currentTarget.value = "";
-        }}
-      />
-      <nav className="side-nav" aria-label="Workspace">
-        <button
-          type="button"
-          className={props.connectionsOpen ? "active" : ""}
-          aria-current={props.connectionsOpen ? "page" : undefined}
-          onClick={props.onOpenConnections}
-        ><ConnectionIcon /> Connections</button>
-        <button
-          type="button"
-          className={props.metricsOpen ? "active" : ""}
-          aria-current={props.metricsOpen ? "page" : undefined}
-          onClick={props.onOpenMetrics}
-        ><MetricIcon /> Metrics</button>
-        <button
-          type="button"
-          className={props.historyOpen ? "active" : ""}
-          aria-current={props.historyOpen ? "page" : undefined}
-          onClick={props.onOpenHistory}
-        ><HistoryIcon /> History</button>
-      </nav>
-    </aside>
+        <nav className="side-nav" aria-label="Workspace">
+          {pages.map((page) => (
+            <button key={page.name} type="button" className={page.open ? "active" : ""} aria-current={page.open ? "page" : undefined} onClick={page.onOpen}>{page.icon} {page.name}</button>
+          ))}
+          <button type="button" aria-expanded={menu?.key === "backup"} onClick={(event) => toggleMenu("backup", event.currentTarget)}><BackupIcon /> Backup</button>
+        </nav>
+
+        <input
+          ref={fileRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            if (file) void props.onImportBackup(file);
+            event.currentTarget.value = "";
+          }}
+        />
+      </aside>
+      {menu && !props.collapsed && <SideMenu anchor={menu.anchor} label="Actions" onClose={closeMenu}>{menuItems(menu.key)}</SideMenu>}
+    </ResizablePane>
   );
 }
