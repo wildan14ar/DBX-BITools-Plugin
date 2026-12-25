@@ -229,6 +229,15 @@ export function moveDashboard(
   return next;
 }
 
+/** Puts a dashboard right before or after another one, in the folder of that one. */
+export function dropDashboard(dashboards: Dashboard[], id: string, targetId: string, after: boolean): Dashboard[] {
+  const target = dashboards.find((dashboard) => dashboard.id === targetId);
+  if (!target || id === targetId) return dashboards;
+  const siblings = dashboards.filter((dashboard) => dashboard.folderId === target.folderId && dashboard.id !== id);
+  const beforeId = after ? siblings[siblings.indexOf(target) + 1]?.id : targetId;
+  return moveDashboard(dashboards, id, { folderId: target.folderId, beforeId });
+}
+
 function normalizePanel(item: Record<string, unknown>, used: Set<string>, index: number): Panel {
   const wanted = typeof item.id === "string" && !used.has(item.id) ? item.id : undefined;
   const rawType = typeof item.chartType === "string" ? item.chartType : item.type;

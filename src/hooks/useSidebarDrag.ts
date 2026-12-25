@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Dispatch, DragEvent, SetStateAction } from "react";
-import { isDescendant, moveDashboard, moveFolderInto } from "../dashboard";
+import { dropDashboard, isDescendant, moveDashboard, moveFolderInto } from "../dashboard";
 import type { Dashboard, Folder } from "../types";
 
 interface SidebarDragOptions {
@@ -53,11 +53,11 @@ export function useSidebarDrag({
         : dashboard));
   }
 
-  function reorderRoot(dragId: string, beforeId: string) {
+  function reorderRoot(dragId: string, targetId: string, after = false) {
     const ids = rootIds();
-    if (!ids.includes(beforeId) || dragId === beforeId) return;
+    if (!ids.includes(targetId) || dragId === targetId) return;
     const next = ids.filter((id) => id !== dragId);
-    next.splice(next.indexOf(beforeId), 0, dragId);
+    next.splice(next.indexOf(targetId) + (after ? 1 : 0), 0, dragId);
     applyRootOrder(next);
     setFolders((prev) => prev.map((folder) => folder.id === dragId && folder.parentId !== "" ? { ...folder, parentId: "" } : folder));
     setDashboards((prev) => prev.map((dashboard) => dashboard.id === dragId && dashboard.folderId !== "" ? { ...dashboard, folderId: "" } : dashboard));
@@ -79,6 +79,8 @@ export function useSidebarDrag({
     const rect = head.getBoundingClientRect();
     setDropInside(event.clientY > rect.top + rect.height * 0.45);
     setFolderDropId(id);
+    setDashboardDropId("");
+    setRootDrop(false);
   }
 
   function folderDrop(event: DragEvent<HTMLElement>, id: string) {
@@ -109,18 +111,27 @@ export function useSidebarDrag({
   function dashboardDragOver(event: DragEvent<HTMLElement>, id: string) {
     const source = draggedDashboardId || draggedFolderId;
     if (!source || source === id) return;
+    // A folder has no place among the dashboards of a folder; the folder around them takes it.
+    if (draggedFolderId && dashboards.find((item) => item.id === id)?.folderId) return;
     event.preventDefault();
     event.stopPropagation();
     const rect = event.currentTarget.getBoundingClientRect();
     setDropInside(event.clientY > rect.top + rect.height / 2);
     setDashboardDropId(id);
+    setFolderDropId("");
+    setRootDrop(false);
   }
 
   function dashboardDrop(event: DragEvent<HTMLElement>, id: string) {
+    const folderId = dashboards.find((item) => item.id === id)?.folderId ?? "";
+    if (draggedFolderId && folderId) return;
     event.preventDefault();
     event.stopPropagation();
     const source = draggedDashboardId || draggedFolderId;
-    if (source && source !== id) reorderRoot(source, id);
+    if (source && source !== id) {
+      if (folderId) setDashboards((prev) => dropDashboard(prev, source, id, dropInside));
+      else reorderRoot(source, id, dropInside);
+    }
     clearSidebarDrag();
   }
 
@@ -128,6 +139,8 @@ export function useSidebarDrag({
     if (!draggedDashboardId && !draggedFolderId) return;
     event.preventDefault();
     setRootDrop(true);
+    setFolderDropId("");
+    setDashboardDropId("");
   }
 
   function dropOnRoot(event: DragEvent<HTMLElement>) {
@@ -144,6 +157,6 @@ export function useSidebarDrag({
   return {
     draggedFolderId, draggedDashboardId, folderDropId, dashboardDropId, rootDrop, dropInside,
     folderDragStart, folderDragOver, folderDrop,
-    dashboardDragStart, dashboardDragOver, dashboardDrop, rootDragOver, dropOnRoot,
+    dashboardDragStart, dashboardDragOver, dashboardDrop, rootDragOver, dropOnRoot, clearSidebarDrag,
   };
 }

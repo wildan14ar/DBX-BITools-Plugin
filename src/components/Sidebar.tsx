@@ -67,6 +67,8 @@ interface SidebarProps {
   onDashboardDrop: (event: DragEvent<HTMLElement>, id: string) => void;
   onRootDragOver: (event: DragEvent<HTMLElement>) => void;
   onRootDrop: (event: DragEvent<HTMLElement>) => void;
+  /** Also after a drag that ended nowhere. */
+  onDragEnd: () => void;
 }
 
 type ItemKey = `folder:${string}` | `dashboard:${string}`;
@@ -168,6 +170,7 @@ export default function Sidebar(props: SidebarProps) {
     role: "button",
     tabIndex: 0,
     draggable: rename?.key !== key,
+    onDragEnd: props.onDragEnd,
     onClick: () => { if (rename?.key !== key) { closeMenu(); activate(); } },
     onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => {
       if (event.target !== event.currentTarget) return;
@@ -194,7 +197,7 @@ export default function Sidebar(props: SidebarProps) {
           "dash-item",
           active && "active",
           menu?.key === key && "menu-open",
-          props.dashboardDropId === dashboard.id && (props.dropInside ? "drop" : "drop-before"),
+          props.dashboardDropId === dashboard.id && (props.dropInside ? "drop-after" : "drop-before"),
         ].filter(Boolean).join(" ")}
         data-name={dashboard.title}
         aria-label={`Dashboard ${dashboard.title}`}

@@ -7,6 +7,7 @@ import {
   createFolder,
   createPanel,
   isDescendant,
+  dropDashboard,
   moveDashboard,
   moveFolderInto,
   movePanel,
@@ -149,4 +150,17 @@ test("keeps every filter type and the target connection when loading", () => {
   const panel = state.dashboards[0].panels[0];
   expect(panel.config.filters?.map((filter) => filter.type) as string[]).toEqual([...types, "enum"]);
   expect(panel.targetConnection).toBe("Warehouse");
+});
+
+test("a dashboard dropped on another one lands before or after it, in its folder", () => {
+  const board = (id: string, folderId: string) => ({ ...createDashboard(id, folderId), id });
+  const all = [board("a", "f"), board("x", "g"), board("b", "f"), board("c", "f")];
+  const order = (id: string, target: string, after: boolean) =>
+    dropDashboard(all, id, target, after).filter((item) => item.folderId === "f").map((item) => item.id).join("");
+  expect(order("c", "a", false)).toBe("cab");
+  expect(order("a", "b", true)).toBe("bac");
+  expect(order("a", "c", true)).toBe("bca");
+  expect(order("b", "a", true)).toBe("abc");
+  expect(order("x", "a", true)).toBe("axbc");
+  expect(dropDashboard(all, "a", "a", true)).toBe(all);
 });

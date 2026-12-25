@@ -20,6 +20,7 @@ import RefreshMenu from "./components/RefreshMenu";
 import ResizablePane from "./components/ResizablePane";
 import Sidebar from "./components/Sidebar";
 import TabBar from "./components/TabBar";
+import { dashboardsInTree, sidebarTree } from "./lib/sidebar-tree";
 import { useDashboardWorkspace } from "./hooks/useDashboardWorkspace";
 import { usePanelsOnScreen } from "./hooks/usePanelsOnScreen";
 import { isChanged } from "./lib/filter-text";
@@ -238,6 +239,7 @@ export default function App() {
         onDashboardDrop={w.dashboardDrop}
         onRootDragOver={w.rootDragOver}
         onRootDrop={w.dropOnRoot}
+        onDragEnd={w.clearSidebarDrag}
       />
 
       {w.mapping ? (
@@ -326,7 +328,7 @@ export default function App() {
                 </>
               ) : (
                 <>
-                  <PresentMenu dashboards={w.dashboards} current={w.activeDashboard} disabled={!w.ready} onStart={startPresenting} />
+                  <PresentMenu dashboards={dashboardsInTree(sidebarTree(w.folders, w.dashboards))} current={w.activeDashboard} disabled={!w.ready} onStart={startPresenting} />
                   <button type="button" className="btn subtle" onClick={w.startEdit} disabled={!w.ready}>Edit</button>
                   <RefreshMenu
                     disabled={!w.ready}

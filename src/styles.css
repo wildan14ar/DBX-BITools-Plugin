@@ -38,6 +38,7 @@ body {
   .side-list { @apply flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto px-2 pb-3 pt-2; scrollbar-width: thin; }
   .side-list.drop, .folder.drop { @apply rounded-md; background: var(--color-info-bg, var(--color-accent)); }
   .folder.drop-before > .folder-head, .dash-item.drop-before { box-shadow: inset 0 2px 0 var(--color-primary, #2b6ef2); }
+  .dash-item.drop-after { box-shadow: inset 0 -2px 0 var(--color-primary, #2b6ef2); }
   .folder-head, .dash-item { @apply relative flex h-8 w-full shrink-0 items-center gap-2 rounded-md pl-2 pr-1 text-left text-xs; color: inherit; cursor: pointer; user-select: none; }
   .folder-head { @apply gap-1.5 pl-1 font-medium; }
   .side-icon, .side-chev { @apply grid shrink-0 place-items-center; color: var(--color-muted-foreground); }

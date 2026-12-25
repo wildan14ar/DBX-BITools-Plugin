@@ -118,7 +118,7 @@ test("slides are the tabs with charts, in sidebar order", () => {
   const two = dashboard("two", [panel("q")], { order: 1, folderId: "f" });
   const all = [one, two, dashboard("none", [])];
   expect(slidesOf(all, one, "dashboard").map((slide) => slide.title)).toEqual(["one · A"]);
-  expect(slidesOf(all, one, "all").map((slide) => slide.dashboardId)).toEqual(["two", "one"]);
+  expect(slidesOf(all, one, "all").map((slide) => slide.dashboardId)).toEqual(["one", "two"]);
   expect(slidesOf(all, two, "folder")).toHaveLength(1);
 });
 
