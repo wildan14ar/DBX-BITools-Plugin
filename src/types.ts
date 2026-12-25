@@ -55,6 +55,11 @@ export interface PanelFilterDef {
 
 export interface PanelConfig {
   content?: string;
+  /** Look of a text panel; without it the whole text has one heading level. */
+  textStyle?: "section" | "note" | "callout";
+  textSize?: "small" | "medium" | "large";
+  /** Meaning of a callout. */
+  tone?: "info" | "good" | "warning" | "critical";
   level?: string;
   color?: string;
   align?: string;

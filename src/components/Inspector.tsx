@@ -27,6 +27,7 @@ import { resultRows } from "../lib/chart";
 import { needsQuery } from "../lib/filter-text";
 import { defaultLimit, limitChoices } from "../lib/top-items";
 import { dashboardFilters, filterKey } from "../lib/filters";
+import { TextFields } from "./editor/text-fields";
 import { ChartFiltersField, FilterFields } from "./editor/filter-fields";
 
 const CHART_LABELS: Record<ChartType, string> = {
@@ -36,12 +37,8 @@ const CHART_LABELS: Record<ChartType, string> = {
   treemap: "Treemap", waterfall: "Waterfall", heatmap: "Heatmap",
   histogram: "Histogram", progress: "Progress", filter: "Filter",
 };
-const LEVELS = ["p", "h1", "h2", "h3", "h4", "h5", "h6"] as const;
 const ALIGNMENTS = [
   { value: "left", label: "Left" }, { value: "center", label: "Center" }, { value: "right", label: "Right" },
-] as const;
-const VALIGNMENTS = [
-  { value: "top", label: "Top" }, { value: "center", label: "Center" }, { value: "bottom", label: "Bottom" },
 ] as const;
 const AGG_OPTIONS = AGGREGATIONS.map((value) => ({ value, label: value.toUpperCase() }));
 const KPI_AGG_OPTIONS = [...AGG_OPTIONS, { value: "last" as const, label: "LAST" }];
@@ -152,7 +149,7 @@ export default function Inspector({
 
       {!isFilter && (<div className="config-preview">
         {current.chartType !== "text" && <PanelTitle title={current.title} config={current.config} metric={metrics.find((metric) => metric.id === current.config.metric)} />}
-        {!result?.rows?.length ? (
+        {current.chartType !== "text" && !result?.rows?.length ? (
           <div className="preview-empty">
             <EmptyState label="No data — run the query to preview" />
             <button type="button" className="btn subtle small" onClick={() => onRunPreview(current)}>Run query</button>
@@ -421,19 +418,7 @@ function ConfigFields({
         </>
       )}
 
-      {chartType === "text" && (
-        <>
-          <Field label="Content">
-            <textarea rows={4} value={config.content ?? ""} onChange={(e: ChangeEvent<HTMLTextAreaElement>) => patchConfig({ content: e.currentTarget.value })} />
-          </Field>
-          <Field label="Heading level">
-            <Segmented value={config.level ?? "p"} onChange={(value) => patchConfig({ level: value })} options={LEVELS.map((level) => ({ value: level, label: level === "p" ? "T" : level.toUpperCase() }))} columns={7} />
-          </Field>
-          <Field label="Text color"><ColorField value={config.color ?? ""} onChange={(value) => patchConfig({ color: value })} /></Field>
-          <Field label="Alignment"><Segmented value={config.align ?? "left"} onChange={(value) => patchConfig({ align: value })} options={ALIGNMENTS} /></Field>
-          <Field label="Vertical alignment"><Segmented value={config.valign ?? "top"} onChange={(value) => patchConfig({ valign: value })} options={VALIGNMENTS} /></Field>
-        </>
-      )}
+      {chartType === "text" && <TextFields config={config} onChange={patchConfig} />}
 
       {chartType === "kpi" && (
         <>

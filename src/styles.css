@@ -357,6 +357,11 @@ body {
   .field input, .field select, .ed-field input, .ed-field select { @apply h-8 w-full rounded border px-2 py-0 text-xs; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
   .field textarea, .ed-field textarea { @apply w-full rounded border px-2 py-1.5 text-xs; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
   .field textarea, .ed-field textarea { @apply resize-y; font-family: var(--font-mono, ui-monospace, monospace); }
+  .ed-field textarea.text-content { font-family: inherit; line-height: 1.5; }
+  .text-tools { @apply flex flex-wrap gap-1; }
+  .text-tools .bold { @apply min-w-[26px] font-bold; }
+  .text-tools .italic { @apply min-w-[26px] italic; }
+  .text-hint { @apply text-[10px] leading-snug; color: var(--color-muted-foreground); }
   .ed-segment { @apply grid gap-1; }
   .ed-option { @apply min-h-[26px] rounded border px-1.5 py-1 text-[10px]; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-muted-foreground); cursor: pointer; }
   .ed-option:hover { background: var(--dbx-bi-hover); }
@@ -408,6 +413,44 @@ body {
   .bi-panel-title { @apply mb-2; }
   .bi-echart { @apply relative h-full min-h-0 w-full; }
   .bi-text { @apply flex h-full min-h-full w-full flex-col leading-relaxed; }
+  .bi-rich { @apply flex-row; overflow-y: auto; }
+  .bi-text-body { @apply min-w-0 flex-1; overflow-wrap: anywhere; }
+  .bi-rich.at-center .bi-text-body { margin-block: auto; }
+  .bi-rich.at-bottom .bi-text-body { margin-top: auto; }
+  .bi-rich.size-small { font-size: 12px; }
+  .bi-rich.size-medium { font-size: 13px; }
+  .bi-rich.size-large { font-size: 16px; }
+  .bi-text-body > * + *, .bi-section-note > * + * { margin-top: 0.6em; }
+  .bi-text-body ul, .bi-text-body ol { padding-inline-start: 1.5em; }
+  .bi-text-body ul { list-style: disc; }
+  .bi-text-body ol { list-style: decimal; }
+  .bi-text-body li + li { margin-top: 0.2em; }
+  .bi-rich[style*="center"] :is(ul, ol), .bi-rich[style*="right"] :is(ul, ol) { list-style-position: inside; padding-inline-start: 0; }
+  .bi-text-h1, .bi-text-h2, .bi-text-h3 { @apply font-semibold leading-snug; }
+  .bi-text-h1 { font-size: 1.5em; }
+  .bi-text-h2 { font-size: 1.25em; }
+  .bi-text-h3 { font-size: 1.08em; }
+  .bi-text-link { @apply inline border-0 bg-transparent p-0 underline underline-offset-2; font: inherit; color: var(--color-info, var(--color-primary)); cursor: pointer; user-select: text; }
+  .bi-section h2 { @apply font-semibold leading-tight; font-size: 1.4em; }
+  .bi-section-note { @apply mt-0.5 leading-snug; font-size: 0.93em; color: var(--color-muted-foreground); }
+  /* The styles set their own distance to the edge, and leave room for the card menu. */
+  .bi-rich { padding: 6px 24px 6px 8px; }
+  .card:has(.bi-section) { background: transparent; border-color: transparent; box-shadow: none; }
+  /* Title and one line of description fit in a panel of one row. */
+  .bi-section { padding: 0 24px 0 0; }
+  .visual:has(.bi-callout), .config-preview > div:has(> .bi-callout) { padding: 0 !important; }
+  .bi-callout { --tone: var(--color-info, var(--color-primary, #2b6ef2)); padding: 10px 28px 10px 12px; border-radius: inherit; background: color-mix(in srgb, var(--tone) 11%, transparent); }
+  .visual:has(.bi-callout) { border-radius: inherit; }
+  .bi-callout.tone-good { --tone: var(--color-success, #16a34a); }
+  .bi-callout.tone-warning { --tone: var(--color-warning, #d97706); }
+  .bi-callout.tone-critical { --tone: var(--color-destructive, #dc2626); }
+  .bi-callout .bi-text-body { @apply relative pl-6; }
+  .bi-callout-icon { @apply absolute left-0 top-0 flex items-center; height: 1.625em; color: var(--tone); }
+  .bi-callout-icon svg { @apply size-4; }
+  .bi-text-body > .bi-callout-icon + * { margin-top: 0; }
+  /* While editing, the handle to drag a text lies over it, so that the text stays where readers see it. */
+  .card:has(.bi-text) > .card-head { @apply absolute inset-x-0 top-0 z-10; }
+  .card.selected:has(.bi-section):has(> .card-head) { border-color: var(--color-primary, #2b6ef2); }
   .bi-kpi { @apply flex h-full min-h-0 w-full flex-col items-center justify-center; container-type: size; }
   .bi-kpi-label { @apply text-[10px] font-bold uppercase tracking-widest; color: var(--color-muted-foreground); }
   .bi-kpi-change { @apply mt-1 max-w-full shrink-0 truncate px-2 text-[11px]; color: var(--color-muted-foreground); }

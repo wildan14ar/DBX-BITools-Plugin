@@ -5,7 +5,7 @@ use crate::core::storage::{dashboards, dashboards_mut, folders, mutate_state, re
 use crate::core::util::{optional_str, required_str, tool_text, tool_value};
 use crate::tools::mcp::chart_catalog;
 use crate::tools::metric::metric_id;
-use crate::tools::panel::{bi_connection, default_config, new_panel, CHART_TYPES};
+use crate::tools::panel::{bi_connection, check_text, new_panel, starting_config, CHART_TYPES};
 use crate::tools::settings::REFRESH_INTERVALS;
 
 const MAX_PANELS: usize = 100;
@@ -174,7 +174,7 @@ fn plan(state: &Value, args: &Value) -> Result<Value, Vec<String>> {
             }
         }
 
-        let mut config = default_config(chart_type).as_object().cloned().unwrap_or_default();
+        let mut config = starting_config(chart_type, item.get("config").and_then(Value::as_object));
         if let Some(given) = item.get("config").filter(|value| !value.is_null()) {
             let known = |key: &str| [&catalog["commonConfig"], &catalog["chartConfig"][chart_type]].iter()
                 .any(|keys| keys.as_array().is_some_and(|keys| keys.contains(&json!(key))));
@@ -190,6 +190,7 @@ fn plan(state: &Value, args: &Value) -> Result<Value, Vec<String>> {
                 None => problems.push("config must be an object.".into()),
             }
         }
+        if chart_type == "text" { problems.extend(check_text(&config)); }
         if let Some(filters) = config.get("filters") { check_filters(filters, &catalog["datePresets"], &mut problems); }
         if chart_type == "filter" && config.get("filters").and_then(Value::as_array).is_none_or(Vec::is_empty) {
             problems.push("a filter panel needs config.filters.".into());

@@ -3,7 +3,7 @@
   "description": "BI dashboards and charts for DBX using host connections and read-only queries",
   "icon": "assets/plugin.svg",
   "license": "Apache-2.0",
-  "releaseNotes": "Show all filters in one bar with search, a calendar and quick periods. Pies show their 5 largest items and bars 10, with the rest one click away. New sidebar with folder counts, search in closed folders, adjustable width and sorting by dragging. Adds tabs, drill-down, a presentation mode, a metric dictionary, version history, color palettes and named connections, plus a user guide with pictures.",
+  "releaseNotes": "Text panels can now be a section title, a note or a colored callout, with bold, italic, headings, lists and links. Existing text panels keep their look. AI tools know the new styles too.",
   "localizations": {
     "zh-CN": {
       "name": "BITools",

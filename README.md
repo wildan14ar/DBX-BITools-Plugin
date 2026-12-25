@@ -3,7 +3,7 @@
   <h1>BITools</h1>
   <p><strong>Business Intelligence dashboards built inside DBX — powered by your existing connections.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.20.75-blue.svg" alt="version" />
+    <img src="https://img.shields.io/badge/version-0.20.76-blue.svg" alt="version" />
     <img src="https://img.shields.io/badge/license-Apache--2.0-green.svg" alt="license" />
     <img src="https://img.shields.io/badge/DBX-%3E%3D0.6-orange.svg" alt="DBX version" />
     <img src="https://img.shields.io/badge/stack-React%20%7C%20Rust-575fc9.svg" alt="stack" />
@@ -83,7 +83,7 @@ bun run build
 npx @dbx-app/plugin-cli package .
 ```
 
-Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.75-linux-x64.dbxp`.
+Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.76-linux-x64.dbxp`.
 
 To install locally:
 
@@ -229,6 +229,10 @@ Changing a filter re-runs the panels it affects automatically. MCP can drive the
 <img src="docs/images/chart-config.webp" alt="Chart Config beside a dashboard in Edit mode" />
 
 **Items to show:** pie shows the 5 largest items, bar, combo and funnel 10, treemap 20. Pie and treemap join the rest into *Other*, so shares stay right. Hours, dates and other sequences are shown in full. Change it for good under **Items to show** in Chart Config (`limit`, 0 for all; `groupOther`), or just for now with the *Top 5* list in the card header, which appears when something is left out.
+
+<img src="docs/images/text-styles.webp" alt="Text panels as a section title, a note and callouts" />
+
+**Text panels** have a `textStyle`: `section` (the first line is the title), `note` or `callout` (with a `tone`: `info`, `good`, `warning`, `critical`), and a `textSize`. They understand `## heading`, `**bold**`, `*italic*`, lists and `[links](https://…)`; a link copies its address, because DBX does not let plugins open websites. Text panels without a `textStyle` keep their single heading `level`.
 
 ECharts panels share these options where they apply: `colors`, `legend`, `showLabels`, `axisTitleX`, `axisTitleY`, `sort` (`none`/`asc`/`desc`), `limit` and `opacity`. Per-type options: `smooth`/`areaOpacity` (line/area), `labelMode`/`minAngle` (pie/funnel), `barColor`/`lineColor`/`lineSmooth`/`barOpacity` (combo), `symbolSizeRange`/`colorScale`/`trendLine` (scatter), `unit`/`precision`/`showPointer`/`thresholds` (gauge/progress), `gap` (funnel), `breadcrumb`/`roam` (treemap), `positiveColor`/`negativeColor`/`showTotal` (waterfall), `colorRange`/`cellLabels`/`min`/`max` (heatmap), `densityMode` (histogram), and `pageSize`/`showTotals`/`rowHeight` (table). `thresholds` color the range up to each value (0–1). The Inspector shows only the options a chart type supports; the full list per type is in `engine/src/chart-config.json` and is served to agents as `bitools://chart-config`.
 

@@ -1,6 +1,6 @@
 // Shared with the sidecar, which serves it to agents as bitools://chart-config.
 import catalog from "../../engine/src/chart-config.json";
-import { defaultConfig } from "../dashboard";
+import { withDefaults } from "../dashboard";
 import type { ChartType, PanelConfig } from "../types";
 
 const CHART_CONFIG: Record<string, string[]> = catalog.chartConfig;
@@ -15,7 +15,7 @@ export function supportsConfig(type: ChartType, key: keyof PanelConfig): boolean
 export function configForType(type: ChartType, config: PanelConfig): PanelConfig {
   const kept = Object.entries(config).filter(([key]) =>
     catalog.commonConfig.includes(key) || (CHART_CONFIG[type]?.includes(key) && !TYPE_SPECIFIC.has(key)));
-  const next: PanelConfig = { ...defaultConfig(type), ...Object.fromEntries(kept) };
+  const next: PanelConfig = withDefaults(type, Object.fromEntries(kept));
   if (type === "text") next.titlePosition = "none";
   else if (next.titlePosition === "none") next.titlePosition = "top";
   return next;

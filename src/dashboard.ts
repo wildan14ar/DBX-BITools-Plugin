@@ -72,10 +72,17 @@ export function uid(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${sequence.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
+/** Fills in what a config leaves out. A text made before the text styles keeps the look it had. */
+export function withDefaults(chartType: ChartType, config: PanelConfig): PanelConfig {
+  const next = { ...defaultConfig(chartType), ...config };
+  if (chartType === "text" && config.content !== undefined && !config.textStyle) delete next.textStyle;
+  return next;
+}
+
 export function defaultConfig(chartType: ChartType): PanelConfig {
   switch (chartType) {
     case "text":
-      return { content: "New text", level: "p", align: "left", valign: "top", titlePosition: "none" };
+      return { content: "New text", textStyle: "note", align: "left", valign: "top", titlePosition: "none" };
     case "kpi":
       return { column: 0, agg: "sum", padding: 4, titlePosition: "top" };
     case "table":
@@ -265,7 +272,7 @@ function normalizePanel(item: Record<string, unknown>, used: Set<string>, index:
     database: typeof item.database === "string" ? item.database : undefined,
     targetConnection: typeof item.targetConnection === "string" ? item.targetConnection : undefined,
     sql: typeof item.sql === "string" ? item.sql : undefined,
-    config: rawConfig ? { ...defaultConfig(chartType), ...rawConfig } : undefined,
+    config: rawConfig ? withDefaults(chartType, rawConfig) : undefined,
     x: typeof item.x === "number" && Number.isFinite(item.x) ? item.x : 0,
     y: typeof item.y === "number" && Number.isFinite(item.y) ? item.y : index * 4,
     w: typeof item.w === "number" && Number.isFinite(item.w) ? item.w : 6,

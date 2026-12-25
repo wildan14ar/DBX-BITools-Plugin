@@ -108,7 +108,7 @@ pub fn read_resource(args: &Value) -> Value {
             "defaultLimit": catalog["defaultLimit"],
             "limitNote": "limit is how many items a chart shows, picked by largest value; leave it out for defaultLimit of the chart type, set 0 for all. Dates, hours and other sequences are never cut by default. Pie and treemap join the rest into Other, so return every category from SQL instead of using LIMIT; groupOther: false leaves the rest out.",
             "rowsNote": "maxRows (default 1000, at most 5000) is how many rows a query may return. Rows beyond it are missing from every total, so aggregate in SQL instead of loading raw rows.",
-            "textNote": "chartType 'text' renders config.content only; it needs no SQL, connection or database. Use it for dashboard descriptions and instructions."
+            "textNote": "chartType 'text' shows config.content; it needs no SQL, connection or database. textStyle: section (first line is the title, the lines below a short description; puts a heading above a group of charts, w=12 h=1 or 2), note (default) or callout (a tinted box with an icon). tone gives a callout its meaning: info, good, warning or critical. textSize: small, medium or large. Content may use '## heading', '**bold**', '*italic*', '- ' and '1. ' lists and [text](https://...); other Markdown and HTML show as typed. A link copies its address, because DBX does not let plugins open websites. Numbers written in text do not update with the data or the filters, so name the period they belong to. level is the old way to set one heading size and turns formatting off; use textStyle instead."
         }));
     }
     if uri == LAYOUT_URI {
@@ -126,7 +126,7 @@ pub fn read_resource(args: &Value) -> Value {
                 "Do NOT call add_panel in parallel: concurrent writes to ui-storage.json corrupt the file. Call tools sequentially and verify with get_dashboard.",
                 "Every chart reads through a BITools connection, which holds the DBX connection and the database: call bitools_get_settings and pass a name from biConnections as targetConnection. A DBX connection name or a database is refused.",
                 "If none fits, create one with bitools_save_connection (name, dbxConnection = DBX connection name, database). To move a dashboard to another database, change the BITools connection, not the panels.",
-                "Add a text panel as the first row to explain the dashboard: its purpose, data source, refresh cadence and how to read the filters. Use chartType 'text' with config.content, config.level (p/h1..h6), config.align and config.valign. Text panels need no SQL or connection."
+                "Add a text panel as the first row to explain the dashboard: its purpose, data source, refresh cadence and how to read the filters. Use chartType 'text' with config.content and config.textStyle: note for the explanation, section for a title above a group of charts, callout for the one conclusion or warning a reader must not miss. Text panels need no SQL or connection; see textNote in bitools://chart-config."
             ],
             "recipe": [
                 { "row": 0, "panels": "1 full-width text panel (w=12, h=2) with the dashboard explanation" },

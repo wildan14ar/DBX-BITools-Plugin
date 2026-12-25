@@ -273,3 +273,20 @@ export function ExpandIcon() {
     </Icon>
   );
 }
+
+export function InfoIcon() {
+  return (
+    <Icon size={16}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5M12 8h.01" />
+    </Icon>
+  );
+}
+
+export function AlertIcon() {
+  return (
+    <Icon size={16}>
+      <path d="M12 4 2.8 19.5h18.4L12 4ZM12 10v4.5M12 17h.01" />
+    </Icon>
+  );
+}

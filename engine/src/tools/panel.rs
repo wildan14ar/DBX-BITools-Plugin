@@ -1,4 +1,4 @@
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 use crate::core::storage::{find_dashboard_mut, mutate_state, uid};
 use crate::core::util::{arg_i64, optional_str, required_str, tool_text, tool_value};
@@ -12,7 +12,7 @@ pub const CHART_TYPES: &[&str] = &[
 
 pub fn default_config(chart_type: &str) -> Value {
     match chart_type {
-        "text" => json!({ "content": "New text", "level": "p", "align": "left", "valign": "top", "titlePosition": "none" }),
+        "text" => json!({ "content": "New text", "textStyle": "note", "align": "left", "valign": "top", "titlePosition": "none" }),
         "kpi" => json!({ "column": 0, "agg": "sum", "padding": 4, "titlePosition": "top" }),
         "bar" => json!({ "xColumn": 0, "yColumn": 1, "yAgg": "sum", "barOrientation": "vertical", "padding": 4, "titlePosition": "top" }),
         "area" => json!({ "xColumn": 0, "yColumn": 1, "yAgg": "sum", "padding": 4, "titlePosition": "top" }),
@@ -33,6 +33,21 @@ pub fn default_config(chart_type: &str) -> Value {
         "progress" => json!({ "valueColumn": 0, "targetColumn": 1, "max": 100, "padding": 4, "titlePosition": "top" }),
         _ => json!({}),
     }
+}
+
+/// The defaults for a new panel. A text panel with only a heading level keeps the
+/// look from before the text styles.
+pub fn starting_config(chart_type: &str, given: Option<&Map<String, Value>>) -> Map<String, Value> {
+    let mut config = default_config(chart_type).as_object().cloned().unwrap_or_default();
+    if given.is_some_and(|given| given.contains_key("level") && !given.contains_key("textStyle")) { config.remove("textStyle"); }
+    config
+}
+
+/// Names a value that a text panel does not know.
+pub fn check_text(config: &Map<String, Value>) -> Vec<String> {
+    [("textStyle", &["section", "note", "callout"][..]), ("tone", &["info", "good", "warning", "critical"]), ("textSize", &["small", "medium", "large"])].iter()
+        .filter(|(key, allowed)| config.get(*key).is_some_and(|value| !value.as_str().is_some_and(|value| allowed.contains(&value))))
+        .map(|(key, allowed)| format!("config.{key} must be one of {}.", allowed.join(", "))).collect()
 }
 
 pub fn new_panel(chart_type: &str, title: &str, sql: Option<&str>, index: usize, target_connection: &str, config: Value) -> Value {
@@ -61,13 +76,15 @@ pub fn add_panel(args: &Value) -> Value {
     };
     let title = optional_str(args, "title").unwrap_or("New panel").to_string();
     let sql = optional_str(args, "sql").map(str::to_string);
-    let mut config = default_config(&chart_type);
-    if let Some(patch) = args.get("config").and_then(Value::as_object) {
-        let target = config.as_object_mut().expect("config object");
-        for (key, value) in patch { target.insert(key.clone(), value.clone()); }
+    let patch = args.get("config").and_then(Value::as_object);
+    let mut config = starting_config(&chart_type, patch);
+    for (key, value) in patch.into_iter().flatten() { config.insert(key.clone(), value.clone()); }
+    if chart_type == "text" {
+        let problems = check_text(&config);
+        if !problems.is_empty() { return tool_text(&problems.join(" "), true); }
     }
     match mutate_state(|state| {
-        let config = Value::Object(linked_config(state, &dashboard_id, config.as_object().expect("config object"))?);
+        let config = Value::Object(linked_config(state, &dashboard_id, &config)?);
         let target = bi_connection(state, args)?;
         if target.is_none() && chart_type != "text" {
             return Err("Missing targetConnection: the name of a BITools connection. See bitools_get_settings, or create one with bitools_save_connection.".to_string());
@@ -185,6 +202,8 @@ pub fn update_panel(args: &Value) -> Value {
             if !panel.get("config").and_then(Value::as_object).is_some() { panel["config"] = json!({}); }
             let target = panel["config"].as_object_mut().expect("config object");
             for (key, value) in config { target.insert(key.clone(), value.clone()); }
+            let problems = check_text(config);
+            if !problems.is_empty() { return Err(problems.join(" ")); }
         }
         Ok(panel.clone())
     }) {
@@ -313,6 +332,12 @@ mod tests {
         assert_eq!(table["tableMode"], json!("plain"));
         assert_eq!(table["pivotAgg"], json!("sum"));
         assert_eq!(default_config("text")["content"], json!("New text"));
+        let given = |value: Value| starting_config("text", value.as_object()).get("textStyle").cloned();
+        assert_eq!(given(json!({ "content": "a" })), Some(json!("note")));
+        assert_eq!(given(json!({ "level": "h2" })), None);
+        assert_eq!(given(json!({ "level": "h2", "textStyle": "callout" })), Some(json!("note")));
+        assert!(check_text(json!({ "textStyle": "callout", "tone": "good", "textSize": "large" }).as_object().unwrap()).is_empty());
+        assert_eq!(check_text(json!({ "textStyle": "box", "tone": 1 }).as_object().unwrap()).len(), 2);
         assert_eq!(default_config("filter")["filters"], json!([]));
         assert!(default_config("line").get("lineFill").is_some());
         assert!(default_config("bar").get("titlePosition").is_some());
