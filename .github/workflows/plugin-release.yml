@@ -12,7 +12,8 @@ jobs:
     uses: t8y2/dbx/.github/workflows/plugin-release-reusable.yml@plugin-cli-v0.1.11
     with:
       release-tag: ${{ github.event.release.tag_name }}
-      package-command: bun install --frozen-lockfile && bun run build && npx -y @dbx-app/plugin-cli package .
+      # GitHub runners do not come with bun.
+      package-command: npm install --global bun@1.4.2 && bun install --frozen-lockfile && bun run build && npx -y @dbx-app/plugin-cli package .
       package-path: dist/*.dbxp
       metadata-path: dist/*.artifact.json
       plugin-cli-version: 0.1.11

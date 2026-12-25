@@ -76,6 +76,8 @@ Open **http://127.0.0.1:5190** exactly — the dev host rejects requests with a 
 
 ## 📦 Build & Install
 
+Ready-made packages for Linux, Windows and macOS are on the [releases page](https://github.com/wildan14ar/DBX-BITools-Plugin/releases). To build one yourself:
+
 ```bash
 bun run build
 npx @dbx-app/plugin-cli package .
