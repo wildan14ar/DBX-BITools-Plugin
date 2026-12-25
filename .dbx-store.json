@@ -1,13 +1,23 @@
 {
   "name": "BITools",
-  "description": "BI dashboards and charts for DBX using host connections and read-only queries",
+  "description": "BI dashboards inside DBX: 17 chart types, shared filters, tabs and drill-down on the connections you already have. Read-only queries, PNG/PDF export, and tools for AI assistants.",
   "icon": "assets/plugin.svg",
+  "tags": [
+    "bi",
+    "dashboard",
+    "charts",
+    "sql",
+    "mcp",
+    "ai"
+  ],
+  "source": "https://github.com/wildan14ar/DBX-BITools-Plugin",
+  "homepage": "https://wildan14ar.github.io/DBX-BITools-Plugin/",
   "license": "Apache-2.0",
-  "releaseNotes": "Text panels can now be a section title, a note or a colored callout, with bold, italic, headings, lists and links. Existing text panels keep their look. AI tools know the new styles too.",
+  "releaseNotes": "Fixes dashboard filters on macOS before 13.3. Since 0.20.76, text panels can be a section title, a note or a colored callout, with bold, italic, headings, lists and links.",
   "localizations": {
     "zh-CN": {
       "name": "BITools",
-      "description": "BI dashboards and charts for DBX using host connections and read-only queries"
+      "description": "DBX 内的 BI 仪表板：基于现有连接，提供 17 种图表、共享筛选器、标签页和下钻。仅执行只读查询，支持导出 PNG/PDF，并为 AI 助手提供工具。"
     }
   }
 }

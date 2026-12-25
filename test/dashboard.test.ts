@@ -87,9 +87,9 @@ test("keeps filter values scoped per dashboard and fills legacy filter keys", ()
       { id: "d2", title: "Two", panels: [] },
     ],
     activeDashboardId: "d2",
-    filterValues: { d1: { status: "paid" }, d2: { distributor: "Auctus" } },
+    filterValues: { d1: { status: "paid" }, d2: { distributor: "Acme" } },
   });
-  expect(state.filterValues).toEqual({ d1: { status: "paid" }, d2: { distributor: "Auctus" } });
+  expect(state.filterValues).toEqual({ d1: { status: "paid" }, d2: { distributor: "Acme" } });
   expect(state.dashboards[0].panels[0].config.filters?.[0].key).toBe("status");
 });
 

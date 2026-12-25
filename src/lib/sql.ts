@@ -164,7 +164,8 @@ export function applyFilters(
     if (output === sql) output = sql.trim().replace(/;\s*$/, "");
     const parts = selectParts(output);
     const escaped = column.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const reference = new RegExp(`(?<![\\w])${escaped}(?![\\w])`, "i");
+    // No lookbehind: the web view of macOS before 13.3 does not know it.
+    const reference = new RegExp(`(?:^|\\W)${escaped}(?!\\w)`, "i");
     let targets = parts.filter((part) => reference.test(part.references));
     // SELECT * panels and filters declared on this panel can inject unconditionally.
     if (!targets.length) targets = parts.filter((part) => SELECT_STAR.test(part.structure));

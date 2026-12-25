@@ -36,20 +36,20 @@ test("rejects unsafe optional filter columns", () => {
 test("injects filters into panel SQL without manual placeholders", () => {
   const sql = "SELECT distributor, posting_date, sum(x) AS n FROM t GROUP BY distributor ORDER BY n";
   expect(applyFilters(sql, filters, {
-    distributor: "Auctus",
+    distributor: "Acme",
     posting_date_from: "2026-01-01",
     posting_date_to: "2026-01-31",
   })).toBe(
-    "SELECT distributor, posting_date, sum(x) AS n FROM t WHERE distributor = 'Auctus' " +
+    "SELECT distributor, posting_date, sum(x) AS n FROM t WHERE distributor = 'Acme' " +
     "AND posting_date >= '2026-01-01' AND posting_date < '2026-02-01' GROUP BY distributor ORDER BY n"
   );
 });
 
 test("only injects filters for referenced columns and non-empty values", () => {
   expect(applyFilters("SELECT * FROM t", filters, {})).toBe("SELECT * FROM t");
-  expect(applyFilters("SELECT distributor FROM t", filters, { distributor: "Auctus" })).toBe("SELECT distributor FROM t WHERE distributor = 'Auctus'");
-  expect(applyFilters("SELECT * FROM t", filters, { distributor: "Auctus" })).toBe("SELECT * FROM t WHERE distributor = 'Auctus'");
-  expect(applyFilters("SELECT other FROM t", filters, { distributor: "Auctus" })).toBe("SELECT other FROM t");
+  expect(applyFilters("SELECT distributor FROM t", filters, { distributor: "Acme" })).toBe("SELECT distributor FROM t WHERE distributor = 'Acme'");
+  expect(applyFilters("SELECT * FROM t", filters, { distributor: "Acme" })).toBe("SELECT * FROM t WHERE distributor = 'Acme'");
+  expect(applyFilters("SELECT other FROM t", filters, { distributor: "Acme" })).toBe("SELECT other FROM t");
   expect(applyFilters("SELECT status FROM t", [{ key: "status", column: "status; DROP", type: "enum" }], { status: "x" }))
     .toBe("SELECT status FROM t");
 });
@@ -151,4 +151,16 @@ test("text contains treats % and _ literally", () => {
     .toBe("SELECT * FROM t WHERE lower(c) LIKE lower('%50!%!_!!%') ESCAPE '!'");
   expect(applyFilters("SELECT * FROM t", text, { c: "50%" }, [], "clickhouse"))
     .toBe("SELECT * FROM t WHERE lower(c) LIKE lower('%50\\\\%%')");
+});
+
+test("a column is found as a whole name, wherever it stands", () => {
+  const run = (sql: string) => applyFilters(sql, [{ key: "k", column: "city", type: "enum" }], { k: "x" });
+  for (const sql of ["SELECT city FROM t", "SELECT a,city FROM t", "SELECT t.city FROM t", "SELECT upper(city) FROM t"]) expect(run(sql)).toBe(`${sql} WHERE city = 'x'`);
+  for (const sql of ["SELECT city_id FROM t", "SELECT old_city FROM t", "SELECT capacity FROM t"]) expect(run(sql)).toBe(sql);
+});
+
+test("no source file uses a lookbehind, which older macOS cannot load", async () => {
+  for await (const file of new Bun.Glob("src/**/*.{ts,tsx}").scan(".")) {
+    expect(/\(\?<[=!]/.test(await Bun.file(file).text()), file).toBe(false);
+  }
 });
