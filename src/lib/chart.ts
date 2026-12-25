@@ -2,6 +2,7 @@ import { LIGHT_COLORS, paletteColors } from "./chart-colors";
 import type { ChartColors } from "./chart-colors";
 import { showsLabels, showsLegend, supportsConfig } from "./chart-config";
 import { formatNumber, hasFormat } from "./format";
+import { naturalOrder, readsDown } from "./natural-order";
 import { topItems } from "./top-items";
 import type { Aggregation, ChartType, NumberFormat, PanelConfig, QueryResult } from "../types";
 
@@ -56,6 +57,11 @@ const BASE = {
   animationEasingUpdate: "cubicOut",
   title: { show: false },
 };
+/** Height kept free for a legend of one line; longer ones get arrows. */
+const LEGEND_ROOM = 24;
+const legend = (show: boolean) => ({ show, type: "scroll", top: 0, textStyle: { fontSize: 9 } });
+/** Top of the plot; the highest axis label reaches a little above it. */
+const plotTop = (hasLegend: boolean, otherwise = 20) => (hasLegend ? LEGEND_ROOM + 6 : otherwise);
 const num = (value: unknown) => parseFloat(String(value ?? "")) || 0;
 const text = (value: unknown) => String(value ?? "");
 const animation = {
@@ -101,7 +107,7 @@ function lineBarOption(config: PanelConfig, chartType: ChartType, rows: unknown[
   const opacity = config.opacity ?? 1;
   const barStyle = { borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0], opacity };
   const series = seriesIdx != null
-    ? [...new Set(dataRows.map((row) => text(row[seriesIdx])))].sort().map((name) => ({
+    ? naturalOrder(dataRows.map((row) => text(row[seriesIdx]))).map((name) => ({
         name,
         type,
         stack: "total",
@@ -128,10 +134,10 @@ function lineBarOption(config: PanelConfig, chartType: ChartType, rows: unknown[
     ...BASE,
     color: palette(config, colors),
     tooltip: { trigger: "axis" },
-    legend: { show: showsLegend(chartType, config, series.length), top: 0, textStyle: { fontSize: 9 } },
+    legend: legend(showsLegend(chartType, config, series.length)),
     grid: horizontal
-      ? { left: 60, right: 10, top: 6, bottom: 20 }
-      : { left: 30, right: 10, top: 20, bottom: 30 },
+      ? { left: 60, right: 10, top: plotTop(showsLegend(chartType, config, series.length), 6), bottom: 20 }
+      : { left: 30, right: 10, top: plotTop(showsLegend(chartType, config, series.length)), bottom: 30 },
     xAxis: horizontal
       ? axisTitle({ type: "value", axisLabel: { fontSize: 9 } }, config.axisTitleX)
       : axisTitle({ type: "category", data: categories, axisLabel: { fontSize: 9 } }, config.axisTitleX),
@@ -152,8 +158,8 @@ function comboOption(config: PanelConfig, rows: unknown[][], colors: ChartColors
     ...BASE,
     color: [config.barColor || colors.series[0], config.lineColor || colors.series[1]],
     tooltip: { trigger: "axis" },
-    legend: { show: showsLegend("combo", config), top: 0, textStyle: { fontSize: 9 } },
-    grid: { left: 30, right: 30, top: 20, bottom: 30 },
+    legend: legend(showsLegend("combo", config)),
+    grid: { left: 30, right: 30, top: plotTop(showsLegend("combo", config)), bottom: 30 },
     xAxis: axisTitle({ type: "category", data: dataRows.map((row) => text(row[xIdx])), axisLabel: { fontSize: 9 } }, config.axisTitleX),
     yAxis: secondary
       ? [axisTitle({ type: "value", axisLabel: { fontSize: 9 } }, config.axisTitleY), { type: "value", axisLabel: { fontSize: 9 }, splitLine: { show: false } }]
@@ -189,7 +195,7 @@ function scatterOption(config: PanelConfig, rows: unknown[][], colors: ChartColo
   const dataRows = scatterRows(config, rows, yIdx);
   const point = (row: unknown[]) => sizeIdx != null ? [num(row[xIdx]), num(row[yIdx]), Math.abs(num(row[sizeIdx]))] : [num(row[xIdx]), num(row[yIdx])];
   const size = sizeIdx != null ? (value: number[]) => Math.max(minSize, Math.min(maxSize, (value[2] ?? 1) * 2)) : maxSize / 2;
-  const groupNames = colorIdx != null ? [...new Set(dataRows.map((row) => text(row[colorIdx])))].sort() : [];
+  const groupNames = colorIdx != null ? naturalOrder(dataRows.map((row) => text(row[colorIdx]))) : [];
   const series: Array<Record<string, unknown>> = colorIdx != null
     ? groupNames.map((name, i) => ({
         name,
@@ -217,8 +223,8 @@ function scatterOption(config: PanelConfig, rows: unknown[][], colors: ChartColo
     ...BASE,
     color: config.colorScale?.length ? config.colorScale : palette(config, colors),
     tooltip: { trigger: "item" },
-    legend: { show: showsLegend("scatter", config, series.length), top: 0, textStyle: { fontSize: 9 } },
-    grid: { left: 30, right: 10, top: 20, bottom: 30 },
+    legend: legend(showsLegend("scatter", config, series.length)),
+    grid: { left: 30, right: 10, top: plotTop(showsLegend("scatter", config, series.length)), bottom: 30 },
     xAxis: axisTitle({ type: "value", axisLabel: { fontSize: 9 } }, config.axisTitleX),
     yAxis: axisTitle({ type: "value", axisLabel: { fontSize: 9 } }, config.axisTitleY),
     series,
@@ -269,9 +275,9 @@ function funnelOption(config: PanelConfig, rows: unknown[][], colors: ChartColor
     ...BASE,
     color: palette(config, colors),
     tooltip: { trigger: "item" },
-    legend: { show: config.legend ?? false, top: 0, textStyle: { fontSize: 9 } },
+    legend: legend(config.legend ?? false),
     series: [{
-      type: "funnel", left: "5%", width: "65%", top: config.legend ? 24 : 8, bottom: 8, gap: config.gap ?? 0,
+      type: "funnel", left: "5%", width: "65%", top: config.legend ? LEGEND_ROOM : 8, bottom: 8, gap: config.gap ?? 0,
       label: labels(config, formatter, showsLabels("funnel", config)), itemStyle: { borderColor: colors.surface, borderWidth: 1, opacity: config.opacity ?? 1 }, data,
     }],
   };
@@ -352,15 +358,15 @@ function heatmapOption(config: PanelConfig, rows: unknown[][], colors: ChartColo
   const xIdx = config.xColumn ?? 0;
   const yIdx = config.yColumn ?? 1;
   const valueIdx = config.valueColumn ?? 2;
-  const xCats = [...new Set(rows.map((row) => text(row[xIdx])))].sort();
-  const yCats = [...new Set(rows.map((row) => text(row[yIdx])))].sort();
+  const xCats = naturalOrder(rows.map((row) => text(row[xIdx])));
+  const yCats = naturalOrder(rows.map((row) => text(row[yIdx])));
   const values = rows.map((row) => num(row[valueIdx]));
   return {
     ...BASE,
     tooltip: { position: "top" },
     grid: { left: 60, right: 10, top: 6, bottom: 62 },
     xAxis: axisTitle({ type: "category", data: xCats, axisLabel: { fontSize: 9 } }, config.axisTitleX),
-    yAxis: axisTitle({ type: "category", data: yCats, axisLabel: { fontSize: 9 } }, config.axisTitleY),
+    yAxis: axisTitle({ type: "category", data: yCats, inverse: readsDown(yCats), axisLabel: { fontSize: 9 } }, config.axisTitleY),
     visualMap: {
       min: config.min ?? Math.min(...values), max: config.max ?? Math.max(...values), calculable: true,
       orient: "horizontal", left: "center", bottom: 0, itemWidth: 10, itemHeight: 120, textStyle: { fontSize: 8 },
@@ -523,9 +529,10 @@ function chartOption(
         ...BASE,
         color: palette(config, colors),
         tooltip: { trigger: "item" },
-        legend: { show: config.legend ?? false, top: 0, textStyle: { fontSize: 9 } },
+        legend: legend(config.legend ?? false),
         series: [{
           type: "pie",
+          top: config.legend ? LEGEND_ROOM : 0,
           radius,
           minAngle: config.minAngle ?? 0,
           ...animation,

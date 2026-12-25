@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { aggregate, pageSlice, resultColumns, resultRows } from "../../lib/chart";
 import { formatNumber } from "../../lib/format";
+import { naturalOrder } from "../../lib/natural-order";
 import type { PanelConfig, QueryResult } from "../../types";
 import { useCellTooltip } from "./cell-tooltip";
 import EmptyState from "./empty-state";
@@ -16,8 +17,8 @@ export function computePivot(
   agg: string
 ) {
   const rows = resultRows(result);
-  const rowVals = [...new Set(rows.map((r) => text(r[rowIdx])))].sort();
-  const colVals = [...new Set(rows.map((r) => text(r[colIdx])))].sort();
+  const rowVals = naturalOrder(rows.map((r) => text(r[rowIdx])));
+  const colVals = naturalOrder(rows.map((r) => text(r[colIdx])));
   const grid = new Map<string, unknown[]>();
   for (const row of rows) {
     const key = `${text(row[rowIdx])}\u0000${text(row[colIdx])}`;

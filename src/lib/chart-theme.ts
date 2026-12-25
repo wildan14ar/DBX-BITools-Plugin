@@ -64,7 +64,7 @@ export function chartTheme(): Record<string, unknown> {
     line: { symbol: "circle", symbolSize: 6 },
     pie: { label: { color: text, textBorderWidth: 0 } },
     funnel: { label: { color: text, textBorderWidth: 0 } },
-    legend: { textStyle: { color: text } },
+    legend: { textStyle: { color: text }, pageIconColor: text, pageIconInactiveColor: border, pageIconSize: 9, pageTextStyle: { color: muted, fontSize: 9 } },
     visualMap: { textStyle: { color: muted } },
     gauge: { axisLabel: { color: muted }, detail: { color: text } },
     tooltip: { backgroundColor: css(card), borderColor: border, textStyle: { color: text } },

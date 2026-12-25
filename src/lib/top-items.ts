@@ -5,7 +5,7 @@ import type { ChartType, PanelConfig, QueryResult } from "../types";
 const DEFAULTS: Record<string, number> = catalog.defaultLimit;
 /** Months and days in English and Indonesian, in full or shortened. */
 const NAMES = "jan(uary|uari)?|feb(ruary|ruari)?|mar(ch|et)?|apr(il)?|may|mei|june?|juni|july?|juli|aug(ust)?|ag(u|s|t|ustus)|sept?(ember)?|o[ck]t(ober)?|nov(ember)?|de[cs]|december|desember|mon(day)?|tue(s|sday)?|wed(nesday)?|thu(rs|rsday)?|fri(day)?|sat(urday)?|sun(day)?|sen(in)?|sel(asa)?|rabu?|kam(is)?|jum(at|'at)?|sab(tu)?|min(ggu)?";
-const MONTH_OR_DAY = new RegExp(`^(${NAMES})\\.?([ '-]*\\d{2,4})?$`, "i");
+export const MONTH_OR_DAY = new RegExp(`^(${NAMES})\\.?([ '-]*\\d{2,4})?$`, "i");
 const DATE_OR_TIME = /^(\d{4}[-/]?(\d{1,2}|q[1-4]|w\d{1,2})([-/ t].*)?|\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{1,2}[:.]\d{2}(:\d{2})?|q[1-4]([ -]\d{4})?|w(eek)? ?\d{1,2})$/i;
 
 const text = (value: unknown) => String(value ?? "");
