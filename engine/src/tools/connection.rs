@@ -71,6 +71,42 @@ pub fn save_connection(args: &Value) -> Value {
     }
 }
 
+/// Removes a connection. Panels that use it have to move to another one first,
+/// because the sidecar cannot see which DBX connection they would fall back to.
+fn remove(state: &mut Value, args: &Value) -> Result<Value, String> {
+    let name = required_str(args, "name")?;
+    let items = state.get("biConnections").and_then(Value::as_array).cloned().unwrap_or_default();
+    let Some(index) = items.iter().position(|item| is_named(item, "name", name)) else {
+        return Err(format!("BITools connection not found: {name}"));
+    };
+    let next = match optional_str(args, "replaceWith") {
+        Some(other) => Some(items.iter().enumerate().find(|(at, item)| *at != index && is_named(item, "name", other))
+            .and_then(|(_, item)| item["name"].as_str()).ok_or_else(|| format!("BITools connection to use instead not found: {other}"))?),
+        None => None,
+    };
+    let (mut moved, mut users) = (0, Vec::new());
+    for dashboard in dashboards_mut(state).iter_mut() {
+        let title = dashboard["title"].as_str().unwrap_or("Untitled").to_string();
+        for panel in dashboard.get_mut("panels").and_then(Value::as_array_mut).into_iter().flatten().filter(|panel| is_named(panel, "targetConnection", name)) {
+            moved += 1;
+            if !users.contains(&title) { users.push(title.clone()); }
+            if let Some(next) = next { panel["targetConnection"] = json!(next); }
+        }
+    }
+    if moved > 0 && next.is_none() {
+        return Err(format!("{moved} panels use {name}, on: {}. Pass replaceWith with another BITools connection to move them, after the user agreed.", users.join(", ")));
+    }
+    state["biConnections"].as_array_mut().expect("connections array found").remove(index);
+    Ok(json!({ "deleted": name, "movedPanels": moved, "replacedWith": next }))
+}
+
+pub fn delete_connection(args: &Value) -> Value {
+    match mutate_state(|state| remove(state, args)) {
+        Ok(value) => tool_value(&value),
+        Err(error) => tool_text(&error, true),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -99,6 +135,19 @@ mod tests {
         save(&mut state, &json!({ "name": "Sales", "newName": "Revenue" })).unwrap();
         assert_eq!(state["biConnections"][0]["name"], json!("Revenue"));
         assert_eq!(state["dashboards"][0]["panels"], json!([{ "targetConnection": "Revenue" }, { "targetConnection": "Main" }]));
+    }
+
+    #[test]
+    fn a_connection_in_use_needs_a_replacement() {
+        let mut state = state();
+        state["biConnections"].as_array_mut().unwrap().push(json!({ "id": "n", "name": "New" }));
+        assert!(remove(&mut state, &json!({ "name": "sales" })).unwrap_err().contains("1 panels"));
+        assert!(remove(&mut state, &json!({ "name": "Sales", "replaceWith": "sales" })).is_err());
+        assert!(remove(&mut state, &json!({ "name": "Gone" })).is_err());
+        assert_eq!(state["biConnections"].as_array().unwrap().len(), 2);
+        assert_eq!(remove(&mut state, &json!({ "name": "Sales", "replaceWith": "new" })).unwrap()["movedPanels"], json!(1));
+        assert_eq!(state["dashboards"][0]["panels"], json!([{ "targetConnection": "New" }, { "targetConnection": "Main" }]));
+        assert_eq!(state["biConnections"], json!([{ "id": "n", "name": "New" }]));
     }
 
     #[test]

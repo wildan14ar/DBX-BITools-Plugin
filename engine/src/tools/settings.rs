@@ -1,7 +1,8 @@
 use serde_json::{json, Value};
 
-use crate::core::storage::{find_dashboard_mut, mutate_state, read_raw};
+use crate::core::storage::{dashboards_mut, find_dashboard_mut, folders, mutate_state, read_raw};
 use crate::core::util::{arg_i64, optional_str, required_str, tool_text, tool_value};
+use crate::tools::check::check_filter_value;
 
 /// The choices in the workbench refresh menu.
 pub const REFRESH_INTERVALS: [i64; 8] = [0, 5_000, 10_000, 30_000, 60_000, 300_000, 900_000, 3_600_000];
@@ -44,6 +45,7 @@ fn target_dashboard(args: &Value, state: &mut Value) -> Result<String, String> {
     if target.is_empty() {
         return Err("Set an active dashboard or pass dashboardId.".to_string());
     }
+    if find_dashboard_mut(state, &target).is_none() { return Err(format!("Dashboard not found: {target}")); }
     Ok(target)
 }
 
@@ -53,13 +55,15 @@ pub fn set_filter_value(args: &Value) -> Value {
         Ok(_) => return tool_text("Key is too long.", true),
         Err(e) => return tool_text(&e, true),
     };
-    let value = match required_str(args, "value") {
-        Ok(value) if value.len() <= 500 => value.to_string(),
-        Ok(_) => return tool_text("Value is too long.", true),
-        Err(e) => return tool_text(&e, true),
+    // An empty text clears the filter.
+    let value = match args.get("value").and_then(Value::as_str) {
+        Some(value) if value.len() <= 500 => value.trim().to_string(),
+        Some(_) => return tool_text("Value is too long.", true),
+        None => return tool_text("Missing argument: value", true),
     };
     match mutate_state(|state| {
         let dashboard = target_dashboard(args, state)?;
+        check_filter_value(find_dashboard_mut(state, &dashboard).expect("dashboard found"), &key, &value)?;
         if !state["filterValues"].get(dashboard.as_str()).and_then(Value::as_object).is_some() {
             state["filterValues"][dashboard.as_str()] = json!({});
         }
@@ -85,6 +89,9 @@ pub fn set_filter_values(args: &Value) -> Value {
     }
     match mutate_state(|state| {
         let dashboard = target_dashboard(args, state)?;
+        let target = find_dashboard_mut(state, &dashboard).expect("dashboard found");
+        let problems: Vec<String> = values.iter().filter_map(|(key, value)| check_filter_value(target, key, value.as_str().unwrap_or("")).err()).collect();
+        if !problems.is_empty() { return Err(format!("Nothing was saved. {}", problems.join(" "))); }
         if !state["filterValues"].get(dashboard.as_str()).and_then(Value::as_object).is_some() {
             state["filterValues"][dashboard.as_str()] = json!({});
         }
@@ -108,7 +115,25 @@ pub fn clear_filters(args: &Value) -> Value {
     }
 }
 
+/// Without an interval of its own, a dashboard follows the general one.
+fn follow_general(state: &mut Value, id: Option<&str>) -> usize {
+    dashboards_mut(state).iter_mut().filter(|dashboard| id.is_none_or(|id| dashboard["id"] == json!(id)))
+        .filter_map(|dashboard| dashboard.as_object_mut().and_then(|dashboard| dashboard.remove("refreshIntervalMs"))).count()
+}
+
 pub fn set_refresh_interval(args: &Value) -> Value {
+    if args.get("useGeneral").and_then(Value::as_bool) == Some(true) {
+        if args.get("intervalMs").is_some_and(|value| !value.is_null()) { return tool_text("Pass intervalMs or useGeneral, not both.", true); }
+        return match mutate_state(|state| {
+            let id = optional_str(args, "dashboardId");
+            if let Some(id) = id { if find_dashboard_mut(state, id).is_none() { return Err(format!("Dashboard not found: {id}")); } }
+            let changed = follow_general(state, id);
+            Ok(json!({ "changedDashboards": changed, "refreshIntervalMs": state["refreshIntervalMs"] }))
+        }) {
+            Ok(value) => tool_value(&value),
+            Err(error) => tool_text(&error, true),
+        };
+    }
     let interval = match arg_i64(args, "intervalMs", 0, 3_600_000) {
         Ok(value) => value,
         Err(e) => return tool_text(&e, true),
@@ -136,6 +161,14 @@ mod tests {
     use super::*;
 
     #[test]
+    fn dashboards_can_follow_the_general_interval_again() {
+        let mut state = json!({ "dashboards": [{ "id": "a", "refreshIntervalMs": 0 }, { "id": "b", "refreshIntervalMs": 5000 }, { "id": "c" }] });
+        assert_eq!(follow_general(&mut state, Some("a")), 1);
+        assert_eq!(state["dashboards"], json!([{ "id": "a" }, { "id": "b", "refreshIntervalMs": 5000 }, { "id": "c" }]));
+        assert_eq!(follow_general(&mut state, None), 1);
+    }
+
+    #[test]
     fn legacy_filter_values_move_into_the_active_dashboard() {
         let mut state = json!({ "activeDashboardId": "d1", "filterValues": { "status": "paid" } });
         assert_eq!(nested_filters(&mut state), "d1");
@@ -150,6 +183,7 @@ pub fn set_folder_collapsed(args: &Value) -> Value {
         None => return tool_text("Missing or invalid argument: collapsed", true),
     };
     match mutate_state(|state| {
+        if !folders(state).iter().any(|folder| folder["id"] == json!(id)) { return Err(format!("Folder not found: {id}")); }
         let mut ids: Vec<String> = state
             .get("collapsedFolderIds")
             .and_then(Value::as_array)

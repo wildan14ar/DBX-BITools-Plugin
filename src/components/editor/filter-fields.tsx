@@ -27,7 +27,7 @@ function FilterEditor({ filter, others, data, onChange }: {
 }) {
   const key = filterKey(filter);
   const [fixed, setFixed] = useState(!!filter.options?.length);
-  const named = { ...filter, key: key || "value" };
+  const named = { ...filter, key: key || "value", required: false };
   const column = filter.column || key;
   const found = filterOptions({ ...filter, options: undefined, dependsOn: undefined }, [], {}, data.columns, data.rows);
 
@@ -66,6 +66,21 @@ function FilterEditor({ filter, others, data, onChange }: {
           )}
         </Field>
       )}
+      {isList(filter.type) && !fixed && (data.columns.length > 1 || filter.labelColumn) && (
+        <Field label="Show as">
+          <select aria-label="Show as" value={filter.labelColumn ?? ""} onChange={(event) => onChange({ labelColumn: event.target.value || undefined })}>
+            <option value="">The value itself</option>
+            {data.columns.filter((name) => name !== resultColumnName(column)).map((name) => <option key={name} value={name}>{name}</option>)}
+            {filter.labelColumn && !data.columns.includes(filter.labelColumn) && <option value={filter.labelColumn}>{filter.labelColumn}{data.columns.length ? " (not found)" : ""}</option>}
+          </select>
+          <p className="bi-hint">Shows a name in the list, while the charts are filtered by {resultColumnName(column) || "the value"}.</p>
+        </Field>
+      )}
+      <Field label="Choice">
+        <Segmented value={filter.required ? "required" : "optional"} options={[{ value: "optional", label: "Optional" }, { value: "required", label: "Required" }]}
+          onChange={(choice) => onChange({ required: choice === "required" || undefined })} />
+        {filter.required && <p className="bi-hint">For a detail page. Charts wait until something is chosen, and the title names it. In Edit mode they also run without a choice.</p>}
+      </Field>
       <Field label="Default">
         <FilterPicker field="Default" emptyText={isList(filter.type) ? "All" : "None"} filter={named} filters={[]} values={defaultValues(named)} data={data}
           onChange={(patch) => onChange({ defaultValue: toDefault(named, { ...defaultValues(named), ...patch }) })} />

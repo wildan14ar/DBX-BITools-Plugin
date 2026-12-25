@@ -76,6 +76,21 @@ export function dashboardFilters(panels: Panel[]): PanelFilterDef[] {
   return [...found.values()];
 }
 
+/** What to show for each value of a filter with a `labelColumn`. */
+export function valueLabels(filter: PanelFilterDef, columns: string[], rows: unknown[][]): Record<string, string> {
+  const labels: Record<string, string> = {};
+  if (!filter.labelColumn || filter.options?.length) return labels;
+  const value = columns.indexOf(resultColumnName(filter.column || filterKey(filter)));
+  const label = columns.indexOf(resultColumnName(filter.labelColumn));
+  if (value < 0 || label < 0) return labels;
+  for (const row of rows) {
+    const key = String(row[value] ?? "");
+    const text = String(row[label] ?? "").trim();
+    if (key && text) labels[key] ??= text;
+  }
+  return labels;
+}
+
 /** Filters that depend on `key`, directly or through another filter. */
 export function dependentFilters(filters: PanelFilterDef[], key: string): PanelFilterDef[] {
   const found: PanelFilterDef[] = [];

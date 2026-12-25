@@ -3,13 +3,12 @@ use serde_json::{json, Map, Value};
 
 use crate::core::storage::{dashboards, dashboards_mut, folders, mutate_state, read_raw, uid};
 use crate::core::util::{optional_str, required_str, tool_text, tool_value};
-use crate::tools::mcp::chart_catalog;
+use crate::tools::check::{check_config, check_sql};
 use crate::tools::metric::metric_id;
-use crate::tools::panel::{bi_connection, check_text, new_panel, starting_config, CHART_TYPES};
+use crate::tools::panel::{bi_connection, new_panel, starting_config, CHART_TYPES};
 use crate::tools::settings::REFRESH_INTERVALS;
 
 const MAX_PANELS: usize = 100;
-const FILTER_TYPES: [&str; 5] = ["enum", "multi_enum", "date_range", "number_range", "text_contains"];
 
 type Box4 = (i64, i64, i64, i64);
 
@@ -33,40 +32,6 @@ fn free_place(placed: &[Box4], w: i64, h: i64) -> Box4 {
         .find(|spot| !placed.iter().any(|other| overlaps(*spot, *other))).expect("there is always room below")
 }
 
-fn reads_only(sql: &str) -> bool {
-    let mut rest = sql.trim_start();
-    loop {
-        if let Some(comment) = rest.strip_prefix("--") { rest = comment.split_once('\n').map(|(_, next)| next).unwrap_or("").trim_start(); }
-        else if let Some(comment) = rest.strip_prefix("/*") { rest = comment.split_once("*/").map(|(_, next)| next).unwrap_or("").trim_start(); }
-        else { break; }
-    }
-    let word: String = rest.trim_start_matches('(').trim_start().chars().take_while(char::is_ascii_alphabetic).collect();
-    ["SELECT", "WITH"].contains(&word.to_uppercase().as_str())
-}
-
-fn is_date(text: &str) -> bool {
-    let bytes = text.as_bytes();
-    bytes.len() == 10 && bytes.iter().enumerate().all(|(i, b)| if i == 4 || i == 7 { *b == b'-' } else { b.is_ascii_digit() })
-}
-
-fn check_filters(filters: &Value, presets: &Value, problems: &mut Vec<String>) {
-    let Some(items) = filters.as_array() else { problems.push("config.filters must be a list.".into()); return };
-    for (index, filter) in items.iter().enumerate() {
-        let name = format!("config.filters[{index}]");
-        let kind = filter.get("type").and_then(Value::as_str).unwrap_or("");
-        if !FILTER_TYPES.contains(&kind) { problems.push(format!("{name}.type must be one of {}.", FILTER_TYPES.join(", "))); }
-        if optional_str(filter, "column").is_none() { problems.push(format!("{name}.column is missing: the SQL column it filters.")); }
-        let default = optional_str(filter, "defaultValue").unwrap_or("");
-        if kind == "date_range" && !default.is_empty() {
-            let valid = match default.strip_prefix('@') {
-                Some(preset) => presets.as_array().is_some_and(|known| known.contains(&json!(preset))),
-                None => { let sides: Vec<&str> = default.split("..").map(str::trim).collect(); sides.len() <= 2 && sides.iter().all(|side| side.is_empty() || is_date(side)) }
-            };
-            if !valid { problems.push(format!("{name}.defaultValue must be a period such as @this_month, or YYYY-MM-DD..YYYY-MM-DD.")); }
-        }
-    }
-}
-
 fn new_tabs(titles: &[Value]) -> Vec<Value> {
     titles.iter().filter_map(Value::as_str).map(str::trim).filter(|title| !title.is_empty())
         .map(|title| json!({ "id": uid("tab"), "title": title })).collect()
@@ -83,6 +48,13 @@ pub fn dashboard_tabs(dashboard: &Value) -> &[Value] {
     dashboard.get("tabs").and_then(Value::as_array).map(Vec::as_slice).unwrap_or(&[])
 }
 
+/// The keys of the filters that a dashboard's panels declare.
+fn filter_keys(dashboard: &Value) -> Vec<&str> {
+    dashboard["panels"].as_array().into_iter().flatten()
+        .filter_map(|panel| panel.pointer("/config/filters").and_then(Value::as_array)).flatten()
+        .filter_map(|filter| optional_str(filter, "key").or(optional_str(filter, "column"))).collect()
+}
+
 /// Accepts tab titles and metric names, and turns them into the ids that are stored.
 fn resolve_links(config: &mut Map<String, Value>, state: &Value, tabs: &[Value], problems: &mut Vec<String>) {
     if let Some(wanted) = config.get("metric").and_then(Value::as_str).map(str::to_string) {
@@ -91,7 +63,7 @@ fn resolve_links(config: &mut Map<String, Value>, state: &Value, tabs: &[Value],
             None => problems.push(format!("There is no metric named {wanted}. See bitools_list_metrics.")),
         }
     }
-    let Some(drill) = config.get("drill").cloned() else { return };
+    let Some(drill) = config.get("drill").filter(|drill| !drill.is_null()).cloned() else { return };
     let mut link = Map::new();
     let target = optional_str(&drill, "dashboardId");
     let other = target.and_then(|id| dashboards(state).iter().find(|item| item["id"] == json!(id)));
@@ -107,6 +79,21 @@ fn resolve_links(config: &mut Map<String, Value>, state: &Value, tabs: &[Value],
         None if target.is_none() => problems.push("config.drill needs a dashboardId, a tab, or both.".into()),
         None => {}
     }
+    if let Some(params) = drill.get("params").filter(|value| !value.is_null()) {
+        match params.as_object().filter(|params| params.values().all(|column| column.as_str().is_some_and(|name| !name.is_empty()))) {
+            Some(params) => {
+                // The filters of the dashboard being built are not known here.
+                if let Some(other) = other {
+                    let known = filter_keys(other);
+                    for key in params.keys().filter(|key| !known.contains(&key.as_str())) {
+                        problems.push(format!("config.drill.params: that dashboard has no filter with the key {key}; it has: {}.", if known.is_empty() { "none".to_string() } else { known.join(", ") }));
+                    }
+                }
+                if !params.is_empty() { link.insert("params".into(), json!(params)); }
+            }
+            None => problems.push("config.drill.params must be { filterKey: \"result column name\" }.".into()),
+        }
+    }
     config.insert("drill".into(), Value::Object(link));
 }
 
@@ -114,8 +101,6 @@ fn resolve_links(config: &mut Map<String, Value>, state: &Value, tabs: &[Value],
 pub fn linked_config(state: &Value, dashboard_id: &str, config: &Map<String, Value>) -> Result<Map<String, Value>, String> {
     let tabs = dashboards(state).iter().find(|item| item["id"] == json!(dashboard_id)).map(dashboard_tabs).unwrap_or(&[]);
     let (mut config, mut problems) = (config.clone(), Vec::new());
-    // null switches a link off.
-    if config.get("drill").is_some_and(Value::is_null) { return Ok(config); }
     resolve_links(&mut config, state, tabs, &mut problems);
     if problems.is_empty() { Ok(config) } else { Err(problems.join(" ")) }
 }
@@ -142,7 +127,6 @@ fn plan(state: &Value, args: &Value) -> Result<Value, Vec<String>> {
 
     let items = args.get("panels").and_then(Value::as_array).cloned().unwrap_or_default();
     if items.is_empty() || items.len() > MAX_PANELS { errors.push(format!("panels must hold 1 to {MAX_PANELS} panels.")); }
-    let catalog = chart_catalog();
     let shared = optional_str(args, "targetConnection");
     let mut placed: Vec<(String, Box4, String)> = Vec::new();
     let mut panels: Vec<Value> = Vec::new();
@@ -167,7 +151,7 @@ fn plan(state: &Value, args: &Value) -> Result<Value, Vec<String>> {
                 Err(error) => problems.push(error),
             }
             match sql {
-                Some(sql) if !reads_only(sql) => problems.push("sql must be a read-only query that starts with SELECT or WITH.".into()),
+                Some(sql) => problems.extend(check_sql(sql).err()),
                 // A filter with fixed options, a date or a text needs no query of its own.
                 None if chart_type != "filter" => problems.push("sql is missing.".into()),
                 _ => {}
@@ -176,27 +160,16 @@ fn plan(state: &Value, args: &Value) -> Result<Value, Vec<String>> {
 
         let mut config = starting_config(chart_type, item.get("config").and_then(Value::as_object));
         if let Some(given) = item.get("config").filter(|value| !value.is_null()) {
-            let known = |key: &str| [&catalog["commonConfig"], &catalog["chartConfig"][chart_type]].iter()
-                .any(|keys| keys.as_array().is_some_and(|keys| keys.contains(&json!(key))));
             match given.as_object() {
-                Some(given) => for (key, value) in given {
-                    if !known(key) { problems.push(format!("config.{key} does not exist for {chart_type}. See bitools://chart-config.")); }
-                    let index_key = key.ends_with("Column") || ["column", "pivotRowCol", "pivotColCol", "pivotValueCol"].contains(&key.as_str());
-                    if index_key && value.as_i64().is_none_or(|number| number < -1) {
-                        problems.push(format!("config.{key} must be a zero-based column number, not a name."));
-                    }
-                    config.insert(key.clone(), value.clone());
-                },
+                Some(given) => {
+                    problems.extend(check_config(chart_type, given, None));
+                    for (key, value) in given.iter().filter(|(_, value)| !value.is_null()) { config.insert(key.clone(), value.clone()); }
+                }
                 None => problems.push("config must be an object.".into()),
             }
         }
-        if chart_type == "text" { problems.extend(check_text(&config)); }
-        if let Some(filters) = config.get("filters") { check_filters(filters, &catalog["datePresets"], &mut problems); }
         if chart_type == "filter" && config.get("filters").and_then(Value::as_array).is_none_or(Vec::is_empty) {
             problems.push("a filter panel needs config.filters.".into());
-        }
-        if config.get("maxRows").is_some_and(|rows| !rows.as_i64().is_some_and(|rows| (1..=5000).contains(&rows))) {
-            problems.push("config.maxRows must be 1 to 5000.".into());
         }
         resolve_links(&mut config, state, &tabs, &mut problems);
 
@@ -279,6 +252,7 @@ pub fn build_dashboard(args: &Value) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::tools::check::check_filters;
 
     fn state() -> Value {
         json!({ "folders": [], "biConnections": [{ "name": "Gold" }], "metrics": [{ "id": "m1", "name": "Net sales" }],
@@ -338,12 +312,27 @@ mod tests {
     }
 
     #[test]
+    fn a_click_can_name_the_column_for_a_filter() {
+        let mut state = state();
+        state["dashboards"].as_array_mut().unwrap().push(json!({ "id": "user", "panels": [{ "config": { "filters": [{ "key": "user_id", "column": "u.user_id" }] } }] }));
+        let link = |drill: Value| linked_config(&state, "old", json!({ "drill": drill }).as_object().unwrap()).map(Value::Object);
+        let drill = json!({ "dashboardId": "user", "params": { "user_id": "id" } });
+        assert_eq!(link(drill.clone()), Ok(json!({ "drill": drill })));
+        assert!(link(json!({ "dashboardId": "user", "params": { "id": "id" } })).unwrap_err().contains("it has: user_id"));
+        assert!(link(json!({ "dashboardId": "user", "params": { "user_id": 0 } })).unwrap_err().contains("result column name"));
+    }
+
+    #[test]
     fn presets_and_dates_are_valid_defaults() {
-        let presets = chart_catalog()["datePresets"].clone();
         for (value, valid) in [("@last_month", true), ("2025-01-01..2025-01-31", true), ("..2025-01-31", true), ("last_month", false), ("@nope", false)] {
             let mut problems = Vec::new();
-            check_filters(&json!([{ "column": "d", "type": "date_range", "defaultValue": value }]), &presets, &mut problems);
+            check_filters(&json!([{ "column": "d", "type": "date_range", "defaultValue": value }]), &mut problems);
             assert_eq!(problems.is_empty(), valid, "{value}");
         }
+        let mut problems = Vec::new();
+        check_filters(&json!([{ "column": "id", "type": "enum", "required": true, "labelColumn": "name" }]), &mut problems);
+        assert!(problems.is_empty());
+        check_filters(&json!([{ "column": "id", "type": "enum", "required": "yes", "labelColumn": 1 }]), &mut problems);
+        assert_eq!(problems.len(), 2);
     }
 }

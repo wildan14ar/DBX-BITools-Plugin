@@ -726,7 +726,7 @@ function ConfigFields({
       {supports("columnFormats") && <ColumnFormatsField value={config.columnFormats} columns={columns} onChange={(columnFormats) => patchConfig({ columnFormats })} />}
       {supports("colorRules") && config.tableMode !== "pivot" && <ColorRulesField value={config.colorRules} columns={columns} onChange={(colorRules) => patchConfig({ colorRules })} />}
       {supports("drill") && config.tableMode !== "pivot" && (
-        <DrillField value={config.drill} dashboard={dashboard} dashboards={dashboards} onChange={(drill) => patchConfig({ drill })} />
+        <DrillField panel={panel} columns={columns} dashboard={dashboard} dashboards={dashboards} onChange={(drill) => patchConfig({ drill })} />
       )}
       {supports("clickFilter") && !config.drill && config.tableMode !== "pivot" && (
         <ClickFilterField

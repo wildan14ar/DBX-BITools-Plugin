@@ -40,6 +40,7 @@ fn add(runs: &mut Map<String, Value>, reported: &[Value]) {
         for key in ["at", "error", "rows", "columns", "truncated", "elapsedMs"] {
             if let Some(value) = run.get(key).filter(|value| !value.is_null()) { kept[key] = value.clone(); }
         }
+        if let Some(value) = run.get("waitingFor").filter(|value| value.is_string()) { kept["waitingFor"] = value.clone(); }
         runs.insert(format!("{dashboard}/{panel}"), kept);
     }
     if runs.len() > MAX_RUNS {
@@ -81,6 +82,11 @@ fn describe(panel: &Value, run: Option<&Value>) -> Value {
     };
     if run["asked"] != json!(fingerprint(text(panel, "sql"), text(panel, "targetConnection"))) {
         status["state"] = json!("changed_since_last_run");
+        return status;
+    }
+    if let Some(filter) = run.get("waitingFor") {
+        status["state"] = json!("waiting_for_filter");
+        status["waitingFor"] = filter.clone();
         return status;
     }
     status["state"] = json!(if run.get("error").is_some() { "error" } else if run["rows"] == json!(0) { "empty" } else { "ok" });
@@ -135,6 +141,9 @@ mod tests {
         assert_eq!(changed["summary"], json!({ "changed_since_last_run": 1 }));
         add(&mut runs, &[json!({ "dashboardId": "d1", "panelId": "p1", "sql": "SELECT 1", "connection": "Gold", "at": 6, "error": "no such column" })]);
         assert_eq!(summarize(&dashboard("SELECT 1"), Some("p1"), &runs)["panels"][0]["state"], json!("error"));
+        add(&mut runs, &[json!({ "dashboardId": "d1", "panelId": "p1", "sql": "SELECT 1", "connection": "Gold", "at": 7, "waitingFor": "User" })]);
+        let waiting = summarize(&dashboard("SELECT 1"), Some("p1"), &runs);
+        assert_eq!((&waiting["panels"][0]["state"], &waiting["panels"][0]["waitingFor"]), (&json!("waiting_for_filter"), &json!("User")));
     }
 
     #[test]

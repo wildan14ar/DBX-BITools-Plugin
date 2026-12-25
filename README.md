@@ -3,7 +3,7 @@
   <h1>BITools</h1>
   <p><strong>Business Intelligence dashboards built inside DBX — powered by your existing connections.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.20.77-blue.svg" alt="version" />
+    <img src="https://img.shields.io/badge/version-0.20.78-blue.svg" alt="version" />
     <img src="https://img.shields.io/badge/license-Apache--2.0-green.svg" alt="license" />
     <img src="https://img.shields.io/badge/DBX-%3E%3D0.6-orange.svg" alt="DBX version" />
     <img src="https://img.shields.io/badge/stack-React%20%7C%20Rust-575fc9.svg" alt="stack" />
@@ -49,7 +49,7 @@ BITools is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds 
 - 📅 **Relative dates**: *This month*, *Last 7 days* and more, in the filter or as its default.
 - 🗂️ **Tabs** within a dashboard, **drill-down** to a tab or another dashboard, and a **presentation mode** that moves through dashboards.
 - 📖 **Metric dictionary**: agreed definitions, shown on charts and read by AI tools.
-- 🤖 **39 MCP tools** for dashboards, panels, metrics, history, folders and settings via a Rust sidecar.
+- 🤖 **42 MCP tools** for dashboards, panels, metrics, history, folders and settings via a Rust sidecar.
 
 ## 🧰 Stack
 
@@ -83,7 +83,7 @@ bun run build
 npx @dbx-app/plugin-cli package .
 ```
 
-Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.77-linux-x64.dbxp`.
+Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.78-linux-x64.dbxp`.
 
 To install locally:
 
@@ -129,15 +129,17 @@ State lives in `host.storage` under key `dashboard`, at `plugin-data/io.github.w
 | Access | Tools |
 | --- | --- |
 | Read-only | `bitools_ping`, `bitools_connection_info`, `bitools_list_dashboards`, `bitools_get_dashboard`, `bitools_export_dashboard`, `bitools_get_panel_status`, `bitools_list_versions`, `bitools_list_metrics`, `bitools_list_folders`, `bitools_get_settings`, `bitools_list_resources`, `bitools_read_resource`, `bitools_list_prompts`, `bitools_get_prompt` |
-| Needs approval | `bitools_build_dashboard`, `bitools_duplicate_dashboard`, `bitools_duplicate_panel`, `bitools_set_tabs`, `bitools_restore_version`, `bitools_save_metric`, `bitools_delete_metric`, `bitools_create_dashboard`, `bitools_rename_dashboard`, `bitools_delete_dashboard`, `bitools_add_panel`, `bitools_update_panel`, `bitools_delete_panel`, `bitools_set_panel_layout`, `bitools_reorder_panels`, `bitools_create_folder`, `bitools_rename_folder`, `bitools_delete_folder`, `bitools_move_dashboard`, `bitools_save_connection`, `bitools_set_filter_value`, `bitools_set_filter_values`, `bitools_clear_filters`, `bitools_set_refresh_interval`, `bitools_set_folder_collapsed` |
+| Needs approval | `bitools_build_dashboard`, `bitools_export_workspace`, `bitools_duplicate_dashboard`, `bitools_duplicate_panel`, `bitools_set_tabs`, `bitools_restore_version`, `bitools_save_metric`, `bitools_delete_metric`, `bitools_create_dashboard`, `bitools_rename_dashboard`, `bitools_delete_dashboard`, `bitools_add_panel`, `bitools_update_panel`, `bitools_delete_panel`, `bitools_set_panel_layout`, `bitools_reorder_panels`, `bitools_create_folder`, `bitools_rename_folder`, `bitools_delete_folder`, `bitools_move_dashboard`, `bitools_move_folder`, `bitools_save_connection`, `bitools_delete_connection`, `bitools_set_filter_value`, `bitools_set_filter_values`, `bitools_clear_filters`, `bitools_set_refresh_interval`, `bitools_set_folder_collapsed` |
 
 Enable **Plugin Center → Installed → Built-in AI tools**, create and open a **BITools** connection, attach it to the conversation, and enable the plugin toolset in **Settings → MCP → Capabilities**.
 
-**Building in one call:** `bitools_build_dashboard` creates a dashboard with all its panels, tabs, filters and links. It checks everything first; with any problem it saves nothing and lists them all. `validateOnly` only checks.
+**Building in one call:** `bitools_build_dashboard` creates a dashboard with all its panels, tabs, filters and links. It checks everything first; with any problem it saves nothing and lists them all. `validateOnly` only checks. Adding or changing a single panel and setting filter values are checked in the same way: unknown options, wrong values, column names instead of numbers and SQL that does not read are refused with what is allowed.
+
+**Backup:** `bitools_export_workspace` writes everything to a file in `exports/` in the plugin data folder. Importing stays in the workbench, because it can replace the workspace and needs you to match the connections.
 
 **Seeing the result:** the sidecar cannot query DBX, so the workbench reports how each panel's last run went (error, row count, column names, cut off or not; never the rows) and `bitools_get_panel_status` reads it. The dashboard has to be open in BITools. Panels an AI tool just wrote are loaded even when they are off screen. The reports are in `panel-status.json` in the plugin data folder.
 
-Agents should read `bitools://layout-guide` before building a dashboard: it defines the 12-column grid, a practical panel recipe, and the requirement to call `add_panel` sequentially. The first row should be a `text` panel describing the dashboard's purpose, data source, refresh cadence and filters — text panels need no SQL or connection. Full context is also available through the `layout-guide` prompt, and chart-specific keys through `bitools://chart-config`.
+Agents should read `bitools://layout-guide` before building a dashboard: it defines the 12-column grid, a practical panel recipe, and the requirement to call `add_panel` sequentially. The first row should be a `text` panel describing the dashboard's purpose, data source, refresh cadence and filters — text panels need no SQL or connection. Full context is also available through the `layout-guide` prompt, and chart-specific keys, with the type, allowed values, default and meaning of each, through `bitools://chart-config`.
 
 On the external `dbx-mcp` server the tools are named `dbx_bitools__<tool>`. They appear directly only when **Settings → MCP → Capabilities → Advanced settings → External plugin tool delivery** is set to **List directly (default)**. With **Lazy discovery**, only the meta tools `dbx_plugin_list`, `dbx_plugin_tools` and `dbx_plugin_call` are advertised.
 
@@ -163,9 +165,20 @@ Long values are cut off with `…` in a table. Rest the pointer on one to see al
 <img src="docs/images/tab-products.webp" alt="The Products tab of a dashboard with a treemap, a bar chart and a stacked area chart" />
 
 - **Tabs:** *Edit → + Add tabs*. The charts you have stay in the first tab. The open tab can be renamed, moved or removed; its charts then move to the tab beside it. **Tab** in Chart Config moves one chart, and *All tabs* suits shared filters. Filters work on every tab. PNG and PDF export the open tab.
-- **Drill-down:** under **Click opens** in Chart Config, choose a tab or another dashboard. A click on the KPI, mark or table row goes there with the filters both sides share and the clicked value, when a filter there is named like the result column. The **←** button returns with the old filters. It replaces click-to-filter for that chart.
+- **Drill-down:** under **Click opens** in Chart Config, choose a tab or another dashboard. A click on the KPI, mark or table row goes there with the filters both sides share and the clicked value, when a filter there is named like the result column. The **←** button returns with the old filters. It replaces click-to-filter for that chart. When the names differ, choose under **Click opens** which column fills which filter (`drill.params`).
+- **Detail page of one record**, like `/user/:id`: see below.
 - **Present:** shows this dashboard, its folder or all of them in turn, scrolling through long ones first. Arrow keys move, `Esc` ends. It uses the full screen if DBX allows that, otherwise the whole plugin tab.
 - **Loading:** only panels on or near the screen are queried; the rest load when you scroll to them, and before an export.
+
+### A page per user, order or shop
+
+<img src="docs/images/detail-page.webp" alt="A User detail dashboard opened from a list, with the user's name in the title" />
+
+1. Make a dashboard *User detail* whose charts use the column `user_id`. Add a filter on `user_id` of type *One option* with the query `SELECT user_id, name FROM users`.
+2. In that filter, set **Show as** to `name` and **Choice** to *Required*. Charts that use the filter now wait until a user is chosen, and the title becomes *User detail: Budi*. With tabs, only the tabs that show the filter wait.
+3. In the table with all users, set **Click opens** to *User detail*, and its *User* row to the column with the id. That column may be hidden in the table.
+
+A click without a value, such as an empty id, opens the page with nothing chosen instead of the user from before. The list of names holds at most 5,000 rows; a user beyond it opens as usual, with the id in the title.
 
 ## 📖 Metrics
 
@@ -236,7 +249,7 @@ Changing a filter re-runs the panels it affects automatically. MCP can drive the
 
 ECharts panels share these options where they apply: `colors`, `legend`, `showLabels`, `axisTitleX`, `axisTitleY`, `sort` (`none`/`asc`/`desc`), `limit` and `opacity`. Per-type options: `smooth`/`areaOpacity` (line/area), `labelMode`/`minAngle` (pie/funnel), `barColor`/`lineColor`/`lineSmooth`/`barOpacity` (combo), `symbolSizeRange`/`colorScale`/`trendLine` (scatter), `unit`/`precision`/`showPointer`/`thresholds` (gauge/progress), `gap` (funnel), `breadcrumb`/`roam` (treemap), `positiveColor`/`negativeColor`/`showTotal` (waterfall), `colorRange`/`cellLabels`/`min`/`max` (heatmap), `densityMode` (histogram), and `pageSize`/`showTotals`/`rowHeight` (table). `thresholds` color the range up to each value (0–1). The Inspector shows only the options a chart type supports; the full list per type is in `engine/src/chart-config.json` and is served to agents as `bitools://chart-config`.
 
-Filters also support `defaultValue` (`from..to` for ranges, or a period such as `@this_month` for dates), `searchable` (always show the search box) and `dependsOn` for cascading options. Quote columns that contain spaces, such as `"order date"`. Options or multi-select values that contain commas are written as a JSON array: `["PT Maju, Tbk", "CV A"]`.
+Filters also support `defaultValue` (`from..to` for ranges, or a period such as `@this_month` for dates), `searchable` (always show the search box) `dependsOn` for cascading options, `labelColumn` (show a name for an id) and `required` (charts wait for a choice). Quote columns that contain spaces, such as `"order date"`. Options or multi-select values that contain commas are written as a JSON array: `["PT Maju, Tbk", "CV A"]`.
 
 ## ⚖️ Ethics & Attribution
 

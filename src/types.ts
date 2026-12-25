@@ -51,6 +51,10 @@ export interface PanelFilterDef {
   defaultValue?: string;
   searchable?: boolean;
   dependsOn?: string;
+  /** Column of the filter's query to show instead of the value, such as a name for an id. */
+  labelColumn?: string;
+  /** Charts it changes wait until something is chosen, and the title names the choice. */
+  required?: boolean;
 }
 
 export interface PanelConfig {
@@ -148,7 +152,12 @@ export interface PanelConfig {
   /** Filter key a click sets; empty matches by column name, "none" turns it off. */
   clickFilter?: string;
   /** Where a click leads instead of filtering: a dashboard, a tab, or a tab of another dashboard. */
-  drill?: { dashboardId?: string; tabId?: string };
+  drill?: {
+    dashboardId?: string;
+    tabId?: string;
+    /** Result column that fills a filter of the target, by filter key; the others match by name. */
+    params?: Record<string, string>;
+  };
   /** Id of the metric this panel shows; its definition appears at the title. */
   metric?: string;
   compare?: "none" | "previous_row" | "previous_column" | "target_column";

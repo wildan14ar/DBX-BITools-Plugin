@@ -3,6 +3,7 @@ use serde_json::{json, Map, Value};
 use crate::core::storage::{find_dashboard_mut, mutate_state, uid};
 use crate::core::util::{arg_i64, optional_str, required_str, tool_text, tool_value};
 use crate::tools::build::{dashboard_tabs, linked_config, tab_id};
+use crate::tools::check::{check_config, check_sql, config_for_type};
 
 pub const CHART_TYPES: &[&str] = &[
     "text", "kpi", "table", "bar", "line", "area", "pie",
@@ -43,13 +44,6 @@ pub fn starting_config(chart_type: &str, given: Option<&Map<String, Value>>) -> 
     config
 }
 
-/// Names a value that a text panel does not know.
-pub fn check_text(config: &Map<String, Value>) -> Vec<String> {
-    [("textStyle", &["section", "note", "callout"][..]), ("tone", &["info", "good", "warning", "critical"]), ("textSize", &["small", "medium", "large"])].iter()
-        .filter(|(key, allowed)| config.get(*key).is_some_and(|value| !value.as_str().is_some_and(|value| allowed.contains(&value))))
-        .map(|(key, allowed)| format!("config.{key} must be one of {}.", allowed.join(", "))).collect()
-}
-
 pub fn new_panel(chart_type: &str, title: &str, sql: Option<&str>, index: usize, target_connection: &str, config: Value) -> Value {
     json!({
         "id": uid("panel"),
@@ -77,12 +71,18 @@ pub fn add_panel(args: &Value) -> Value {
     let title = optional_str(args, "title").unwrap_or("New panel").to_string();
     let sql = optional_str(args, "sql").map(str::to_string);
     let patch = args.get("config").and_then(Value::as_object);
-    let mut config = starting_config(&chart_type, patch);
-    for (key, value) in patch.into_iter().flatten() { config.insert(key.clone(), value.clone()); }
-    if chart_type == "text" {
-        let problems = check_text(&config);
-        if !problems.is_empty() { return tool_text(&problems.join(" "), true); }
+    let mut problems = patch.map(|patch| check_config(&chart_type, patch, None)).unwrap_or_default();
+    match sql.as_deref() {
+        Some(sql) if chart_type != "text" => problems.extend(check_sql(sql).err()),
+        None if !["text", "filter"].contains(&chart_type.as_str()) => problems.push("sql is missing.".into()),
+        _ => {}
     }
+    if chart_type == "filter" && patch.and_then(|patch| patch.get("filters")).and_then(Value::as_array).is_none_or(Vec::is_empty) {
+        problems.push("a filter panel needs config.filters.".into());
+    }
+    if !problems.is_empty() { return tool_text(&format!("Nothing was saved. {}", problems.join(" ")), true); }
+    let mut config = starting_config(&chart_type, patch);
+    for (key, value) in patch.into_iter().flatten().filter(|(_, value)| !value.is_null()) { config.insert(key.clone(), value.clone()); }
     match mutate_state(|state| {
         let config = Value::Object(linked_config(state, &dashboard_id, &config)?);
         let target = bi_connection(state, args)?;
@@ -186,24 +186,26 @@ pub fn update_panel(args: &Value) -> Value {
         };
         set_tab(panel, &tabs, args)?;
         if let Some(title) = optional_str(args, "title") { panel["title"] = json!(title); }
-        if let Some(sql) = optional_str(args, "sql") { panel["sql"] = json!(sql); }
+        let chart_type = optional_str(args, "chartType").or(panel["chartType"].as_str()).unwrap_or("").to_string();
+        if !CHART_TYPES.contains(&chart_type.as_str()) { return Err(format!("Unsupported chart type: {chart_type}")); }
+        let mut problems = args.get("config").and_then(Value::as_object).map(|given| check_config(&chart_type, given, panel.get("config"))).unwrap_or_default();
+        if let Some(sql) = optional_str(args, "sql") {
+            if chart_type != "text" && panel["sql"] != json!(sql) { problems.extend(check_sql(sql).err()); }
+            panel["sql"] = json!(sql);
+        }
+        if !problems.is_empty() { return Err(format!("Nothing was saved. {}", problems.join(" "))); }
         rebind(panel, target.clone());
-        if let Some(chart_type) = optional_str(args, "chartType") {
-            if !CHART_TYPES.contains(&chart_type) { return Err(format!("Unsupported chart type: {chart_type}")); }
-            if panel["chartType"] != json!(chart_type) {
-                // These keys mean something else in another chart type.
-                if let Some(config) = panel.get_mut("config").and_then(Value::as_object_mut) {
-                    for key in ["min", "max", "thresholds", "colorRange"] { config.remove(key); }
-                }
-            }
+        if panel["chartType"] != json!(chart_type) {
+            panel["config"] = config_for_type(&chart_type, &panel["config"], starting_config(&chart_type, None));
             panel["chartType"] = json!(chart_type);
         }
         if let Some(config) = &config {
             if !panel.get("config").and_then(Value::as_object).is_some() { panel["config"] = json!({}); }
             let target = panel["config"].as_object_mut().expect("config object");
-            for (key, value) in config { target.insert(key.clone(), value.clone()); }
-            let problems = check_text(config);
-            if !problems.is_empty() { return Err(problems.join(" ")); }
+            for (key, value) in config {
+                // null puts an option back to its default.
+                if value.is_null() { target.remove(key); } else { target.insert(key.clone(), value.clone()); }
+            }
         }
         Ok(panel.clone())
     }) {
@@ -336,8 +338,6 @@ mod tests {
         assert_eq!(given(json!({ "content": "a" })), Some(json!("note")));
         assert_eq!(given(json!({ "level": "h2" })), None);
         assert_eq!(given(json!({ "level": "h2", "textStyle": "callout" })), Some(json!("note")));
-        assert!(check_text(json!({ "textStyle": "callout", "tone": "good", "textSize": "large" }).as_object().unwrap()).is_empty());
-        assert_eq!(check_text(json!({ "textStyle": "box", "tone": 1 }).as_object().unwrap()).len(), 2);
         assert_eq!(default_config("filter")["filters"], json!([]));
         assert!(default_config("line").get("lineFill").is_some());
         assert!(default_config("bar").get("titlePosition").is_some());

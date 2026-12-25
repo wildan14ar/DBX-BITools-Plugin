@@ -25,6 +25,7 @@ import { useDashboardWorkspace } from "./hooks/useDashboardWorkspace";
 import { usePanelsOnScreen } from "./hooks/usePanelsOnScreen";
 import { isChanged } from "./lib/filter-text";
 import { drillTarget } from "./lib/drill";
+import { subjectTitle } from "./lib/required";
 import { ALL_TABS } from "./lib/tabs";
 import { elementPdf, elementPng, fileSlug, saveExport } from "./lib/export-dashboard";
 import { dataFile, resultTable } from "./lib/export-data";
@@ -55,6 +56,7 @@ export default function App() {
   // Filters have a bar of their own; the grid holds the rest.
   const activePanels = useMemo(() => w.shownPanels.filter((panel) => panel.chartType !== "filter"), [w.shownPanels]);
   const activeTab = w.activeDashboard?.tabs?.find((tab) => tab.id === w.activeTabId);
+  const title = w.activeDashboard ? subjectTitle(w.activeDashboard, w.activeFilterValues, w.filterLabels, w.activeTabId) : "";
   const canvasKey = `${shownDashboard?.id ?? ""}/${w.activeTabId}`;
   usePanelsOnScreen(containerRef, mounted && shownDashboard ? `${canvasKey}/${activePanels.map((panel) => panel.id).join()}` : "", w.setPanelsOnScreen);
   const inspectorPanel = w.editorTarget === "none" ? null : w.selectedPanel;
@@ -116,6 +118,7 @@ export default function App() {
         filterValues={w.activeFilterValues}
         filters={w.dashboardFilters}
         busy={w.busy[panel.id]}
+        waiting={w.waiting[panel.id]}
         selected={w.selectedPanelId === panel.id}
         drills={!!w.activeDashboard && !!drillTarget(panel, w.activeDashboard, w.dashboards)}
         metric={w.metrics.find((metric) => metric.id === panel.config.metric)}
@@ -153,7 +156,7 @@ export default function App() {
     flushSync(() => setExporting(true));
     // Panels that were never scrolled to have not been loaded yet.
     await w.loadPanels(activePanels.map((panel) => panel.id));
-    const name = `${fileSlug([w.activeDashboard.title, activeTab?.title].filter(Boolean).join(" "), "dashboard")}.${format}`;
+    const name = `${fileSlug([title, activeTab?.title].filter(Boolean).join(" "), "dashboard")}.${format}`;
     const done = `${activeTab ? `Tab "${activeTab.title}"` : "Dashboard"} exported as ${format.toUpperCase()}.`;
     if (format === "png") await saveFile(name, "image/png", () => elementPng(node), done);
     else await saveFile(name, "application/pdf", () => elementPdf(node), done);
@@ -291,7 +294,7 @@ export default function App() {
                 onChange={(event: ChangeEvent<HTMLInputElement>) => w.patchActive({ title: event.currentTarget.value })}
               />
             ) : (
-              <span className="doc-title view">{w.activeDashboard.title}</span>
+              <span className="doc-title view" title={title}>{title}</span>
             )
           ) : null}
           <div className="top-actions">
@@ -343,7 +346,7 @@ export default function App() {
           </div>
         </header>
 
-        {plan && <div className="present-title">{[w.activeDashboard?.title, activeTab?.title].filter(Boolean).join(" · ")}</div>}
+        {plan && <div className="present-title">{[title, activeTab?.title].filter(Boolean).join(" · ")}</div>}
         {w.activeDashboard && !plan && (
           <TabBar tabs={w.activeDashboard.tabs ?? []} activeId={w.activeTabId} editing={w.editing} onOpen={w.openTab} onEdit={w.editTabs} />
         )}
@@ -389,7 +392,7 @@ export default function App() {
             ) : (
               <>
                 <div ref={containerRef} className="dashboard-canvas">
-                {(exporting || plan) && <FilterSummary filters={w.dashboardFilters} values={w.activeFilterValues} />}
+                {(exporting || plan) && <FilterSummary filters={w.dashboardFilters} values={w.activeFilterValues} labels={w.filterLabels} />}
                 <div className="rgl-wrap">
                   {mounted && (
                     <GridLayout

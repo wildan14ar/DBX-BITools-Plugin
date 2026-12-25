@@ -25,8 +25,8 @@ export function datesText(from: string, to: string): string {
   return first ? `From ${dayText(first)}` : last ? `Until ${dayText(last)}` : "";
 }
 
-/** What a filter is set to, in words; empty when it lets everything through. */
-export function filterText(filter: PanelFilterDef, values: Record<string, string>, withDates = false): string {
+/** What a filter is set to, in words; empty when it lets everything through. `labels` names listed values. */
+export function filterText(filter: PanelFilterDef, values: Record<string, string>, withDates = false, labels: Record<string, string> = {}): string {
   const [first, last] = valueKeys(filter).map((key) => values[key] ?? "");
   switch (filter.type) {
     case "date_range": {
@@ -38,11 +38,11 @@ export function filterText(filter: PanelFilterDef, values: Record<string, string
     case "number_range":
       return first && last ? `${first} – ${last}` : first ? `From ${first}` : last ? `Up to ${last}` : "";
     case "multi_enum": {
-      const items = parseList(first);
+      const items = parseList(first).map((item) => labels[item] ?? item);
       return items.length > 2 && !withDates ? `${items[0]} +${items.length - 1}` : items.join(", ");
     }
     case "text_contains": return first && `“${first}”`;
-    default: return first;
+    default: return labels[first] ?? first;
   }
 }
 

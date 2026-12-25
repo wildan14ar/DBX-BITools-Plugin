@@ -2,6 +2,7 @@ use serde_json::{json, Map, Value};
 
 use crate::core::storage::{dashboards, read_raw};
 use crate::core::util::{required_str, tool_text, tool_value};
+use crate::tools::check::OPTIONS;
 use crate::tools::metric::list_metrics;
 use crate::tools::panel::CHART_TYPES;
 use crate::tools::settings::get_settings;
@@ -90,20 +91,23 @@ pub fn read_resource(args: &Value) -> Value {
             "chartTypes": CHART_TYPES,
             "commonConfig": catalog["commonConfig"],
             "chartConfig": catalog["chartConfig"],
+            "options": *OPTIONS,
+            "optionNote": "options tells for every key its type, allowed values, default and meaning; chartConfig tells which keys a chart type has. Only set what should differ from the default. In bitools_update_panel null puts a key back to its default.",
             "columnNote": "Every *Column and pivot*Col key is a zero-based index into the SQL result columns.",
             "thresholdNote": "thresholds: [{ value, color }] with value 0..1; each color applies up to its value.",
             "palettes": ["blue", "orange", "teal", "violet", "green", "pink", "red", "classic"],
             "colorNote": "palette picks one of palettes (default blue); use the same one across a dashboard. Leave out colors, colorRange, barColor, lineColor and thresholds unless the user asks for specific ones: the defaults follow the DBX light or dark theme and stay distinct for color-blind readers.",
             "filterTypes": ["enum", "multi_enum", "date_range", "number_range", "text_contains"],
-            "filterConfig": ["key", "label", "column", "type", "options", "defaultValue", "searchable", "dependsOn"],
-            "filterNote": "multi_enum values are 'a,b', or a JSON array string when a value contains a comma. Ranges store <key>_from and <key>_to; their defaultValue is 'from..to'. Quote column names that contain spaces.",
+            "filterConfig": ["key", "label", "column", "type", "options", "defaultValue", "searchable", "dependsOn", "labelColumn", "required"],
+            "filterNote": "multi_enum values are 'a,b', or a JSON array string when a value contains a comma. Ranges store <key>_from and <key>_to; their defaultValue is 'from..to'. Quote column names that contain spaces. labelColumn names another column of the filter's query to show in the list, such as a name for an id. required: true makes the charts it changes wait until something is chosen and adds the choice to the title.",
             "datePresets": catalog["datePresets"],
             "dateNote": "A date_range defaultValue can be a period that moves along with the calendar: '@' and a name from datePresets, such as '@this_month'. As a filter value, set the same text in both <key>_from and <key>_to. Give a dashboard with dates a default period, so that it opens fast and up to date.",
             "numberNote": "format: { style: number|currency|percent|ratio, currency: 'IDR', decimals, compact, locale: 'id-ID' }. percent shows 25 as 25%, ratio shows 0.25 as 25%, compact shortens 1200000. Use the same locale in every panel. Tables set it per column: columnFormats: { '2': { style: 'currency' } }. lineFormat is the format of a combo chart's line.",
             "kpiNote": "agg can also be 'last'. compare: previous_row (last row against the row before it), previous_column or target_column (compareColumn holds the other value). compareLabel names it, such as 'vs last month'; lowerIsBetter flips the color. sparkline draws the value column row by row, so return rows from old to new.",
             "tableNote": "colorRules: [{ column, op: <|<=|>|>=|=|!=, value or compareColumn, color: good|warning|critical }]; the first matching rule colors the cell.",
             "clickNote": "Clicking a category or table cell sets the dashboard filter whose key or column has the same name as the result column. clickFilter names another filter key; 'none' turns it off.",
-            "drillNote": "drill makes a click on a kpi, a mark or a table row open something instead of filtering: { dashboardId } another dashboard, { tab } a tab of this dashboard by title, or both. Filters with the same key go along, and so do clicked values whose result column is named like a filter there.",
+            "drillNote": "drill makes a click on a kpi, a mark or a table row open something instead of filtering: { dashboardId } another dashboard, { tab } a tab of this dashboard by title, or both. Filters with the same key go along, and so do clicked values whose result column is named like a filter there. params maps the others: { filterKey: 'result column name' }. The column may be hidden in the table.",
+            "detailNote": "A detail page for one record, such as a user, is a dashboard of its own. Build it first: a filter panel with SELECT user_id, name FROM users and filter { key: 'user_id', column: 'user_id', type: 'enum', labelColumn: 'name', required: true }, and charts whose SQL uses user_id. Then build the list as a table with drill: { dashboardId: <detail>, params: { user_id: 'id' } }. Use enum, not text_contains, because 42 would also find 142.",
             "metricNote": "metric names an entry of bitools://metrics; the panel title then shows its definition.",
             "defaultLimit": catalog["defaultLimit"],
             "limitNote": "limit is how many items a chart shows, picked by largest value; leave it out for defaultLimit of the chart type, set 0 for all. Dates, hours and other sequences are never cut by default. Pie and treemap join the rest into Other, so return every category from SQL instead of using LIMIT; groupOther: false leaves the rest out.",
@@ -256,7 +260,7 @@ pub fn get_prompt(args: &Value) -> Value {
         "filter-guide" => (
             "Explain BITools filter types (enum, multi_enum, date_range, number_range, text_contains). \
              Show how to set config.filters with key/column/type and how values are injected into panel SQL. \
-             Mention defaultValue, including periods such as @this_month, and dependsOn. Filter panels show in one bar above the charts; lists longer than 8 options get a search box by themselves."
+             Mention defaultValue, including periods such as @this_month, and dependsOn, labelColumn and required for a detail page of one record (see detailNote in bitools://chart-config). Filter panels show in one bar above the charts; lists longer than 8 options get a search box by themselves."
         ).to_string(),
         _ => return tool_text(&format!("Unknown prompt: {name}"), true),
     };

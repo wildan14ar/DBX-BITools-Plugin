@@ -3,6 +3,7 @@ import type { DataFormat } from "../lib/export-data";
 import { itemCount, limitChoices } from "../lib/top-items";
 import type { Metric, Panel, PanelFilterDef, QueryResult } from "../types";
 import ChartVisual from "./charts/chart-visual";
+import EmptyState from "./charts/empty-state";
 import PanelTitle from "./charts/panel-title";
 import RunMeta from "./charts/run-meta";
 import { CopyIcon, ExportIcon, ImageDownIcon, MoreVertical, PencilIcon, TrashIcon } from "./icons";
@@ -25,6 +26,8 @@ interface PanelCardProps {
   filterValues: Record<string, string>;
   filters: PanelFilterDef[];
   busy?: boolean;
+  /** The required filter to choose before this panel has something to show. */
+  waiting?: string;
   selected: boolean;
   /** True when a click leads somewhere. */
   drills: boolean;
@@ -33,7 +36,7 @@ interface PanelCardProps {
 }
 
 export default memo(function PanelCard({
-  panel, editable, result, filterValues, filters, busy, selected, drills, metric, actions,
+  panel, editable, result, filterValues, filters, busy, waiting, selected, drills, metric, actions,
 }: PanelCardProps) {
   const [menuOpen, setMenuOpen] = useState(false);
   /** Another number of items, for looking around; the chart keeps its own. */
@@ -105,7 +108,7 @@ export default memo(function PanelCard({
       {titlePosition === "top" ? header(true) : editable && titlePosition === "none" ? header(false) : null}
 
       <div className="visual" style={{ padding: panel.config.padding ?? 4 }}>
-        <ChartVisual
+        {waiting ? <EmptyState label={`Choose ${waiting} above to see this`} /> : <ChartVisual
           panel={shownPanel}
           result={result}
           filterValues={filterValues}
@@ -113,7 +116,7 @@ export default memo(function PanelCard({
           filters={filters}
           onFilter={editable ? undefined : actions.setFilterValues}
           onDrill={drills && !editable ? (row) => actions.drill(panel, row) : undefined}
-        />
+        />}
       </div>
 
       {titlePosition === "bottom" && header(true)}

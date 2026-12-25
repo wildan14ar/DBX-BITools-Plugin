@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 
 use crate::core::status;
-use crate::core::storage::{dashboards, dashboards_mut, find_dashboard_mut, mutate_state, read_raw, uid};
+use crate::core::storage::{dashboards, dashboards_mut, find_dashboard_mut, folders, mutate_state, read_raw, storage_path, uid, write_atomic};
 use crate::core::util::{optional_str, required_str, tool_text, tool_value};
 use crate::tools::build::{dashboard_tabs, tab_id};
 use crate::tools::metric::metrics;
@@ -25,7 +25,8 @@ pub fn list_dashboards() -> Value {
             let title = dashboard.get("title").and_then(Value::as_str).unwrap_or("Untitled");
             let id = dashboard.get("id").and_then(Value::as_str).unwrap_or("unknown");
             let count = dashboard.get("panels").and_then(Value::as_array).map(Vec::len).unwrap_or(0);
-            format!("- {title} [{id}] ({count} panels)")
+            let folder = dashboard.get("folderId").and_then(Value::as_str).filter(|id| !id.is_empty()).unwrap_or("root");
+            format!("- {title} [{id}] ({count} panels) folder={folder}")
         })
         .collect();
     tool_text(&lines.join("\n"), false)
@@ -65,6 +66,22 @@ pub fn export_dashboard(args: &Value) -> Value {
             "metrics": used_metrics(metrics(state), dashboard),
         })),
         None => tool_text(&format!("Dashboard not found: {id}"), true),
+    }
+}
+
+/// Writes a backup of everything to a file: as a tool result it would be far too long.
+pub fn export_workspace() -> Value {
+    let state = read_raw();
+    let state = state.get("dashboard").unwrap_or(&state);
+    if dashboards(state).is_empty() { return tool_text("There are no dashboards to back up.", true); }
+    let mut backup = json!({ "app": "io.github.wildan14ar.bitools", "schemaVersion": 1, "kind": "full" });
+    for key in ["folders", "dashboards", "activeDashboardId", "filterValues", "collapsedFolderIds", "refreshIntervalMs", "defaultQueryConnectionId", "biConnections", "metrics"] {
+        if let Some(value) = state.get(key).filter(|value| !value.is_null()) { backup[key] = value.clone(); }
+    }
+    let path = storage_path().with_file_name("exports").join(format!("{}.json", uid("bitools-backup")));
+    match serde_json::to_string_pretty(&backup).map_err(|error| error.to_string()).and_then(|text| write_atomic(&path, &text).map(|_| text.len())) {
+        Ok(bytes) => tool_value(&json!({ "file": path, "bytes": bytes, "dashboards": dashboards(state).len(), "next": "Tell the user where the file is. It is restored in BITools with Backup, Import a backup; that replaces the workspace." })),
+        Err(error) => tool_text(&format!("The backup could not be written: {error}"), true),
     }
 }
 
@@ -171,6 +188,9 @@ pub fn create_dashboard(args: &Value) -> Value {
     };
     let folder_id = optional_str(args, "folderId").unwrap_or("").to_string();
     match mutate_state(|state| {
+        if !folder_id.is_empty() && !folders(state).iter().any(|folder| folder["id"] == json!(folder_id)) {
+            return Err(format!("Folder not found: {folder_id}. See bitools_list_folders."));
+        }
         let dashboard = json!({
             "id": uid("dashboard"),
             "title": title,

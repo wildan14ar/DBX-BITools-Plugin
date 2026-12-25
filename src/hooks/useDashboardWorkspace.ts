@@ -13,15 +13,16 @@ import {
 } from "../dashboard";
 import type { ConnectionMapRequest } from "../components/ConnectionMapPage";
 import { createBackup, importSources, mergeBackup, parseBackup, prepareImport } from "../lib/backup";
-import { resultColumns } from "../lib/chart";
+import { resultColumns, resultRows } from "../lib/chart";
 import { readVersion } from "../lib/history";
 import type { DashboardVersion } from "../lib/history";
 import { supportsConfig, withPalette } from "../lib/chart-config";
 import type { ParsedBackup } from "../lib/backup";
 import { drillTarget, drillValues } from "../lib/drill";
-import { dashboardFilters as filtersOf, defaultValues } from "../lib/filters";
+import { dashboardFilters as filtersOf, defaultValues, filterKey, valueLabels } from "../lib/filters";
 import { moveInBar } from "../lib/filter-text";
 import { changedPanels } from "../lib/history";
+import { waitingPanels } from "../lib/required";
 import { addTab, moveTab, removeTab, renameTab, tabOf, tabPanels, ALL_TABS } from "../lib/tabs";
 import { applyConnectionEdits, applyConnectionMap, connectionInfo, connectionSources, resolveState, usualConnection } from "../lib/connections";
 import type { BiConnectionEdit, ConnectionSource } from "../lib/connections";
@@ -89,16 +90,30 @@ export function useDashboardWorkspace() {
     () => withDefaults(dashboardFilters, filterValues[activeDashboardId]),
     [dashboardFilters, filterValues, activeDashboardId]
   );
+  // While editing everything runs, because the settings need the result columns.
+  const waiting = useMemo(
+    () => (activeDashboard && !editing ? waitingPanels(activeDashboard, activeFilterValues) : {}),
+    [activeDashboard, editing, activeFilterValues]
+  );
   const selectedPanel = activeDashboard?.panels.find((panel) => panel.id === selectedPanelId) ?? null;
   const dashboardRefreshMs = activeDashboard?.refreshIntervalMs ?? refreshIntervalMs;
   const { results, errors, busy, databaseOptions, loadDatabases, runPanel, runAll, loadPanels, setPanelsOnScreen, expectPanels } = usePanelQueries({
     ready, editing, activeDashboard, selectedPanel, connections, biConnections,
-    dashboardFilters, filterValues: activeFilterValues, refreshIntervalMs: dashboardRefreshMs, setNotice,
+    dashboardFilters, filterValues: activeFilterValues, waiting, refreshIntervalMs: dashboardRefreshMs, setNotice,
   });
   const selectedColumns = useMemo(
     () => (selectedPanel ? resultColumns(results[selectedPanel.id]) : []),
     [selectedPanel, results]
   );
+  /** Names of listed filter values, by filter key. */
+  const filterLabels = useMemo(() => {
+    const labels: Record<string, Record<string, string>> = {};
+    for (const panel of activeDashboard?.panels ?? []) {
+      if (panel.chartType !== "filter" || !results[panel.id]) continue;
+      for (const filter of panel.config.filters ?? []) labels[filterKey(filter)] ??= valueLabels(filter, resultColumns(results[panel.id]), resultRows(results[panel.id]));
+    }
+    return labels;
+  }, [activeDashboard?.panels, results]);
   const sidebarDrag = useSidebarDrag({ folders, dashboards, setFolders, setDashboards, setCollapsedFolderIds });
 
   const workspace = useMemo<PluginState>(() => ({
@@ -691,7 +706,7 @@ export function useDashboardWorkspace() {
     selectedPanelId, selectedPanel, selectedColumns, connections, results, errors, busy,
     sidebarOpen, toggleSidebar, lastCreated,
     editing, editorTarget, filterValues, activeFilterValues, collapsedFolderIds,
-    dashboardRefreshMs, setDashboardRefresh, applyRefreshToAll, dashboardFilters,
+    dashboardRefreshMs, setDashboardRefresh, applyRefreshToAll, dashboardFilters, filterLabels, waiting,
     historyPage, openHistory, restoreVersion, copyDashboard, copyPanel, setActiveFilters, setLocaleForAll,
     databaseOptions,
     notice, ...sidebarDrag,

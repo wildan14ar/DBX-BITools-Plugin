@@ -75,9 +75,9 @@ export default function FilterBar(props: FilterBarProps) {
 }
 
 /** The active filters as text, for a presentation or an exported file. */
-export function FilterSummary({ filters, values }: { filters: PanelFilterDef[]; values: Record<string, string> }) {
+export function FilterSummary({ filters, values, labels }: { filters: PanelFilterDef[]; values: Record<string, string>; labels: Record<string, Record<string, string>> }) {
   const active = filters.flatMap((filter) => {
-    const text = filterText(filter, values, true);
+    const text = filterText(filter, values, true, labels[filterKey(filter)]);
     return text ? [{ label: filterLabel(filter), text }] : [];
   });
   if (!active.length) return null;

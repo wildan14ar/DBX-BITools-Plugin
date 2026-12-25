@@ -241,6 +241,7 @@ body {
   .filter-chip:hover, .filter-field:hover { background: var(--dbx-bi-hover); }
   .filter-chip.on { border-color: color-mix(in srgb, var(--color-primary, #2b6ef2) 45%, transparent); background: color-mix(in srgb, var(--color-primary, #2b6ef2) 10%, var(--color-card, #fff)); }
   .filter-chip.open, .filter-field.open { border-color: var(--color-primary, #2b6ef2); }
+  .filter-chip.needed { border-style: dashed; border-color: var(--color-primary, #2b6ef2); }
   .filter-chip.failed { border-color: var(--color-destructive, #dc2626); }
   .filter-main { @apply flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md border-0 bg-transparent px-2.5; color: inherit; font: inherit; cursor: pointer; }
   .filter-main svg { @apply shrink-0; color: var(--color-muted-foreground); }
@@ -274,6 +275,7 @@ body {
   .pick-option { @apply flex min-h-7 w-full shrink-0 items-center gap-2 rounded border-0 bg-transparent px-2 text-left text-xs; color: inherit; cursor: pointer; }
   .pick-option:hover, .pick-option.cursor { background: var(--dbx-bi-hover); }
   .pick-option span { @apply min-w-0 truncate; }
+  .pick-option small { @apply ml-auto max-w-[40%] shrink-0 truncate pl-3 text-[10px]; color: var(--color-muted-foreground); }
   .pick-option i { @apply grid size-3.5 shrink-0 place-items-center; color: var(--color-primary, #2b6ef2); }
   .pick-option i svg { visibility: hidden; }
   .pick-option.on i svg { visibility: visible; }
@@ -318,6 +320,10 @@ body {
   .filter-def-head button:first-child { @apply min-w-0 flex-1 text-left; }
   .filter-def-name { @apply truncate font-semibold; }
   .filter-def-type { @apply ml-auto shrink-0 text-[10px]; color: var(--color-muted-foreground); }
+  .drill-params { @apply grid gap-1; }
+  .drill-params label { @apply grid items-center gap-2 text-xs; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .drill-params label > span { @apply truncate; }
+  .drill-params select[aria-invalid="true"] { border-color: var(--color-destructive, #dc2626); }
   .filter-use { @apply grid gap-px overflow-hidden rounded border; border-color: var(--color-input, #d9dee8); }
   .filter-use label { @apply flex h-8 items-center gap-2 px-2 text-xs; cursor: pointer; }
   .filter-use label:hover { background: var(--dbx-bi-hover); }

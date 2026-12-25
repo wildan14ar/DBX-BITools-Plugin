@@ -20,10 +20,10 @@ export default function TablePager({ page, pageCount, start, end, total, pageSiz
         <label className="bi-pager-size">
           rows
           <select
-            value={PAGE_SIZES.includes(pageSize) ? pageSize : 50}
+            value={pageSize}
             onChange={(event) => onPageSizeChange(Number(event.currentTarget.value))}
           >
-            {PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
+            {[...new Set([...PAGE_SIZES, pageSize])].sort((a, b) => a - b).map((size) => <option key={size} value={size}>{size}</option>)}
           </select>
         </label>
       )}

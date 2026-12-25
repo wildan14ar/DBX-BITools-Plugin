@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { DATE_PRESETS, presetLabel, presetOf, presetRange, resolveDates } from "../lib/dates";
 import { filterLabel, filterText, monthDays, monthName } from "../lib/filter-text";
-import { dependentFilters, filterKey, filterOptions, formatList, isIsoDate, parseList, valueKeys } from "../lib/filters";
+import { dependentFilters, filterKey, filterOptions, formatList, isIsoDate, parseList, valueKeys, valueLabels } from "../lib/filters";
 import type { PanelFilterDef } from "../types";
 import { CalendarIcon, CheckIcon, ChevronDownIcon, SearchIcon } from "./icons";
 
@@ -51,9 +51,10 @@ function ListPane({ filter, filters, values, data, stage, apply }: PaneProps) {
   const list = useRef<HTMLDivElement | null>(null);
 
   const options = filterOptions(filter, filters, values, data.columns, data.rows);
+  const labels = useMemo(() => valueLabels(filter, data.columns, data.rows), [filter, data.columns, data.rows]);
   // What is already chosen comes first, also when the query no longer returns it.
   const all = [...opened, ...options.filter((option) => !opened.includes(option))];
-  const found = all.filter((option) => option.toLowerCase().includes(search.trim().toLowerCase()));
+  const found = all.filter((option) => `${labels[option] ?? ""}\n${option}`.toLowerCase().includes(search.trim().toLowerCase()));
   const listed = found.slice(0, MAX_LISTED);
   const text = formatList(picked);
   const tooLong = text.length > MAX_VALUE;
@@ -94,14 +95,14 @@ function ListPane({ filter, filters, values, data, stage, apply }: PaneProps) {
         </label>
       )}
       <div className="pick-options" role="listbox" aria-multiselectable={many} aria-label={filterLabel(filter)} ref={list}>
-        {!many && !search && (
+        {!many && !search && !filter.required && (
           <button type="button" className={`pick-option${stored ? "" : " on"}`} onClick={() => apply([""])}><i><CheckIcon /></i><span>All</span></button>
         )}
         {listed.map((option, index) => {
           const on = picked.includes(option);
           return (
             <button key={option} type="button" role="option" aria-selected={on} title={option} className={`pick-option${many ? " many" : ""}${on ? " on" : ""}${index === cursor ? " cursor" : ""}`} onClick={() => pick(option)}>
-              <i><CheckIcon /></i><span>{option}</span>
+              <i><CheckIcon /></i><span>{labels[option] ?? option}</span>{labels[option] && labels[option] !== option && <small>{option}</small>}
             </button>
           );
         })}
@@ -218,7 +219,7 @@ const PANES: Record<PanelFilterDef["type"], (props: PaneProps) => ReactNode> = {
  * One filter as a button that shows its value and opens the choices. Clicking
  * beside the open pane keeps what was chosen; Escape drops it.
  */
-export default function FilterPicker({ filter, filters, values, data, onChange, onSelect, field, emptyText = "All" }: {
+export default function FilterPicker({ filter, filters, values, data, onChange, onSelect, field, emptyText = filter.required ? "Choose…" : "All" }: {
   filter: PanelFilterDef;
   filters: PanelFilterDef[];
   values: Record<string, string>;
@@ -235,7 +236,8 @@ export default function FilterPicker({ filter, filters, values, data, onChange, 
   const pane = useRef<HTMLDivElement | null>(null);
   const staged = useRef<string[] | null>(null);
   const label = field ?? filterLabel(filter);
-  const text = filterText(filter, values);
+  const labels = useMemo(() => valueLabels(filter, data.columns, data.rows), [filter, data.columns, data.rows]);
+  const text = filterText(filter, values, false, labels);
   const Pane = PANES[filter.type];
 
   function commit(next: string[]) {
@@ -304,7 +306,7 @@ export default function FilterPicker({ filter, filters, values, data, onChange, 
   }, [open]);
 
   return (
-    <span className={`${field === undefined ? "filter-chip" : "filter-field"}${text ? " on" : ""}${open ? " open" : ""}${data.error ? " failed" : ""}`}>
+    <span className={`${field === undefined ? "filter-chip" : "filter-field"}${text ? " on" : filter.required ? " needed" : ""}${open ? " open" : ""}${data.error ? " failed" : ""}`}>
       <button
         ref={trigger}
         type="button"
@@ -312,15 +314,15 @@ export default function FilterPicker({ filter, filters, values, data, onChange, 
         aria-haspopup={onSelect ? undefined : "dialog"}
         aria-expanded={onSelect ? undefined : open}
         aria-label={`${label}: ${text || emptyText}`}
-        title={data.error || filterText(filter, values, true) || undefined}
+        title={data.error || filterText(filter, values, true, labels) || undefined}
         onClick={() => { if (onSelect) onSelect(); else if (open) close(true); else setOpen(true); }}
       >
         {field === undefined && filter.type === "date_range" && <CalendarIcon />}
         {field === undefined && <span className="filter-name">{label}</span>}
         <span className="filter-value">{text || emptyText}</span>
-        {!(text && !onSelect) && <ChevronDownIcon />}
+        {!(text && !onSelect && !filter.required) && <ChevronDownIcon />}
       </button>
-      {text && !onSelect && <button type="button" className="filter-clear" aria-label={`Clear ${label}`} title="Clear" onClick={() => { staged.current = null; setOpen(false); commit(["", ""]); }}>×</button>}
+      {text && !onSelect && !filter.required && <button type="button" className="filter-clear" aria-label={`Clear ${label}`} title="Clear" onClick={() => { staged.current = null; setOpen(false); commit(["", ""]); }}>×</button>}
       {open && createPortal(
         <div ref={pane} className="pick" role="dialog" aria-label={label}>
           <Pane filter={filter} filters={filters} values={values} data={data} stage={(next) => { staged.current = next; }} apply={(next) => { commit(next); staged.current = null; setOpen(false); trigger.current?.focus(); }} />

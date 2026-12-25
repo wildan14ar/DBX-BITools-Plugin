@@ -1,6 +1,7 @@
 use serde_json::{json, Value};
 
 pub mod build;
+pub mod check;
 pub mod connection;
 pub mod dashboard;
 pub mod folder;
@@ -35,12 +36,13 @@ pub fn mcp_tools() -> Value {
             read("bitools_ping", "Check that the BITools MCP sidecar is available.", json!({}), json!([])),
             read("bitools_connection_info", "Describe the DBX connection bound to this AI conversation.",
                 json!({ "connectionId": { "type": "string" } }), json!(["connectionId"])),
-            read("bitools_list_dashboards", "List saved dashboard titles and panel counts.", json!({}), json!([])),
+            read("bitools_list_dashboards", "List saved dashboards with their id, number of panels and folder id.", json!({}), json!([])),
             read("bitools_get_dashboard", "Get one dashboard with its panels and chart config.",
                 json!({ "dashboardId": { "type": "string" } }), json!(["dashboardId"])),
             read("bitools_export_dashboard", "Export one dashboard as an importable backup JSON.",
                 json!({ "dashboardId": { "type": "string" } }), json!(["dashboardId"])),
-            read("bitools_get_panel_status", "See how each panel of a dashboard turned out: error, empty, row count, result columns, and whether rows were cut off. Call it after creating or changing panels; needs BITools to be open.",
+            write("bitools_export_workspace", "Write a backup of all dashboards, folders, connections (names only, never passwords) and metrics to a file on this computer, and get its path.", json!({}), json!([])),
+            read("bitools_get_panel_status", "See how each panel of a dashboard turned out: error, empty, waiting_for_filter (a required filter has no value yet, which is not a fault), row count, result columns, and whether rows were cut off. Call it after creating or changing panels; needs BITools to be open.",
                 json!({ "dashboardId": { "type": "string" }, "panelId": { "type": "string", "description": "Only this panel." } }), json!(["dashboardId"])),
             write("bitools_build_dashboard", "Create a complete dashboard with all its panels in one call; the best way to make a new one. Everything is checked first: with any problem nothing is saved and all problems are listed. Read bitools://layout-guide and bitools://chart-config first.",
                 json!({
@@ -54,7 +56,7 @@ pub fn mcp_tools() -> Value {
                         "title": { "type": "string" },
                         "sql": { "type": "string" },
                         "targetConnection": { "type": "string" },
-                        "config": { "type": "object", "description": "metric takes a metric name; drill takes { dashboardId, tab }, where tab alone means a tab of this dashboard." },
+                        "config": { "type": "object", "description": "metric takes a metric name; drill takes { dashboardId, tab, params }, where tab alone means a tab of this dashboard; see drillNote and detailNote in bitools://chart-config." },
                         "tab": { "type": "string", "description": "Tab title, or * for every tab. Default: the first tab." },
                         "x": { "type": "integer" }, "y": { "type": "integer" }, "w": { "type": "integer" }, "h": { "type": "integer" }
                     }, "required": ["chartType"] }, "description": "Leave out x and y to have a panel placed in the next free spot." },
@@ -93,7 +95,7 @@ pub fn mcp_tools() -> Value {
                 json!({ "dashboardId": { "type": "string" }, "title": { "type": "string" } }), json!(["dashboardId", "title"])),
             write("bitools_delete_dashboard", "Delete a dashboard and all its panels.",
                 json!({ "dashboardId": { "type": "string" } }), json!(["dashboardId"])),
-            write("bitools_add_panel", "Add a chart panel to a dashboard. Every chart except text needs targetConnection, a BITools connection. Call sequentially, then set layout via bitools_set_panel_layout; see bitools://layout-guide.",
+            write("bitools_add_panel", "Add a chart panel to a dashboard. Mistakes in sql or config are listed and nothing is saved. Every chart except text needs sql and targetConnection, a BITools connection. Call sequentially, then set layout via bitools_set_panel_layout; see bitools://layout-guide.",
                 json!({
                     "dashboardId": { "type": "string" },
                     "chartType": { "type": "string", "enum": CHART_TYPES },
@@ -103,7 +105,7 @@ pub fn mcp_tools() -> Value {
                     "tab": { "type": "string", "description": "Title or id of a tab, or * for every tab." },
                     "config": { "type": "object" }
                 }), json!(["dashboardId", "chartType"])),
-            write("bitools_update_panel", "Update a panel title, SQL, chart type, connection or config. targetConnection must name a BITools connection.",
+            write("bitools_update_panel", "Update a panel title, SQL, chart type, connection or config. config only needs the options that change; null puts one back to its default. Mistakes are listed and nothing is saved. targetConnection must name a BITools connection.",
                 json!({
                     "dashboardId": { "type": "string" },
                     "panelId": { "type": "string" },
@@ -130,15 +132,27 @@ pub fn mcp_tools() -> Value {
             write("bitools_reorder_panels", "Reorder panels with an explicit list of panel ids.",
                 json!({ "dashboardId": { "type": "string" }, "panelIds": { "type": "array", "items": { "type": "string" } } }),
                 json!(["dashboardId", "panelIds"])),
-            read("bitools_list_folders", "List saved folders with their parent ids.", json!({}), json!([])),
+            read("bitools_list_folders", "List saved folders with their parent ids, and the order of everything in the sidebar.", json!({}), json!([])),
             write("bitools_create_folder", "Create a folder at the root or inside another folder.",
                 json!({ "name": { "type": "string" }, "parentId": { "type": "string" } }), json!(["name"])),
             write("bitools_rename_folder", "Rename a folder.",
                 json!({ "folderId": { "type": "string" }, "name": { "type": "string" } }), json!(["folderId", "name"])),
             write("bitools_delete_folder", "Delete a folder and move its children to its parent.",
                 json!({ "folderId": { "type": "string" } }), json!(["folderId"])),
-            write("bitools_move_dashboard", "Move a dashboard to a folder or the root.",
-                json!({ "dashboardId": { "type": "string" }, "folderId": { "type": "string" } }), json!(["dashboardId"])),
+            write("bitools_move_folder", "Move a folder into another folder or to the root, and choose its place there.",
+                json!({
+                    "folderId": { "type": "string" },
+                    "parentId": { "type": "string", "description": "Folder to put it in; an empty text is the root. Left out, it follows beforeId or afterId, or goes to the root." },
+                    "beforeId": { "type": "string", "description": "Place it right above this item. At the root that can be a folder or dashboard, inside a folder another folder." },
+                    "afterId": { "type": "string", "description": "Place it right below this item." }
+                }), json!(["folderId"])),
+            write("bitools_move_dashboard", "Move a dashboard to a folder or the root, and choose its place there.",
+                json!({
+                    "dashboardId": { "type": "string" },
+                    "folderId": { "type": "string", "description": "Folder to put it in; an empty text is the root. Left out, it follows beforeId or afterId, or goes to the root." },
+                    "beforeId": { "type": "string", "description": "Place it right above this item. At the root that can be a folder or dashboard, inside a folder another dashboard." },
+                    "afterId": { "type": "string", "description": "Place it right below this item." }
+                }), json!(["dashboardId"])),
             read("bitools_get_settings", "Read filter values, refresh interval, collapsed folders and the BITools connections (biConnections) that targetConnection can name.", json!({}), json!([])),
             write("bitools_save_connection", "Create a BITools connection, or change the one with this name: link it to a DBX connection (its name) and database, or rename it. Panels use it through targetConnection and follow every change.",
                 json!({
@@ -147,14 +161,16 @@ pub fn mcp_tools() -> Value {
                     "database": { "type": "string" },
                     "newName": { "type": "string", "description": "Renames an existing connection and updates its panels." }
                 }), json!(["name"])),
-            write("bitools_set_filter_value", "Set one filter value for a dashboard. Date ranges use <key>_from and <key>_to, with a date or, in both, a period such as @this_month.",
+            write("bitools_delete_connection", "Delete a BITools connection; the DBX connection behind it stays. If panels use it, it is refused unless replaceWith names the connection to move them to.",
+                json!({ "name": { "type": "string" }, "replaceWith": { "type": "string", "description": "Name of another BITools connection for its panels." } }), json!(["name"])),
+            write("bitools_set_filter_value", "Set one filter value for a dashboard; an empty text clears it. Date ranges use <key>_from and <key>_to, with a date or, in both, a period such as @this_month.",
                 json!({ "dashboardId": { "type": "string" }, "key": { "type": "string" }, "value": { "type": "string" } }), json!(["key", "value"])),
             write("bitools_set_filter_values", "Set several filter values for a dashboard at once.",
                 json!({ "dashboardId": { "type": "string" }, "values": { "type": "object" } }), json!(["values"])),
             write("bitools_clear_filters", "Clear all filter values for a dashboard.",
                 json!({ "dashboardId": { "type": "string" } }), json!([])),
-            write("bitools_set_refresh_interval", "Set the auto-refresh interval in milliseconds, 0 for off. With dashboardId it applies to that dashboard, otherwise to every dashboard without its own interval.",
-                json!({ "dashboardId": { "type": "string" }, "intervalMs": { "type": "integer", "enum": settings::REFRESH_INTERVALS } }), json!(["intervalMs"])),
+            write("bitools_set_refresh_interval", "Set the auto-refresh interval in milliseconds, 0 for off. With dashboardId it applies to that dashboard, otherwise to every dashboard without its own interval. useGeneral instead makes that dashboard, or all of them, follow the general interval again.",
+                json!({ "dashboardId": { "type": "string" }, "intervalMs": { "type": "integer", "enum": settings::REFRESH_INTERVALS }, "useGeneral": { "type": "boolean" } }), json!([])),
             write("bitools_set_folder_collapsed", "Expand or collapse a folder in the sidebar.",
                 json!({ "folderId": { "type": "string" }, "collapsed": { "type": "boolean" } }),
                 json!(["folderId", "collapsed"])),
@@ -189,6 +205,7 @@ pub fn call_tool(params: &Value) -> Value {
             None => tool_text("Missing or empty argument: dashboardId", true),
         },
         "bitools_export_dashboard" => dashboard::export_dashboard(&arguments),
+        "bitools_export_workspace" => dashboard::export_workspace(),
         "bitools_get_panel_status" => dashboard::panel_status(&arguments),
         "bitools_build_dashboard" => build::build_dashboard(&arguments),
         "bitools_duplicate_dashboard" => dashboard::duplicate_dashboard(&arguments),
@@ -211,9 +228,11 @@ pub fn call_tool(params: &Value) -> Value {
         "bitools_create_folder" => folder::create_folder(&arguments),
         "bitools_rename_folder" => folder::rename_folder(&arguments),
         "bitools_delete_folder" => folder::delete_folder(&arguments),
+        "bitools_move_folder" => folder::move_folder(&arguments),
         "bitools_move_dashboard" => folder::move_dashboard(&arguments),
         "bitools_get_settings" => settings::get_settings(),
         "bitools_save_connection" => connection::save_connection(&arguments),
+        "bitools_delete_connection" => connection::delete_connection(&arguments),
         "bitools_set_filter_value" => settings::set_filter_value(&arguments),
         "bitools_set_filter_values" => settings::set_filter_values(&arguments),
         "bitools_clear_filters" => settings::clear_filters(&arguments),
@@ -235,7 +254,7 @@ mod tests {
     #[test]
     fn tool_catalog_has_unique_names_and_schemas() {
         let tools = mcp_tools().get("tools").and_then(Value::as_array).expect("tools array").clone();
-        assert_eq!(tools.len(), 39);
+        assert_eq!(tools.len(), 42);
         let mut names = HashSet::new();
         for tool in &tools {
             let name = tool.get("name").and_then(Value::as_str).expect("tool name");

@@ -25,6 +25,8 @@ interface PanelQueryOptions {
   biConnections: BiConnection[];
   dashboardFilters: PanelFilterDef[];
   filterValues: Record<string, string>;
+  /** Panels that wait for a required filter, with its name. */
+  waiting: Record<string, string>;
   refreshIntervalMs: number;
   setNotice: (notice: string) => void;
 }
@@ -42,7 +44,7 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
  */
 export function usePanelQueries({
   ready, editing, activeDashboard, selectedPanel, connections, biConnections,
-  dashboardFilters, filterValues, refreshIntervalMs, setNotice,
+  dashboardFilters, filterValues, waiting, refreshIntervalMs, setNotice,
 }: PanelQueryOptions) {
   const [results, setResults] = useState<Record<string, QueryResult>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -66,7 +68,7 @@ export function usePanelQueries({
   const activeDashboardId = activeDashboard?.id ?? "";
 
   function requestFor(panel: Panel) {
-    if (!needsQuery(panel)) return null;
+    if (!needsQuery(panel) || waiting[panel.id]) return null;
     // Relative periods become dates here, so a refresh after midnight moves along.
     const values = resolveDates(filterValues);
     const rendered = renderSql(panel.sql, values);
@@ -98,10 +100,11 @@ export function usePanelQueries({
     requested.current[panel.id] = JSON.stringify(request);
     stale.current.delete(panel.id);
     wanted.current.delete(panel.id);
-    const report = (outcome: QueryResult | string) => reportRun(panelRun(activeDashboardId, panel, outcome));
+    const report = (outcome: QueryResult | string | { waitingFor: string }) => reportRun(panelRun(activeDashboardId, panel, outcome));
 
     setErrors((prev) => without(prev, panel.id));
     if (!request) {
+      if (waiting[panel.id]) report({ waitingFor: waiting[panel.id] });
       setResults((prev) => without(prev, panel.id));
       setBusy((prev) => without(prev, panel.id));
       return;
@@ -261,7 +264,7 @@ export function usePanelQueries({
 
   const requestsKey = useMemo(
     () => JSON.stringify((activeDashboard?.panels ?? []).map((panel) => [panel.id, requestFor(panel)])),
-    [activeDashboard, connections, biConnections, dashboardFilters, filterValues]
+    [activeDashboard, connections, biConnections, dashboardFilters, filterValues, waiting]
   );
 
   // Load what is shown when a dashboard opens, then only panels whose request changed.

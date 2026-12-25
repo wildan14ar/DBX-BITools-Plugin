@@ -1,7 +1,9 @@
 import type { ChangeEvent } from "react";
-import { filterKey } from "../../lib/filters";
+import { drillSources } from "../../lib/drill";
+import { filterLabel } from "../../lib/filter-text";
+import { dashboardFilters, filterKey } from "../../lib/filters";
 import { ALL_TABS } from "../../lib/tabs";
-import type { ChartType, ColorRule, Dashboard, Metric, NumberFormat, PanelConfig, PanelFilterDef } from "../../types";
+import type { ChartType, ColorRule, Dashboard, Metric, NumberFormat, Panel, PanelConfig, PanelFilterDef } from "../../types";
 import { Field, NumberField, TextField } from "./controls";
 
 type Select = ChangeEvent<HTMLSelectElement>;
@@ -204,13 +206,51 @@ export function CompareField({ config, columns, onChange }: {
   );
 }
 
+/** Which column of the clicked row fills which filter of the target. */
+function DrillParams({ panel, columns, filters, onChange }: {
+  panel: Panel;
+  columns: string[];
+  filters: PanelFilterDef[];
+  onChange: (params: Record<string, string> | undefined) => void;
+}) {
+  const params = panel.config.drill?.params ?? {};
+  const byName = drillSources({ ...panel, config: { ...panel.config, drill: undefined } }, filters, columns);
+  if (!filters.length) return <p className="bi-hint">The target has no filters yet, so it opens the same way for every click.</p>;
+  return (
+    <div className="drill-params" role="group" aria-label="Clicked values">
+      {filters.map((filter) => {
+        const key = filterKey(filter);
+        const match = byName.find((item) => item.filter === filter);
+        const lost = !!params[key] && columns.length > 0 && !columns.some((name) => name.toLowerCase() === params[key].toLowerCase());
+        const warn = lost || (!!filter.required && columns.length > 0 && !params[key] && !match);
+        return (
+          <label key={key}>
+            <span title={key}>{filterLabel(filter)}</span>
+            <select aria-label={`Column for ${filterLabel(filter)}`} aria-invalid={warn} value={params[key] ?? ""} onChange={(event: Select) => {
+              const { [key]: _old, ...rest } = params;
+              const next = event.currentTarget.value ? { ...rest, [key]: event.currentTarget.value } : rest;
+              onChange(Object.keys(next).length ? next : undefined);
+            }}>
+              <option value="">{match ? `${columnName(columns, match.index)} (same name)` : filter.required ? "Choose a column" : "Not from the click"}</option>
+              {columns.map((name, index) => name && <option key={index} value={name}>{name}</option>)}
+              {params[key] && !columns.includes(params[key]) && <option value={params[key]}>{params[key]}{lost ? " (not found)" : ""}</option>}
+            </select>
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Where a click leads: nowhere, another tab, or another dashboard. */
-export function DrillField({ value, dashboard, dashboards, onChange }: {
-  value: PanelConfig["drill"];
+export function DrillField({ panel, columns, dashboard, dashboards, onChange }: {
+  panel: Panel;
+  columns: string[];
   dashboard: Dashboard;
   dashboards: Dashboard[];
   onChange: (drill: PanelConfig["drill"]) => void;
 }) {
+  const value = panel.config.drill;
   const here = !!value && !value.dashboardId;
   const target = here ? dashboard : dashboards.find((item) => item.id === value?.dashboardId);
   return (
@@ -230,7 +270,8 @@ export function DrillField({ value, dashboard, dashboards, onChange }: {
           {target.tabs.map((tab) => <option key={tab.id} value={tab.id}>{tab.title}</option>)}
         </select>
       )}
-      <p className="bi-hint">Filters go along: the ones both sides share, and the clicked value when a filter there has the same name as the result column. Works outside Edit mode.</p>
+      {value && target && panel.chartType !== "kpi" && <DrillParams panel={panel} columns={columns} filters={dashboardFilters(target.panels)} onChange={(params) => onChange({ ...value, params })} />}
+      <p className="bi-hint">Filters go along: the ones both sides share, and the clicked value when a filter there has the same name as the result column or the column is chosen here. Works outside Edit mode.</p>
     </Field>
   );
 }
