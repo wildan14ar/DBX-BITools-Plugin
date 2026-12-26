@@ -285,7 +285,7 @@ export interface HostCapabilities {
   connectionsApi?: boolean;
   dataApi?: boolean;
   storage?: boolean;
-  fileTransfer?: { beginSave?: boolean };
+  fileTransfer?: { beginSave?: boolean; /** Files dropped from the OS: only on the desktop. */ drop?: boolean };
 }
 
 export interface DbxFileTransfer {

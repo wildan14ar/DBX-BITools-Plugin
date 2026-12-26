@@ -9,6 +9,7 @@ import ConnectionMapPage from "./components/ConnectionMapPage";
 import ConnectionsPage from "./components/ConnectionsPage";
 import HistoryPage from "./components/HistoryPage";
 import MetricsPage from "./components/MetricsPage";
+import ExportMenu from "./components/ExportMenu";
 import Inspector from "./components/Inspector";
 import { BrandIcon, SidebarIcon } from "./components/icons";
 import FilterBar, { FilterSummary } from "./components/FilterBar";
@@ -299,24 +300,6 @@ export default function App() {
           ) : null}
           <div className="top-actions">
             {w.activeDashboard && (
-              <>
-                <button
-                  type="button"
-                  className="btn subtle"
-                  disabled={exporting}
-                  title={`Export ${exportScope} as a PNG image`}
-                  onClick={() => void handleExportImage("png")}
-                >{exporting ? "Exporting…" : "PNG"}</button>
-                <button
-                  type="button"
-                  className="btn subtle"
-                  disabled={exporting}
-                  title={`Export ${exportScope} as a PDF`}
-                  onClick={() => void handleExportImage("pdf")}
-                >PDF</button>
-              </>
-            )}
-            {w.activeDashboard && (
               w.editing ? (
                 <>
                   <button type="button" className="btn subtle" onClick={w.cancelEdit}>Cancel</button>
@@ -331,6 +314,7 @@ export default function App() {
                 </>
               ) : (
                 <>
+                  <ExportMenu scope={exportScope} disabled={!w.ready} exporting={exporting} onExport={(format) => void handleExportImage(format)} />
                   <PresentMenu dashboards={dashboardsInTree(sidebarTree(w.folders, w.dashboards))} current={w.activeDashboard} disabled={!w.ready} onStart={startPresenting} />
                   <button type="button" className="btn subtle" onClick={w.startEdit} disabled={!w.ready}>Edit</button>
                   <RefreshMenu

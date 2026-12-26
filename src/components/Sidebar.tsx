@@ -24,6 +24,7 @@ import {
   SearchIcon,
   TrashIcon,
 } from "./icons";
+import ConfirmDialog from "./ConfirmDialog";
 import ResizablePane from "./ResizablePane";
 import SideMenu from "./SideMenu";
 
@@ -86,7 +87,7 @@ function Name({ text, query }: { text: string; query: string }) {
 
 export default function Sidebar(props: SidebarProps) {
   const [menu, setMenu] = useState<{ key: MenuKey; anchor: HTMLElement } | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState<ItemKey | null>(null);
   const [rename, setRename] = useState<{ key: ItemKey; value: string } | null>(null);
   const [query, setQuery] = useState("");
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -111,11 +112,8 @@ export default function Sidebar(props: SidebarProps) {
   const allCollapsed = props.folders.length > 0 && props.folders.every((folder) => props.collapsedFolderIds.includes(folder.id));
   const pageOpen = props.connectionsOpen || props.metricsOpen || props.historyOpen;
 
-  const closeMenu = () => { setMenu(null); setConfirming(false); };
-  const toggleMenu = (key: MenuKey, anchor: HTMLElement) => {
-    setConfirming(false);
-    setMenu(menu?.key === key ? null : { key, anchor });
-  };
+  const closeMenu = () => setMenu(null);
+  const toggleMenu = (key: MenuKey, anchor: HTMLElement) => setMenu(menu?.key === key ? null : { key, anchor });
   /** Runs a menu action and closes the menu. */
   const run = (action: () => void) => () => { closeMenu(); action(); };
 
@@ -250,6 +248,32 @@ export default function Sidebar(props: SidebarProps) {
     );
   }
 
+  function itemOf(key: ItemKey) {
+    const id = key.slice(key.indexOf(":") + 1);
+    const folder = key.startsWith("folder:") ? props.folders.find((item) => item.id === id) : undefined;
+    const dashboard = folder ? undefined : props.dashboards.find((item) => item.id === id);
+    return { id, folder, dashboard, name: folder?.name ?? dashboard?.title };
+  }
+
+  function deleteQuestion(key: ItemKey): ReactNode {
+    const { id, folder, dashboard, name } = itemOf(key);
+    if (name === undefined) return null;
+    const panels = dashboard?.panels.length ?? 0;
+    return (
+      <ConfirmDialog
+        title={`Delete ${folder ? "the folder" : "the dashboard"} “${name}”?`}
+        onCancel={() => setDeleting(null)}
+        onConfirm={() => { setDeleting(null); (folder ? props.onDeleteFolder : props.onDeleteDashboard)(id); }}
+      >
+        {folder
+          ? "The dashboards in it are kept and move out of the folder."
+          : panels
+            ? `${panels === 1 ? "Its panel is" : `Its ${panels} panels are`} deleted too. You can bring the dashboard back from History.`
+            : "It has no panels."}
+      </ConfirmDialog>
+    );
+  }
+
   function menuItems(key: MenuKey): ReactNode {
     if (key === "new") {
       return (
@@ -257,6 +281,7 @@ export default function Sidebar(props: SidebarProps) {
           <button type="button" onClick={run(() => props.onAddDashboard())}><DashboardPlusIcon /> New dashboard</button>
           <button type="button" onClick={run(() => props.onAddFolder())}><FolderPlusIcon /> New folder</button>
           <button type="button" disabled={!props.activeDashboardId} onClick={run(props.onAddPanel)}><PlusIcon /> New panel in this dashboard</button>
+          <button type="button" className="side-menu-split" onClick={run(() => fileRef.current?.click())}><ImportIcon /> Import a backup</button>
         </>
       );
     }
@@ -268,24 +293,8 @@ export default function Sidebar(props: SidebarProps) {
         </>
       );
     }
-    const id = key.slice(key.indexOf(":") + 1);
-    const folder = key.startsWith("folder:") ? props.folders.find((item) => item.id === id) : undefined;
-    const dashboard = folder ? undefined : props.dashboards.find((item) => item.id === id);
-    const name = folder?.name ?? dashboard?.title;
+    const { id, folder, dashboard, name } = itemOf(key as ItemKey);
     if (name === undefined) return null;
-    if (confirming) {
-      const panels = dashboard?.panels.length ?? 0;
-      return (
-        <div className="side-confirm">
-          <strong>Delete {name}?</strong>
-          <p>{folder ? "The dashboards in it are kept and move out of the folder." : `${panels} ${panels === 1 ? "panel goes" : "panels go"} with it.`}</p>
-          <div>
-            <button type="button" className="btn" onClick={closeMenu}>Cancel</button>
-            <button type="button" className="btn side-delete" onClick={run(() => (folder ? props.onDeleteFolder(id) : props.onDeleteDashboard(id)))}>Delete</button>
-          </div>
-        </div>
-      );
-    }
     return (
       <>
         {folder && <button type="button" onClick={run(() => props.onAddDashboard(id))}><DashboardPlusIcon /> New dashboard</button>}
@@ -293,7 +302,7 @@ export default function Sidebar(props: SidebarProps) {
         <button type="button" onClick={run(() => setRename({ key: key as ItemKey, value: name }))}><PencilIcon /> Rename</button>
         {dashboard && <button type="button" onClick={run(() => props.onDuplicateDashboard(id))}><CopyIcon /> Duplicate</button>}
         {dashboard && <button type="button" onClick={run(() => props.onExportDashboard(id))}><ExportIcon /> Export</button>}
-        <button type="button" className="danger" onClick={() => setConfirming(true)}><TrashIcon /> Delete</button>
+        <button type="button" className="danger" onClick={run(() => setDeleting(key as ItemKey))}><TrashIcon /> Delete</button>
       </>
     );
   }
@@ -315,7 +324,7 @@ export default function Sidebar(props: SidebarProps) {
               {allCollapsed ? <ExpandIcon /> : <CollapseIcon />}
             </button>
           )}
-          <button type="button" className="side-new" aria-label="New" title="New dashboard, folder or panel" aria-expanded={menu?.key === "new"} onClick={(event) => toggleMenu("new", event.currentTarget)}><PlusIcon /></button>
+          <button type="button" className="side-new" aria-label="New" title="New dashboard, folder or panel, or import a backup" aria-expanded={menu?.key === "new"} onClick={(event) => toggleMenu("new", event.currentTarget)}><PlusIcon /></button>
         </div>
 
         <div className="side-search">
@@ -349,7 +358,7 @@ export default function Sidebar(props: SidebarProps) {
           {pages.map((page) => (
             <button key={page.name} type="button" className={page.open ? "active" : ""} aria-current={page.open ? "page" : undefined} onClick={page.onOpen}>{page.icon} {page.name}</button>
           ))}
-          <button type="button" aria-expanded={menu?.key === "backup"} onClick={(event) => toggleMenu("backup", event.currentTarget)}><BackupIcon /> Backup</button>
+          <button type="button" aria-expanded={menu?.key === "backup"} onClick={(event) => toggleMenu("backup", event.currentTarget)}><BackupIcon /> Backup and import</button>
         </nav>
 
         <input
@@ -365,6 +374,7 @@ export default function Sidebar(props: SidebarProps) {
         />
       </aside>
       {menu && !props.collapsed && <SideMenu anchor={menu.anchor} label="Actions" onClose={closeMenu}>{menuItems(menu.key)}</SideMenu>}
+      {deleting && deleteQuestion(deleting)}
     </ResizablePane>
   );
 }

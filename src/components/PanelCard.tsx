@@ -97,9 +97,13 @@ export default memo(function PanelCard({
           <div className="card-menu-list">
             {editable && <button type="button" onClick={() => { setMenuOpen(false); actions.edit(panel); }}><PencilIcon /> Edit</button>}
             {editable && <button type="button" onClick={() => { setMenuOpen(false); actions.duplicate(panel); }}><CopyIcon /> Duplicate</button>}
-            <button type="button" onClick={() => { setMenuOpen(false); actions.downloadImage(panel); }}><ImageDownIcon /> Download Image</button>
-            <button type="button" onClick={() => { setMenuOpen(false); actions.downloadData(panel, "xlsx"); }}><ExportIcon /> Download XLSX</button>
-            <button type="button" onClick={() => { setMenuOpen(false); actions.downloadData(panel, "csv"); }}><ExportIcon /> Download CSV</button>
+            {!editable && (
+              <>
+                <button type="button" onClick={() => { setMenuOpen(false); actions.downloadImage(panel); }}><ImageDownIcon /> Download Image</button>
+                <button type="button" onClick={() => { setMenuOpen(false); actions.downloadData(panel, "xlsx"); }}><ExportIcon /> Download XLSX</button>
+                <button type="button" onClick={() => { setMenuOpen(false); actions.downloadData(panel, "csv"); }}><ExportIcon /> Download CSV</button>
+              </>
+            )}
             {editable && <button type="button" onClick={() => { setMenuOpen(false); actions.remove(panel); }}><TrashIcon /> Delete</button>}
           </div>
         )}

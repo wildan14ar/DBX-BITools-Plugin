@@ -3,7 +3,7 @@
   <h1>BITools</h1>
   <p><strong>Business Intelligence dashboards built inside DBX — powered by your existing connections.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.20.78-blue.svg" alt="version" />
+    <img src="https://img.shields.io/badge/version-0.20.80-blue.svg" alt="version" />
     <img src="https://img.shields.io/badge/license-Apache--2.0-green.svg" alt="license" />
     <img src="https://img.shields.io/badge/DBX-%3E%3D0.6-orange.svg" alt="DBX version" />
     <img src="https://img.shields.io/badge/stack-React%20%7C%20Rust-575fc9.svg" alt="stack" />
@@ -41,9 +41,9 @@ BITools is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds 
 - 🔌 **Host-powered data**: `host.connections:read` lists connections; `queryData()` runs SQL. Filter values are escaped into `{{column}}` placeholders.
 - 🎨 **Theme-aware**: consumes DBX `--color-*`, `--radius-*`, and `--font-*` tokens, with fallbacks for the CLI dev host.
 - ⏱️ **Auto-refresh** per dashboard, from every 5 seconds to every hour, or off.
-- 💾 **Portable backup**: save one dashboard from its `⋮` menu in the sidebar or all of them under *Backup*, and import either there.
+- 💾 **Portable backup**: save one dashboard from its `⋮` menu in the sidebar or all of them under *Backup and import*, and import either there or from `+`.
 - 📄 **Table pagination**: plain and pivot tables show 50 rows per page with `Prev`/`Next` controls; the page survives auto-refresh.
-- 🖼️ **Full-dashboard export**: topbar `PNG` or `PDF` (before `Edit`) captures the whole canvas; DBX's native save dialog lets you choose the local destination, with a browser download fallback. Per-panel image, XLSX and CSV downloads remain in the card menu.
+- 🖼️ **Full-dashboard export**: *Export* in the topbar saves a PNG image or a PDF (not while editing) and captures the whole canvas; DBX's native save dialog lets you choose the local destination, with a browser download fallback. Per-panel image, XLSX and CSV downloads are in the card menu, also only outside edit mode.
 - ⚡ **Near-instant MCP sync**: workbench state is re-read every second, so tool writes show up without a manual reload.
 - 🎨 **Color palettes** per chart or for a whole dashboard, matched to the DBX light and dark themes, plus custom colors.
 - 📅 **Relative dates**: *This month*, *Last 7 days* and more, in the filter or as its default.
@@ -63,7 +63,7 @@ BITools is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds 
 
 ## 🚀 Quick Start
 
-Requirements: Node.js 22+, Bun, Rust stable, DBX desktop ≥ 0.6.
+Requirements: Node.js 22+, Bun, Rust stable, DBX ≥ 0.6 (desktop, or [web/Docker](#dbx-in-docker)).
 
 ```bash
 bun install
@@ -83,7 +83,7 @@ bun run build
 npx @dbx-app/plugin-cli package .
 ```
 
-Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.78-linux-x64.dbxp`.
+Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.80-linux-x64.dbxp`.
 
 To install locally:
 
@@ -92,6 +92,22 @@ To install locally:
 3. Restart DBX if the **BITools** workbench does not appear.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development conventions.
+
+### DBX in Docker
+
+BITools also runs in the web version of DBX (`t8y2/dbx`). A DBX server refuses unsigned packages until you allow them:
+
+```yaml
+environment:
+  - DBX_PASSWORD=change-me
+  - DBX_ALLOW_UNSIGNED_PLUGINS=1
+volumes:
+  - dbx-data:/app/data
+```
+
+Then install the `linux-x64` or `linux-arm64` package in the Plugin Center. With this setting, anyone who has the DBX password can install native code on the server, so keep it off the public internet.
+
+Dashboards are stored on the server, in the `/app/data` volume, and everyone who opens this DBX sees the same ones. The open dashboard, its filter values and the collapsed folders are kept per browser. Up to 0.20.78 the web version kept dashboards in the browser; they move to the server the first time that browser opens a newer version.
 
 ## 🗂️ Project Layout
 
@@ -114,12 +130,12 @@ docs/                          # user guide, published with GitHub Pages
 
 ## 💾 Data & Backup
 
-State lives in `host.storage` under key `dashboard`, at `plugin-data/io.github.wildan14ar.bitools/ui-storage.json`. It stores folders, dashboards, panel configs, SQL, filter values, collapsed folders and refresh interval — never credentials or query results.
+State lives under key `dashboard` in `plugin-data/io.github.wildan14ar.bitools/ui-storage.json`. The BITools engine does all the reading and writing, for the workbench and for AI tools: it replaces the file in one step, lets one writer in at a time, and refuses a save that is based on an older version. `host.storage` is only used by DBX versions that do not report `fileTransfer.drop`, and in the web version for what is open in that browser. The file stores folders, dashboards, panel configs, SQL, filter values, collapsed folders and refresh interval — never credentials or query results.
 
 > ⚠️ The plugin ID changed from `io.github.wildan14ar.dbx-bi` to `io.github.wildan14ar.bitools`. Old data lives in the previous plugin-data directory and is not read automatically — export a dashboard from the old plugin before switching, then import it here.
 
-- **Export:** `⋮` beside a dashboard in the sidebar → *Export*; *Backup* → *Back up all dashboards* for everything
-- **Import:** *Backup* in the sidebar → *Import a backup* (full backups replace the workspace; dashboard backups merge and keep your other filters and settings)
+- **Export:** `⋮` beside a dashboard in the sidebar → *Export*; *Backup and import* → *Back up all dashboards* for everything
+- **Import:** `+` or *Backup and import* in the sidebar → *Import a backup* (full backups replace the workspace; dashboard backups merge and keep your other filters and settings)
 - **BITools connections:** *Connections* at the bottom of the sidebar creates named connections that link to a DBX connection and database. Panels use the name, so after a move or restore you only change the link. *Edit* opens a row, which is saved or cancelled on its own. Existing panels can be converted there with *Convert*. Removing one leaves its panels on the DBX connection it linked to.
 - **Match connections:** DBX gives every connection a random ID, so a backup also records the name and type of the DBX connections it uses (never hosts or passwords). An import first shows a page where you choose the DBX connection for each one; the same ID or a unique matching name is preselected. A dashboard import reuses BITools connections you already have.
 - A panel whose connection no longer exists shows an error instead of querying another connection.

@@ -72,9 +72,17 @@ body {
   .side-menu > button:disabled { @apply cursor-default opacity-50; }
   .side-menu > button svg { color: var(--color-muted-foreground); }
   .side-menu > button.danger, .side-menu > button.danger svg { color: var(--color-destructive, #dc2626); }
-  .side-confirm { @apply p-2; overflow-wrap: anywhere; }
-  .side-confirm p { @apply mb-3 mt-1 leading-relaxed; color: var(--color-muted-foreground); }
-  .side-confirm div { @apply flex justify-end gap-1.5; }
+  .side-menu > button.side-menu-split { @apply mt-1 h-9 rounded-t-none border-t pt-1; border-color: var(--color-border, #e4e8ee); }
+
+  .confirm-dialog { @apply m-auto rounded-xl border p-6; width: min(440px, calc(100vw - 32px)); background: var(--color-popover, var(--color-card, #fff)); color: var(--color-foreground); border-color: var(--color-border, #e4e8ee); box-shadow: 0 20px 60px rgb(0 0 0 / 30%); }
+  .confirm-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+  .confirm-body { @apply flex gap-4; }
+  .confirm-body > div { @apply min-w-0; overflow-wrap: anywhere; }
+  .confirm-icon { @apply grid size-10 shrink-0 place-items-center rounded-full; color: var(--color-destructive, #dc2626); background: color-mix(in srgb, var(--color-destructive, #dc2626) 12%, transparent); }
+  .confirm-body h2 { @apply m-0 text-base font-semibold leading-snug; }
+  .confirm-body p { @apply mb-0 mt-2 text-sm leading-relaxed; color: var(--color-muted-foreground); }
+  .confirm-actions { @apply mt-6 flex justify-end gap-2; }
+  .confirm-actions .btn { @apply h-9 px-4 text-sm; }
   .btn.side-delete { background: var(--color-destructive, #dc2626); border-color: transparent; color: #fff; }
 
   /* Header & buttons */
@@ -103,6 +111,7 @@ body {
   .btn.small { @apply h-7 px-2.5; }
   .btn:disabled { @apply cursor-default opacity-50; }
 
+  .menu-button { @apply gap-1.5; }
   .refresh-group { @apply relative flex; }
   .refresh-main { @apply flex items-center gap-1.5 rounded-r-none; }
   .refresh-icon { @apply grid h-8 w-8 place-items-center rounded-l-none p-0; border-left: 1px solid color-mix(in srgb, var(--color-primary-foreground, #fff) 35%, transparent); }

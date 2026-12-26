@@ -1,4 +1,6 @@
+use std::collections::hash_map::DefaultHasher;
 use std::fs;
+use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -146,16 +148,92 @@ pub fn mutate_state<F>(change: F) -> Result<Value, String>
 where
     F: FnOnce(&mut Value) -> Result<Value, String>,
 {
-    let _guard = STATE_LOCK.lock().map_err(|error| format!("storage lock unavailable: {error}"))?;
-    let mut raw = read_raw();
-    if !is_readable(&raw) || !file_is_readable() {
-        return Err("The saved dashboards cannot be read right now, so nothing was changed. Try again in a moment.".to_string());
-    }
+    let _guard = lock()?;
+    let mut raw = read_checked()?;
     let before = raw.get("dashboard").cloned().unwrap_or_else(default_state);
     let result = change_state(&mut raw, change)?;
     save_raw(&raw)?;
     history::record_changes(&before, &raw["dashboard"]);
     Ok(result)
+}
+
+/// Held while the state is read, changed and saved.
+struct StateGuard {
+    _file: fs::File,
+    _thread: std::sync::MutexGuard<'static, ()>,
+}
+
+/// One writer at a time, also across processes: DBX runs an engine for the
+/// workbench and dbx-mcp runs another one, both on the same file.
+fn lock() -> Result<StateGuard, String> {
+    let thread = STATE_LOCK.lock().map_err(|error| format!("storage lock unavailable: {error}"))?;
+    let file = lock_file(&storage_path().with_file_name(".ui-storage.lock"))?;
+    Ok(StateGuard { _file: file, _thread: thread })
+}
+
+/// The system releases the lock when the file closes, also after a crash.
+fn lock_file(path: &Path) -> Result<fs::File, String> {
+    let failed = |error: std::io::Error| format!("storage lock unavailable: {error}");
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).map_err(failed)?;
+    }
+    let file = fs::OpenOptions::new().create(true).truncate(false).write(true).open(path).map_err(failed)?;
+    match file.lock() {
+        // Some network drives have no locks; the revision check still applies there.
+        Err(error) if error.kind() != std::io::ErrorKind::Unsupported => Err(failed(error)),
+        _ => Ok(file),
+    }
+}
+
+/// `read_raw`, but an error instead of an empty state when the file is damaged.
+fn read_checked() -> Result<Value, String> {
+    let raw = read_raw();
+    if !is_readable(&raw) || !file_is_readable() {
+        return Err("The saved dashboards cannot be read right now, so nothing was changed. Try again in a moment.".to_string());
+    }
+    Ok(raw)
+}
+
+/// Changes whenever the state does.
+fn revision(state: &Value) -> String {
+    let mut hasher = DefaultHasher::new();
+    state.to_string().hash(&mut hasher);
+    format!("{:016x}", hasher.finish())
+}
+
+fn read_reply(state: Option<&Value>, known: &str) -> Value {
+    let Some(state) = state else { return json!({ "state": null, "revision": "" }) };
+    let revision = revision(state);
+    // Asked every second by every open browser, so do not send the same state again.
+    if revision == known { json!({ "unchanged": true }) } else { json!({ "state": state, "revision": revision }) }
+}
+
+fn shared_state() -> Result<Option<Value>, String> {
+    if !storage_path().exists() {
+        return Ok(None);
+    }
+    Ok(read_checked()?.get("dashboard").cloned())
+}
+
+/// The state for the workbench.
+pub fn read_shared(known: &str) -> Result<Value, String> {
+    let _guard = lock()?;
+    Ok(read_reply(shared_state()?.as_ref(), known))
+}
+
+/// Saves only on top of the revision the workbench knows: several people and
+/// AI tools share this state, and a later save must not undo an earlier one.
+pub fn write_shared(state: &Value, known: &str) -> Result<Value, String> {
+    if state.get("dashboards").and_then(Value::as_array).is_none() {
+        return Err("The state has no list of dashboards, so nothing was saved.".to_string());
+    }
+    let _guard = lock()?;
+    let current = shared_state()?.as_ref().map(revision).unwrap_or_default();
+    if current != known {
+        return Ok(json!({ "conflict": true }));
+    }
+    save_raw(&json!({ "dashboard": state }))?;
+    Ok(json!({ "revision": revision(state) }))
 }
 
 pub fn dashboards(state: &Value) -> &[Value] {
@@ -226,6 +304,35 @@ mod tests {
         assert!(is_readable(&raw("{\"dashboards\":")));
         assert!(!is_readable(&raw("{\"dashboards\"")));
         assert!(is_readable(&json!({ "dashboard": {} })));
+    }
+
+    #[test]
+    fn a_known_revision_is_not_sent_again() {
+        let state = json!({ "dashboards": [{ "id": "d1" }] });
+        let first = read_reply(Some(&state), "");
+        assert_eq!(first["state"], state);
+        assert_eq!(read_reply(Some(&state), first["revision"].as_str().unwrap()), json!({ "unchanged": true }));
+        let changed = json!({ "dashboards": [] });
+        assert_eq!(read_reply(Some(&changed), first["revision"].as_str().unwrap())["state"], changed);
+        assert_eq!(read_reply(None, ""), json!({ "state": null, "revision": "" }));
+    }
+
+    #[test]
+    fn a_second_engine_waits_for_the_first() {
+        let path = std::env::temp_dir().join(uid("bitools-lock")).join("lock");
+        let first = lock_file(&path).unwrap();
+        // Another handle on the file is what another process has.
+        let other = fs::OpenOptions::new().write(true).open(&path).unwrap();
+        assert!(other.try_lock().is_err());
+        drop(first);
+        assert!(other.try_lock().is_ok());
+        fs::remove_dir_all(path.parent().unwrap()).unwrap();
+    }
+
+    #[test]
+    fn a_state_without_dashboards_is_refused() {
+        assert!(write_shared(&json!({}), "").is_err());
+        assert!(write_shared(&Value::Null, "").is_err());
     }
 
     #[test]

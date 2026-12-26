@@ -105,13 +105,16 @@ footer{padding-block:36px 56px;color:var(--soft);font-size:15px}
 <section id="install"><div class="in two">
   <div>
     <h2>Install the package in DBX</h2>
-    <p class="lead">You need DBX desktop 0.6 or later and the BITools <code>.dbxp</code> file for your system, from the <a href="https://github.com/wildan14ar/DBX-BITools-Plugin/releases">releases page</a>.</p>
+    <p class="lead">You need DBX 0.6 or later and the BITools <code>.dbxp</code> file for your system, from the <a href="https://github.com/wildan14ar/DBX-BITools-Plugin/releases">releases page</a>.</p>
     <ol class="steps">
       <li>Open <strong>Plugin Center → Settings → developer options</strong> and allow unsigned development packages.</li>
       <li>On the same page, choose <strong>Install .dbxp</strong> and select the file.</li>
       <li>Open <strong>BITools</strong>. Restart DBX if it does not appear.</li>
     </ol>
     <p>To update, install the newer file the same way. Your dashboards stay; make a <a href="#backup">backup</a> first if they matter.</p>
+    <h3>DBX in Docker</h3>
+    <p>BITools also runs in the web version of DBX. Set <code>DBX_ALLOW_UNSIGNED_PLUGINS=1</code> on the container, keep <code>/app/data</code> on a volume, and install the <code>linux-x64</code> or <code>linux-arm64</code> file. Everyone who opens that DBX shares the same dashboards; filters and the open dashboard are kept per browser.</p>
+    <p>With that setting, anyone who has the DBX password can install native code on the server. Do not expose it to the internet.</p>
   </div>
   <div>
     <h3>Build the file yourself</h3>
@@ -223,7 +226,7 @@ npx @dbx-app/plugin-cli package .</code></pre>
       <h3>Click opens</h3>
       <p>A chart can lead to a tab or another dashboard instead of filtering. The clicked value goes along when a filter there has the same name as the column, and <strong>←</strong> brings you back. If the names differ, choose the column for each filter there.</p>
       <h3>Export</h3>
-      <p><strong>PNG</strong> and <strong>PDF</strong> at the top save the open tab. The <strong>⋮</strong> menu of a chart saves its image, or its data as XLSX or CSV.</p>
+      <p><strong>Export</strong> at the top saves the open tab as a PNG image or a PDF. The <strong>⋮</strong> menu of a chart saves its image, or its data as XLSX or CSV. Both are hidden while you edit.</p>
     </div>
   </div>
 </div></section>
@@ -340,7 +343,7 @@ npx @dbx-app/plugin-cli package .</code></pre>
     </div>
     <div>
       <h3>Backup</h3>
-      <p><strong>Backup</strong> in the sidebar saves all dashboards in one file, with connection names, metrics and SQL but no query results. <strong>Export</strong> in a dashboard’s menu saves just that one. An AI tool can write the same full backup when you ask for it.</p>
+      <p><strong>Backup and import</strong> in the sidebar saves all dashboards in one file, with connection names, metrics and SQL but no query results. <strong>Export</strong> in a dashboard’s menu saves just that one. An AI tool can write the same full backup when you ask for it.</p>
       <p><strong>Import a backup</strong> with all dashboards replaces your workspace. A file with one dashboard is added to it.</p>
     </div>
   </div>

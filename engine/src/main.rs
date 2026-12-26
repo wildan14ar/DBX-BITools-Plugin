@@ -9,7 +9,7 @@ use dbx_plugin_sdk::{
 };
 use serde_json::{json, Value};
 
-use crate::core::{history, status};
+use crate::core::{history, status, storage};
 use crate::core::util::connection_id;
 
 #[derive(Default)]
@@ -39,6 +39,11 @@ impl PluginHandler for Plugin {
                 .ok_or_else(|| PluginError::new(-32602, "Version not found")),
             "history/add" => history::record(&params["dashboard"], "you")
                 .map(|_| json!({ "success": true }))
+                .map_err(|error| PluginError::new(-32000, error)),
+            // The workbench keeps its state here: one place that saves in one piece.
+            "storage/read" => storage::read_shared(text(&params, "revision"))
+                .map_err(|error| PluginError::new(-32000, error)),
+            "storage/write" => storage::write_shared(&params["state"], text(&params, "revision"))
                 .map_err(|error| PluginError::new(-32000, error)),
             // Only the workbench can query DBX, so it tells how each panel went.
             "status/report" => status::report(&params)

@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { keepVersions, replacedDashboards } from "../lib/history";
 import { mergeStates, stableKey } from "../lib/merge";
-import { readStoredState, writeStoredState } from "../lib/storage";
-import type { HostStorage } from "../lib/storage";
+import { openStateStore, retryConflicts } from "../lib/state-store";
+import type { StateStore } from "../lib/state-store";
 import type { PluginState } from "../types";
 
 const POLL_MS = 1000;
@@ -21,11 +21,6 @@ interface StorageSyncOptions {
   setNotice: (notice: string) => void;
 }
 
-function hostStorage(): HostStorage | undefined {
-  const host = window.dbxPlugin;
-  return host.capabilities?.storage ? host.storage : undefined;
-}
-
 const hasDashboards = (saved: unknown) =>
   !!saved && typeof saved === "object" && Array.isArray((saved as { dashboards?: unknown }).dashboards);
 
@@ -42,6 +37,10 @@ export function useStorageSync(options: StorageSyncOptions) {
   const synced = useRef<{ key: string; state: PluginState } | null>(null);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
+  const store = useRef<StateStore | undefined>(undefined);
+  // What the host can do is known only once it is ready.
+  const openStore = () => (store.current ??= openStateStore(window.dbxPlugin));
+
   // Reads and writes take several host calls, so they must not interleave.
   function enqueue<T>(task: () => Promise<T>): Promise<T> {
     const result = queue.current.then(task);
@@ -50,8 +49,8 @@ export function useStorageSync(options: StorageSyncOptions) {
   }
 
   async function load(): Promise<unknown> {
-    const storage = hostStorage();
-    return storage ? enqueue(() => readStoredState(storage)) : null;
+    const storage = openStore();
+    return storage ? enqueue(() => storage.read()) : null;
   }
 
   function markLoaded(saved: unknown, state: PluginState) {
@@ -60,36 +59,39 @@ export function useStorageSync(options: StorageSyncOptions) {
 
   /** Overwrites storage, for example with an imported backup. */
   async function replace(state: PluginState): Promise<void> {
-    const storage = hostStorage();
+    const storage = openStore();
     if (!storage) return;
     await enqueue(async () => {
       const before = synced.current?.state;
-      await writeStoredState(storage, state);
+      await retryConflicts(async () => {
+        await storage.read();
+        await storage.write(state);
+      });
       if (before) void keepVersions(replacedDashboards(before, state));
       synced.current = { key: stableKey(state), state };
     });
   }
 
   async function save(silent = false): Promise<boolean> {
-    const storage = hostStorage();
+    const storage = openStore();
     if (!storage) {
       if (!silent) latest.current.setNotice("This host does not support plugin storage.");
       return false;
     }
     try {
-      await enqueue(async () => {
-        const saved = await readStoredState(storage);
+      await enqueue(() => retryConflicts(async () => {
+        const saved = await storage.read();
         const local = latest.current.current;
         const base = synced.current;
         const changed = base && hasDashboards(saved) && stableKey(saved) !== base.key;
         const stored = changed ? latest.current.resolve(saved) : base?.state;
         const next = changed && stored ? mergeStates(base.state, local, stored) : local;
-        await writeStoredState(storage, next);
+        await storage.write(next);
         if (stored) void keepVersions(replacedDashboards(stored, next));
         synced.current = { key: stableKey(next), state: next };
         // Keep anything the user changed while the save was running.
         if (changed) latest.current.apply(mergeStates(local, latest.current.current, next));
-      });
+      }));
       if (!silent) latest.current.setNotice("Dashboards saved.");
       return true;
     } catch (error) {
@@ -110,14 +112,15 @@ export function useStorageSync(options: StorageSyncOptions) {
 
   // MCP tools write plugin storage directly; pick up their changes in the UI.
   useEffect(() => {
-    const storage = hostStorage();
-    if (!ready || editing || !storage) return;
+    if (!ready || editing) return;
+    const storage = openStore();
+    if (!storage) return;
     let polling = false;
     const timer = window.setInterval(() => {
       if (polling || document.hidden) return;
       polling = true;
       enqueue(async () => {
-        const saved = await readStoredState(storage);
+        const saved = await storage.read();
         const base = synced.current;
         if (!base || latest.current.editing || !hasDashboards(saved)) return;
         const key = stableKey(saved);
