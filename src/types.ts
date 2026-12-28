@@ -208,7 +208,6 @@ export interface PanelConfig {
   levelsDeep?: number;
   calendarCellSize?: number;
   /** Map: URL to GeoJSON, region property name, and projection. */
-  mapSourceUrl?: string;
   mapRegionName?: string;
   mapRegion?: string;
   /** Map visualization type: choropleth (colored regions), bubble (sized circles), effect (ripple), flow (arrows), or heatmap (density). */

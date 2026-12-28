@@ -44,7 +44,7 @@ pub fn default_config(chart_type: &str) -> Value {
         "gantt" => json!({ "categoryColumn": 0, "startColumn": 1, "endColumn": 2, "padding": 4, "titlePosition": "top" }),
         "packedbubble" => json!({ "xColumn": 0, "yColumn": 1, "sizeColumn": 2, "padding": 4, "titlePosition": "top" }),
         "sparkline" => json!({ "xColumn": 0, "yColumn": 1, "padding": 4, "titlePosition": "top" }),
-        "map" => json!({ "regionColumn": 0, "yColumn": 1, "mapType": "choropleth", "mapSourceUrl": "https://cdn.jsdelivr.net/npm/echarts/map/json/world.json", "mapRegionName": "name", "padding": 4, "titlePosition": "top" }),
+        "map" => json!({ "regionColumn": 0, "yColumn": 1, "mapType": "choropleth", "mapRegion": "indonesia", "mapRegionName": "name", "padding": 4, "titlePosition": "top" }),
         "mixed" => json!({
             "xColumn": 0,
             "mixedConfig": [

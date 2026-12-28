@@ -868,14 +868,14 @@ function ConfigFields({
             </>
           )}
           
-          <Field label="Map source URL">
-            <input
-              type="text"
-              value={config.mapSourceUrl ?? "https://cdn.jsdelivr.net/npm/echarts/map/json/world.json"}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ mapSourceUrl: e.currentTarget.value })}
-              placeholder="https://cdn.jsdelivr.net/npm/echarts/map/json/world.json"
-            />
-            <p className="bi-hint">GeoJSON URL. Default: world map. Examples: Indonesia, US states, etc.</p>
+          <Field label="Map region">
+            <select
+              value={config.mapRegion ?? "world"}
+              onChange={(e: ChangeEvent<HTMLSelectElement>) => patchConfig({ mapRegion: e.currentTarget.value })}
+            >
+              <option value="world">World</option>
+              <option value="indonesia">Indonesia</option>
+            </select>
           </Field>
           
           <div className="ed-style-row">

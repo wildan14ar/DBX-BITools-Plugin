@@ -160,7 +160,7 @@ export function defaultConfig(chartType: ChartType): PanelConfig {
     case "sparkline":
       return { xColumn: 0, yColumn: 1, padding: 4, titlePosition: "top" };
     case "map":
-      return { regionColumn: 0, yColumn: 1, mapType: "choropleth", mapSourceUrl: "https://cdn.jsdelivr.net/npm/echarts/map/json/world.json", mapRegionName: "name", padding: 4, titlePosition: "top" };
+      return { regionColumn: 0, yColumn: 1, mapType: "choropleth", mapRegion: "indonesia", mapRegionName: "name", padding: 4, titlePosition: "top" };
     case "mixed":
       return {
         xColumn: 0,
