@@ -204,9 +204,35 @@ npx @dbx-app/plugin-cli package .</code></pre>
 
 <section id="charts"><div class="in">
   <h2>Pick the chart that answers the question</h2>
-  <p class="lead">Fifteen of them are shown here. Text panels and filters complete the set of seventeen.</p>
+  <p class="lead">Twenty-nine chart types are available, from simple bars to geographic maps and multi-series combinations. Fifteen are shown here.</p>
   <figure><img src="images/chart-gallery.webp" width="1600" height="1427" loading="lazy" alt="Fifteen charts: line, stacked area, bar, pie, combo, scatter, funnel, treemap, waterfall, heatmap, histogram, gauge, KPI, progress and table"></figure>
   <p>Heatmaps, pivot tables and stacked charts put hours, weekdays and months in their usual order, in English and Indonesian, whatever order the query returns. Weeks start on Monday.</p>
+  <div class="two wide">
+    <div>
+      <h3>Map charts for geographic data</h3>
+      <p>Five map types help you visualize location-based data:</p>
+      <ul>
+        <li><strong>Choropleth:</strong> color regions by value, such as sales by province</li>
+        <li><strong>Bubble:</strong> show sized circles at coordinates, like store performance by city</li>
+        <li><strong>Effect:</strong> animated ripples at locations, useful for highlighting important sites</li>
+        <li><strong>Flow:</strong> animated arrows between locations, showing logistics or migration</li>
+        <li><strong>Heatmap:</strong> density visualization, revealing clusters and hotspots</li>
+      </ul>
+      <p>Maps load GeoJSON from a URL (default: world map from CDN). You can point to country or province maps. Region names in your query must match the map's property values.</p>
+      <p>Coordinate-based maps (bubble, effect, flow, heatmap) need latitude and longitude columns. Use WGS84 decimal degrees.</p>
+    </div>
+    <div>
+      <h3>Mixed chart for multiple metrics</h3>
+      <p>Combine bar, line and area in a single chart. Each series can use the primary or secondary Y-axis, so you can compare metrics with different scales.</p>
+      <p>Common uses:</p>
+      <ul>
+        <li>Budget vs actual (bars) with a trend line</li>
+        <li>Sales volume (bars) and growth rate (line on the right axis)</li>
+        <li>Cumulative values (area) with daily figures (line)</li>
+      </ul>
+      <p>Add up to 10 series. Each can have its own color, labels, smooth curves and opacity. When metrics share the same scale, use stacked bar or multiple lines instead.</p>
+    </div>
+  </div>
   <div class="two wide">
     <div>
       <h3>How many items a chart shows</h3>
@@ -214,12 +240,12 @@ npx @dbx-app/plugin-cli package .</code></pre>
       <div class="scroll"><table>
         <thead><tr><th>Chart</th><th>Items</th><th>The rest</th></tr></thead>
         <tbody>
-          <tr><td>Pie</td><td>5</td><td>Joined into “Other”</td></tr>
-          <tr><td>Treemap</td><td>20</td><td>Joined into “Other”</td></tr>
+          <tr><td>Pie</td><td>5</td><td>Joined into "Other"</td></tr>
+          <tr><td>Treemap</td><td>20</td><td>Joined into "Other"</td></tr>
           <tr><td>Bar, combo, funnel</td><td>10</td><td>Left out</td></tr>
         </tbody>
       </table></div>
-      <p>Hours, dates and other sequences stay complete in bar, combo and funnel charts. Use the <strong>Top 5</strong> list on the card to look further for now, or <strong>Items to show</strong> in Chart Config to change it for good. Avoid <code>LIMIT</code> in the SQL of a pie, because “Other” would then be too small.</p>
+      <p>Hours, dates and other sequences stay complete in bar, combo and funnel charts. Use the <strong>Top 5</strong> list on the card to look further for now, or <strong>Items to show</strong> in Chart Config to change it for good. Avoid <code>LIMIT</code> in the SQL of a pie, because "Other" would then be too small.</p>
     </div>
     <div>
       <h3>Colors and numbers</h3>

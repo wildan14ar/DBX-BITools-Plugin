@@ -9,6 +9,8 @@ pub const CHART_TYPES: &[&str] = &[
     "text", "kpi", "table", "bar", "line", "area", "pie",
     "combo", "scatter", "gauge", "funnel", "treemap", "waterfall",
     "heatmap", "histogram", "progress", "filter",
+    "sunburst", "radar", "boxplot", "bullet", "sankey", "calendar",
+    "wordcloud", "gantt", "packedbubble", "sparkline", "map", "mixed",
 ];
 
 pub fn default_config(chart_type: &str) -> Value {
@@ -32,6 +34,26 @@ pub fn default_config(chart_type: &str) -> Value {
         "heatmap" => json!({ "xColumn": 0, "yColumn": 1, "valueColumn": 2, "padding": 4, "titlePosition": "top" }),
         "histogram" => json!({ "valueColumn": 0, "bins": 10, "padding": 4, "titlePosition": "top" }),
         "progress" => json!({ "valueColumn": 0, "targetColumn": 1, "max": 100, "padding": 4, "titlePosition": "top" }),
+        "sunburst" => json!({ "levelColumns": [0, 1, 2], "padding": 4, "titlePosition": "top" }),
+        "radar" => json!({ "radarColumns": [], "padding": 4, "titlePosition": "top" }),
+        "boxplot" => json!({ "categoryColumn": 0, "yColumn": 1, "padding": 4, "titlePosition": "top" }),
+        "bullet" => json!({ "categoryColumn": 0, "valueColumn": 1, "targetColumn": 2, "padding": 4, "titlePosition": "top" }),
+        "sankey" => json!({ "sourceColumn": 0, "targetColumn": 1, "valueColumn": 2, "padding": 4, "titlePosition": "top" }),
+        "calendar" => json!({ "xColumn": 0, "yColumn": 1, "calendarCellSize": 14, "padding": 4, "titlePosition": "top" }),
+        "wordcloud" => json!({ "xColumn": 0, "yColumn": 1, "padding": 4, "titlePosition": "top" }),
+        "gantt" => json!({ "categoryColumn": 0, "startColumn": 1, "endColumn": 2, "padding": 4, "titlePosition": "top" }),
+        "packedbubble" => json!({ "xColumn": 0, "yColumn": 1, "sizeColumn": 2, "padding": 4, "titlePosition": "top" }),
+        "sparkline" => json!({ "xColumn": 0, "yColumn": 1, "padding": 4, "titlePosition": "top" }),
+        "map" => json!({ "regionColumn": 0, "yColumn": 1, "mapType": "choropleth", "mapSourceUrl": "https://cdn.jsdelivr.net/npm/echarts/map/json/world.json", "mapRegionName": "name", "padding": 4, "titlePosition": "top" }),
+        "mixed" => json!({
+            "xColumn": 0,
+            "mixedConfig": [
+                { "column": 1, "type": "bar", "axis": "primary", "showLabels": false, "opacity": 1 },
+                { "column": 2, "type": "line", "axis": "primary", "showLabels": false, "smooth": false, "opacity": 1 }
+            ],
+            "padding": 4,
+            "titlePosition": "top"
+        }),
         _ => json!({}),
     }
 }

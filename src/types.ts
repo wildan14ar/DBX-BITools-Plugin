@@ -15,6 +15,18 @@ export type ChartType =
   | "heatmap"
   | "histogram"
   | "progress"
+  | "sunburst"
+  | "radar"
+  | "boxplot"
+  | "bullet"
+  | "sankey"
+  | "calendar"
+  | "wordcloud"
+  | "gantt"
+  | "packedbubble"
+  | "sparkline"
+  | "map"
+  | "mixed"
   | "filter";
 
 export type Aggregation = "sum" | "avg" | "count" | "min" | "max" | "last";
@@ -38,6 +50,17 @@ export interface ColorRule {
   /** Compares with this column of the same row instead of `value`. */
   compareColumn?: number;
   color: "good" | "warning" | "critical";
+}
+
+export interface MixedSeriesConfig {
+  column: number;
+  type: "bar" | "line" | "area";
+  axis: "primary" | "secondary";
+  stack?: string;
+  color?: string;
+  showLabels?: boolean;
+  opacity?: number;
+  smooth?: boolean;
 }
 
 export interface PanelFilterDef {
@@ -92,6 +115,8 @@ export interface PanelConfig {
   secondaryAxis?: boolean;
   sizeColumn?: number;
   colorColumn?: number;
+  /** Configuration for mixed/combination chart - allows multiple series with different types */
+  mixedConfig?: MixedSeriesConfig[];
   thresholds?: Array<{ value: number; color: string }>;
   valueColumn?: number;
   targetColumn?: number;
@@ -165,6 +190,30 @@ export interface PanelConfig {
   compareLabel?: string;
   lowerIsBetter?: boolean;
   sparkline?: boolean;
+  /** Sunburst: hierarchical levels from successive columns. */
+  levelColumns?: number[];
+  /** Radar: columns to plot as axes; without them the first numeric columns. */
+  radarColumns?: number[];
+  /** Box plot / bullet / packed bubble / gantt / map columns. */
+  categoryColumn?: number;
+  endColumn?: number;
+  taskColumn?: number;
+  startColumn?: number;
+  sourceColumn?: number;
+  weightColumn?: number;
+  latitudeColumn?: number;
+  longitudeColumn?: number;
+  regionColumn?: number;
+  /** Sunburst label depth; calendar cell shape; bullet orientation. */
+  levelsDeep?: number;
+  calendarCellSize?: number;
+  /** Map: URL to GeoJSON, region property name, and projection. */
+  mapSourceUrl?: string;
+  mapRegionName?: string;
+  mapRegion?: string;
+  /** Map visualization type: choropleth (colored regions), bubble (sized circles), effect (ripple), flow (arrows), or heatmap (density). */
+  mapType?: "choropleth" | "bubble" | "effect" | "flow" | "heatmap";
+  showRegionLabels?: boolean;
   titlePosition?: string;
   titleAlign?: string;
   titleBold?: boolean;

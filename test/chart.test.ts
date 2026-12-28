@@ -58,9 +58,21 @@ test("builds every additional chart type", () => {
     ["heatmap", { xColumn: 0, yColumn: 1, valueColumn: 2 }, '"type":"heatmap"'],
     ["histogram", { valueColumn: 0, bins: 3 }, '"type":"bar"'],
     ["progress", { valueColumn: 0, targetColumn: 1 }, '"markLine"'],
+    ["sunburst", { levelColumns: [0, 2, 1] }, '"type":"sunburst"'],
+    ["radar", { xColumn: 0, yColumn: 1 }, '"type":"radar"'],
+    ["boxplot", { categoryColumn: 0, yColumn: 1 }, '"type":"boxplot"'],
+    ["bullet", { categoryColumn: 0, valueColumn: 1, targetColumn: 2 }, '"markLine"'],
+    ["sankey", { sourceColumn: 0, targetColumn: 2, valueColumn: 1 }, '"type":"sankey"'],
+    ["calendar", { xColumn: 0, yColumn: 1 }, '"coordinateSystem":"calendar"'],
+    ["wordcloud", { xColumn: 0, yColumn: 1 }, '"type":"wordCloud"'],
+    ["gantt", { categoryColumn: 0, startColumn: 1, endColumn: 2 }, '"type":"custom"'],
+    ["packedbubble", { xColumn: 0, yColumn: 1 }, '"type":"scatter"'],
+    ["sparkline", { xColumn: 0, yColumn: 1 }, '"showSymbol":false'],
   ];
+  const ganttData = { columns: [], rows: [["Design", "2025-01-01", "2025-01-15"], ["Build", "2025-01-10", "2025-02-01"]] };
   for (const [type, config, needle] of cases) {
-    const option = buildChartOption(config, type, multi);
+    const data = type === "gantt" ? ganttData : multi;
+    const option = buildChartOption(config, type, data);
     expect(option, type).toBeTruthy();
     expect(JSON.stringify(option), type).toContain(needle);
   }

@@ -1,5 +1,5 @@
 {
-  "defaultLimit": { "pie": 5, "bar": 10, "combo": 10, "funnel": 10, "treemap": 20 },
+  "defaultLimit": { "pie": 5, "bar": 10, "combo": 10, "funnel": 10, "treemap": 20, "sunburst": 20, "radar": 0, "wordcloud": 30, "packedbubble": 50 },
   "commonConfig": ["padding", "titlePosition", "titleAlign", "titleBold", "titleItalic", "titleStrikethrough", "titleColor", "titleSize", "filters", "maxRows", "metric"],
   "datePresets": ["today", "yesterday", "last_7_days", "last_30_days", "this_week", "last_week", "this_month", "last_month", "this_quarter", "last_quarter", "this_year", "last_year"],
   "chartConfig": {
@@ -19,6 +19,18 @@
     "heatmap": ["palette", "axisTitleX", "axisTitleY", "opacity", "xColumn", "yColumn", "valueColumn", "colorRange", "min", "max", "cellLabels", "format"],
     "histogram": ["palette", "showLabels", "axisTitleX", "axisTitleY", "opacity", "valueColumn", "bins", "min", "max", "colorRange", "densityMode"],
     "progress": ["showLabels", "axisTitleX", "opacity", "valueColumn", "targetColumn", "max", "targetLabel", "showPercent", "thresholds", "format"],
+    "sunburst": ["palette", "colors", "showLabels", "levelColumns", "format", "clickFilter", "drill"],
+    "radar": ["palette", "colors", "radarColumns", "showLabels", "format"],
+    "boxplot": ["palette", "showLabels", "axisTitleX", "axisTitleY", "categoryColumn", "yColumn", "format"],
+    "bullet": ["palette", "showLabels", "axisTitleX", "categoryColumn", "valueColumn", "targetColumn", "thresholds", "format"],
+    "sankey": ["palette", "colors", "sourceColumn", "targetColumn", "valueColumn", "format"],
+    "calendar": ["palette", "colorRange", "xColumn", "yColumn", "calendarCellSize", "min", "max", "format"],
+    "wordcloud": ["palette", "colors", "showLabels", "xColumn", "yColumn", "sort", "limit"],
+    "gantt": ["palette", "showLabels", "axisTitleX", "axisTitleY", "categoryColumn", "startColumn", "endColumn", "format"],
+    "packedbubble": ["palette", "colors", "showLabels", "xColumn", "yColumn", "sizeColumn", "colorColumn", "colorScale", "symbolSizeRange", "format"],
+    "sparkline": ["palette", "colors", "xColumn", "yColumn", "smooth", "areaOpacity", "format"],
+    "map": ["palette", "colorRange", "regionColumn", "yColumn", "latitudeColumn", "longitudeColumn", "sizeColumn", "mapType", "mapSourceUrl", "mapRegionName", "showLabels", "fromLatColumn", "fromLonColumn", "toLatColumn", "toLonColumn", "pointSize", "blurSize", "min", "max", "format"],
+    "mixed": ["palette", "colors", "legend", "showLabels", "sort", "limit", "axisTitleX", "axisTitleY", "opacity", "xColumn", "mixedConfig", "format", "clickFilter", "drill"],
     "filter": []
   }
 }

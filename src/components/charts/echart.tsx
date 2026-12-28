@@ -4,27 +4,41 @@ import { chartTheme, onThemeChange } from "../../lib/chart-theme";
 import * as echarts from "echarts/core";
 import {
   BarChart as EBar,
+  BoxplotChart,
+  CustomChart,
   FunnelChart,
   GaugeChart,
+  GraphChart,
   HeatmapChart,
   LineChart as ELine,
+  LinesChart,
+  MapChart,
   PieChart as EPie,
+  RadarChart,
+  SankeyChart,
   ScatterChart,
+  SunburstChart,
   TreemapChart,
 } from "echarts/charts";
 import {
+  CalendarComponent,
+  GeoComponent,
   GridComponent,
   LegendComponent,
   MarkLineComponent,
+  MarkPointComponent,
   TitleComponent,
   TooltipComponent,
   VisualMapComponent,
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
+import "echarts-wordcloud";
 
 echarts.use([
   EBar, ELine, EPie, ScatterChart, GaugeChart, FunnelChart, TreemapChart, HeatmapChart,
+  SunburstChart, RadarChart, BoxplotChart, SankeyChart, GraphChart, LinesChart, MapChart, CustomChart,
   GridComponent, TitleComponent, TooltipComponent, LegendComponent, VisualMapComponent, MarkLineComponent,
+  MarkPointComponent, CalendarComponent, GeoComponent,
   CanvasRenderer,
 ]);
 

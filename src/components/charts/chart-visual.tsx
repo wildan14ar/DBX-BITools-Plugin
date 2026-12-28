@@ -10,11 +10,14 @@ import KpiChart from "./kpi-chart";
 import TableChart from "./table-chart";
 import type { ClickFilterProps } from "./table-chart";
 import TextChart from "./text-chart";
+import MapChart from "./MapChart";
 
 const NO_FILTERS: PanelFilterDef[] = [];
 const CHART_TYPES_WITH_DATA = [
   "bar", "line", "area", "pie", "combo", "scatter", "gauge",
   "funnel", "treemap", "waterfall", "heatmap", "histogram", "progress",
+  "sunburst", "radar", "boxplot", "bullet", "sankey", "calendar",
+  "wordcloud", "gantt", "packedbubble", "sparkline", "map", "mixed",
 ];
 
 export default function ChartVisual({
@@ -35,7 +38,7 @@ export default function ChartVisual({
 } & Omit<ClickFilterProps, "filterValues">) {
   const colors = useChartColors();
   const option = useMemo(
-    () => CHART_TYPES_WITH_DATA.includes(panel.chartType)
+    () => panel.chartType !== "map" && CHART_TYPES_WITH_DATA.includes(panel.chartType)
       ? buildChartOption(panel.config, panel.chartType, result, colors)
       : null,
     [panel.config, panel.chartType, result, colors]
@@ -57,6 +60,7 @@ export default function ChartVisual({
     case "text": return <TextChart config={panel.config} />;
     case "kpi": return <KpiChart config={panel.config} result={result} onDrill={onDrill && (() => onDrill())} />;
     case "table": return <TableChart config={panel.config} result={result} filters={filters} filterValues={filterValues} onFilter={onFilter} onDrill={onDrill} />;
+    case "map": return <MapChart config={panel.config} result={result} />;
     case "filter":
       return (
         <div className="filter-preview">

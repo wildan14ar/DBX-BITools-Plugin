@@ -33,7 +33,7 @@ BITools is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds 
 ## ✨ Features
 
 - 📊 **Multiple dashboards** at the root or inside a folder tree. Drag to sort or nest them, search in closed folders, and widen the sidebar for long names.
-- 📈 **17 chart types**: Text, KPI, Table (plain/pivot), Bar, Line, Area, Pie, Combo (bar + line, dual axis), Scatter, Gauge, Funnel, Treemap, Waterfall, Heatmap, Histogram, Progress (value vs target), and Filter. Bar/Line/Area support stacking by a series column.
+- 📈 **29 chart types**: Text, KPI, Table (plain/pivot), Bar, Line, Area, Pie, Combo (bar + line, dual axis), Scatter, Gauge, Funnel, Treemap, Waterfall, Heatmap, Histogram, Progress (value vs target), Filter, Sunburst, Radar, Box Plot, Bullet, Sankey, Calendar Heatmap, Word Cloud, Gantt, Packed Bubble, Sparkline, Map, and Mixed (combine bar/line/area with dual axes). Bar/Line/Area support stacking by a series column.
 - 🔎 **Filter bar** above the charts: searchable lists, a calendar with quick periods, number ranges and text, added to the SQL for you.
 - 🥧 **Readable by default**: a pie shows its 5 largest items and joins the rest into *Other*; bars show 10.
 - 🧱 **12-column canvas** with `react-grid-layout` — drag and resize panels in edit mode; view mode keeps the same static layout.
@@ -158,6 +158,14 @@ Enable **Plugin Center → Installed → Built-in AI tools**, create and open a 
 **Seeing the result:** the sidecar cannot query DBX, so the workbench reports how each panel's last run went (error, row count, column names, cut off or not; never the rows) and `bitools_get_panel_status` reads it. The dashboard has to be open in BITools. Panels an AI tool just wrote are loaded even when they are off screen. The reports are in `panel-status.json` in the plugin data folder.
 
 Agents should read `bitools://layout-guide` before building a dashboard: it defines the 12-column grid, a practical panel recipe, and the requirement to call `add_panel` sequentially. The first row should be a `text` panel describing the dashboard's purpose, data source, refresh cadence and filters — text panels need no SQL or connection. Full context is also available through the `layout-guide` prompt, and chart-specific keys, with the type, allowed values, default and meaning of each, through `bitools://chart-config`.
+
+**Map charts** (5 variants) and **Mixed charts** have comprehensive MCP documentation:
+- Use `mapNote` in `bitools://chart-config` for detailed map usage (choropleth, bubble, effect, flow, heatmap)
+- Use `mixedNote` in `bitools://chart-config` for mixed chart configuration (combining bar/line/area with dual axes)
+- Skills documentation (`bitools://skills/data-analyst` and `bitools://skills/business-analyst`) includes when to use these chart types
+- Map charts support custom GeoJSON URLs for country/state maps (default: world map from CDN)
+- Coordinate-based maps need latitude/longitude columns (WGS84 decimal degrees)
+- Mixed charts support unlimited series, each configurable: column, type, axis, colors, labels
 
 On the external `dbx-mcp` server the tools are named `dbx_bitools__<tool>`. They appear directly only when **Settings → MCP → Capabilities → Advanced settings → External plugin tool delivery** is set to **List directly (default)**. With **Lazy discovery**, only the meta tools `dbx_plugin_list`, `dbx_plugin_tools` and `dbx_plugin_call` are advertised.
 

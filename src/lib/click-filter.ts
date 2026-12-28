@@ -3,7 +3,7 @@ import { toNumber } from "./format";
 import type { ChartType, PanelConfig, PanelFilterDef } from "../types";
 
 /** Charts whose marks each stand for one category in `xColumn`. */
-const CLICKABLE: ChartType[] = ["bar", "line", "area", "pie", "combo", "funnel", "treemap", "waterfall"];
+const CLICKABLE: ChartType[] = ["bar", "line", "area", "pie", "combo", "funnel", "treemap", "waterfall", "sunburst", "radar", "packedbubble"];
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 

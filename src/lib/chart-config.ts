@@ -23,7 +23,7 @@ export function configForType(type: ChartType, config: PanelConfig): PanelConfig
 
 export function showsLabels(type: ChartType, config: PanelConfig): boolean {
   // These charts have no axis, so without labels their categories are anonymous.
-  return config.showLabels ?? (type === "pie" || type === "funnel" || type === "treemap");
+  return config.showLabels ?? (type === "pie" || type === "funnel" || type === "treemap" || type === "sunburst" || type === "wordcloud");
 }
 
 export function showsLegend(type: ChartType, config: PanelConfig, seriesCount = 1): boolean {

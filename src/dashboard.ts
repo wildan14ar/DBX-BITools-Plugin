@@ -30,6 +30,18 @@ export const CHART_TYPES: ChartType[] = [
   "heatmap",
   "histogram",
   "progress",
+  "sunburst",
+  "radar",
+  "boxplot",
+  "bullet",
+  "sankey",
+  "calendar",
+  "wordcloud",
+  "gantt",
+  "packedbubble",
+  "sparkline",
+  "map",
+  "mixed",
   "filter",
 ];
 const FILTER_TYPES: PanelFilterDef["type"][] = ["enum", "multi_enum", "date_range", "number_range", "text_contains"];
@@ -56,6 +68,18 @@ const SAMPLE_SQL: Record<ChartType, string> = {
   heatmap: "SELECT 'Mon' AS day, 'A' AS team, 5 AS n UNION ALL SELECT 'Mon', 'B', 8",
   histogram: "SELECT 12 AS value UNION ALL SELECT 19 UNION ALL SELECT 27",
   progress: "SELECT 78 AS value, 100 AS target",
+  sunburst: "SELECT 'Category' AS parent, 'Sub A' AS child, 10 AS value UNION ALL SELECT 'Category', 'Sub B', 20",
+  radar: "SELECT 'Speed' AS metric, 80 AS value UNION ALL SELECT 'Power', 65",
+  boxplot: "SELECT 'A' AS category, 12 AS value UNION ALL SELECT 'A', 15",
+  bullet: "SELECT 'Revenue' AS label, 2700 AS actual, 3000 AS target",
+  sankey: "SELECT 'Coal' AS source, 'Electricity' AS target, 100 AS value UNION ALL SELECT 'Electricity', 'Homes', 60",
+  calendar: "SELECT '2025-01-01' AS date, 12 AS value UNION ALL SELECT '2025-01-02', 19",
+  wordcloud: "SELECT 'data' AS name, 100 AS weight UNION ALL SELECT 'dashboard', 80",
+  gantt: "SELECT 'Design' AS task, '2025-01-01' AS start_date, '2025-01-15' AS end_date",
+  packedbubble: "SELECT 'A' AS label, 5 AS x, 5 AS y, 30 AS size UNION ALL SELECT 'B', 15, 12, 50",
+  sparkline: "SELECT 'Jan' AS month, 12 AS value UNION ALL SELECT 'Feb', 19",
+  map: "SELECT 'Indonesia' AS region, 100 AS value UNION ALL SELECT 'Japan', 80",
+  mixed: "SELECT 'Jan' AS month, 12 AS sales, 10 AS target, 8 AS forecast UNION ALL SELECT 'Feb', 19, 20, 15",
   filter: "SELECT 1 AS value",
 };
 
@@ -115,6 +139,38 @@ export function defaultConfig(chartType: ChartType): PanelConfig {
       return { valueColumn: 0, bins: 10, padding: 4, titlePosition: "top" };
     case "progress":
       return { valueColumn: 0, targetColumn: 1, max: 100, padding: 4, titlePosition: "top" };
+    case "sunburst":
+      return { levelColumns: [0, 1, 2], padding: 4, titlePosition: "top" };
+    case "radar":
+      return { radarColumns: [], padding: 4, titlePosition: "top" };
+    case "boxplot":
+      return { categoryColumn: 0, yColumn: 1, padding: 4, titlePosition: "top" };
+    case "bullet":
+      return { categoryColumn: 0, valueColumn: 1, targetColumn: 2, padding: 4, titlePosition: "top" };
+    case "sankey":
+      return { sourceColumn: 0, targetColumn: 1, valueColumn: 2, padding: 4, titlePosition: "top" };
+    case "calendar":
+      return { xColumn: 0, yColumn: 1, calendarCellSize: 14, padding: 4, titlePosition: "top" };
+    case "wordcloud":
+      return { xColumn: 0, yColumn: 1, padding: 4, titlePosition: "top" };
+    case "gantt":
+      return { categoryColumn: 0, startColumn: 1, endColumn: 2, padding: 4, titlePosition: "top" };
+    case "packedbubble":
+      return { xColumn: 0, yColumn: 1, sizeColumn: 2, padding: 4, titlePosition: "top" };
+    case "sparkline":
+      return { xColumn: 0, yColumn: 1, padding: 4, titlePosition: "top" };
+    case "map":
+      return { regionColumn: 0, yColumn: 1, mapType: "choropleth", mapSourceUrl: "https://cdn.jsdelivr.net/npm/echarts/map/json/world.json", mapRegionName: "name", padding: 4, titlePosition: "top" };
+    case "mixed":
+      return {
+        xColumn: 0,
+        mixedConfig: [
+          { column: 1, type: "bar", axis: "primary", showLabels: false, opacity: 1 },
+          { column: 2, type: "line", axis: "primary", showLabels: false, smooth: false, opacity: 1 },
+        ],
+        padding: 4,
+        titlePosition: "top",
+      };
     default:
       return { xColumn: 0, yColumn: 1, yAgg: "sum", barOrientation: "vertical", padding: 4, titlePosition: "top" };
   }

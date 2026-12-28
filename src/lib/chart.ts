@@ -438,6 +438,491 @@ function progressOption(config: PanelConfig, rows: unknown[][], colors: ChartCol
   };
 }
 
+function sunburstOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
+  const levels = config.levelColumns ?? [0, 1, 2];
+  const root: Record<string, unknown> = { children: [] };
+  for (const row of rows) {
+    let node = root;
+    for (let i = 0; i < levels.length; i++) {
+      const name = text(row[levels[i]]);
+      if (!name) break;
+      const children = (node.children ??= []) as Array<Record<string, unknown>>;
+      let child = children.find((c) => c.name === name);
+      if (!child) { child = { name, children: [] }; children.push(child); }
+      node = child;
+    }
+    const lastValueIdx = levels.length > 1 ? levels[Math.min(levels.length, rows[0]?.length ?? 0) - 1] : levels[0];
+    const valueIdx = levels[levels.length - 1] + 1 < (rows[0]?.length ?? 0) ? levels[levels.length - 1] + 1 : levels[levels.length - 1];
+    node.value = (node.value as number ?? 0) + num(row[valueIdx]);
+  }
+  function clean(node: Record<string, unknown>) {
+    const kids = (node.children ?? []) as Array<Record<string, unknown>>;
+    for (const kid of kids) clean(kid);
+    if (!kids.length) delete node.children;
+  }
+  clean(root);
+  const tiles = palette(config, colors);
+  return {
+    ...BASE,
+    color: tiles,
+    tooltip: { trigger: "item" },
+    series: [{
+      type: "sunburst",
+      data: ((root.children ?? []) as Array<Record<string, unknown>>),
+      label: labels(config, undefined, config.showLabels ?? true),
+      itemStyle: { borderColor: colors.surface, borderWidth: 1 },
+      ...animation,
+    }],
+  };
+}
+
+function radarOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
+  const xIdx = config.xColumn ?? 0;
+  const yIdx = config.yColumn ?? 1;
+  const aggRows = aggregateRows(rows, xIdx, yIdx, config.yAgg ?? "sum");
+  const names = aggRows.map((row) => text(row[xIdx]));
+  const values = aggRows.map((row) => num(row[yIdx]));
+  const max = config.max ?? Math.max(...values, 1);
+  return {
+    ...BASE,
+    color: palette(config, colors),
+    tooltip: { trigger: "item" },
+    radar: {
+      indicator: names.map((name) => ({ name, max })),
+      radius: "65%",
+    },
+    series: [{
+      type: "radar",
+      data: [{ value: values, name: "" }],
+      label: labels(config, undefined, config.showLabels ?? false),
+      areaStyle: { opacity: config.areaOpacity ?? 0.2 },
+      ...animation,
+    }],
+  };
+}
+
+function boxplotOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
+  const catIdx = config.categoryColumn ?? 0;
+  const valIdx = config.yColumn ?? 1;
+  const groups = new Map<string, number[]>();
+  for (const row of rows) {
+    const cat = text(row[catIdx]);
+    if (!groups.has(cat)) groups.set(cat, []);
+    groups.get(cat)!.push(num(row[valIdx]));
+  }
+  const categories = [...groups.keys()];
+  const data = categories.map((cat) => {
+    const vals = (groups.get(cat) ?? []).sort((a, b) => a - b);
+    const q = (p: number) => { const i = p * (vals.length - 1); const lo = Math.floor(i); return vals[lo] + (vals[Math.ceil(i)] - vals[lo]) * (i - lo); };
+    return [vals[0] ?? 0, q(0.25), q(0.5), q(0.75), vals[vals.length - 1] ?? 0];
+  });
+  return {
+    ...BASE,
+    tooltip: { trigger: "item" },
+    grid: { left: 30, right: 10, top: 20, bottom: 30 },
+    xAxis: axisTitle({ type: "category", data: categories, axisLabel: { fontSize: 9 } }, config.axisTitleX),
+    yAxis: axisTitle({ type: "value", axisLabel: { fontSize: 9 } }, config.axisTitleY),
+    series: [{
+      type: "boxplot",
+      data,
+      itemStyle: { color: palette(config, colors)[0], borderColor: colors.muted },
+      ...animation,
+    }],
+  };
+}
+
+function bulletOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
+  const catIdx = config.categoryColumn ?? 0;
+  const valIdx = config.valueColumn ?? 1;
+  const targetIdx = config.targetColumn ?? 2;
+  const categories = rows.map((row) => text(row[catIdx]));
+  const values = rows.map((row) => num(row[valIdx]));
+  const thresholds = colorStops(config) ?? [
+    { value: 0.6, color: colors.critical },
+    { value: 0.8, color: colors.warning },
+    { value: 1, color: colors.good },
+  ];
+  const max = config.max ?? Math.max(...values, ...rows.map((r) => num(r[targetIdx])), 100);
+  const colorFor = (value: number) => {
+    const ratio = max ? value / max : 0;
+    return (thresholds.find((t) => ratio <= t.value) ?? thresholds.at(-1))?.color ?? colors.series[0];
+  };
+  return {
+    ...BASE,
+    tooltip: { trigger: "axis" },
+    grid: { left: 80, right: 20, top: 6, bottom: 20 },
+    xAxis: axisTitle({ type: "value", max, axisLabel: { fontSize: 9 } }, config.axisTitleX),
+    yAxis: { type: "category", data: categories, axisLabel: { fontSize: 9 } },
+    series: [{
+      type: "bar",
+      data: values.map((v) => ({ value: v, itemStyle: { color: colorFor(v), borderRadius: [0, 4, 4, 0] } })),
+      barWidth: 18,
+      label: labels(config),
+      markLine: {
+        symbol: "none",
+        lineStyle: { color: colors.muted, width: 2, type: "solid" },
+        label: { show: false },
+        data: rows.map((row, i) => ({ xAxis: num(row[targetIdx]), yAxis: i })),
+      },
+      ...animation,
+    }],
+  };
+}
+
+function sankeyOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
+  const srcIdx = config.sourceColumn ?? 0;
+  const tgtIdx = config.targetColumn ?? 1;
+  const valIdx = config.valueColumn ?? 2;
+  const nameSet = new Set<string>();
+  const links: Array<Record<string, unknown>> = [];
+  for (const row of rows) {
+    const src = text(row[srcIdx]);
+    const tgt = text(row[tgtIdx]);
+    if (!src || !tgt) continue;
+    nameSet.add(src);
+    nameSet.add(tgt);
+    links.push({ source: src, target: tgt, value: num(row[valIdx]) });
+  }
+  const tiles = palette(config, colors);
+  return {
+    ...BASE,
+    color: tiles,
+    tooltip: { trigger: "item" },
+    series: [{
+      type: "sankey",
+      data: [...nameSet].map((name) => ({ name })),
+      links,
+      label: labels(config, undefined, config.showLabels ?? true),
+      itemStyle: { borderColor: colors.surface, borderWidth: 1 },
+      lineStyle: { opacity: 0.4 },
+      ...animation,
+    }],
+  };
+}
+
+function calendarOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
+  const dateIdx = config.xColumn ?? 0;
+  const valIdx = config.yColumn ?? 1;
+  const dates = rows.map((row) => text(row[dateIdx]).slice(0, 10)).filter(Boolean);
+  const values = rows.map((row) => num(row[valIdx]));
+  const min = config.min ?? Math.min(...values);
+  const max = config.max ?? Math.max(...values);
+  const sorted = dates.slice().sort();
+  const year = sorted[0]?.slice(0, 4) ?? new Date().getFullYear().toString();
+  const cellSize = config.calendarCellSize ?? 14;
+  return {
+    ...BASE,
+    tooltip: { position: "top" },
+    visualMap: {
+      min, max, calculable: true,
+      orient: "horizontal", left: "center", bottom: 0, itemWidth: 10, itemHeight: 120, textStyle: { fontSize: 8 },
+      inRange: { color: config.colorRange?.length ? config.colorRange : colors.ramp },
+    },
+    calendar: {
+      range: [`${year}-01-01`, `${year}-12-31`],
+      cellSize,
+      top: 30, left: 40, right: 10,
+      orient: "horizontal",
+      splitLine: { show: true, lineStyle: { color: colors.muted, width: 0.5 } },
+      itemStyle: { borderColor: colors.surface, borderWidth: 1 },
+      yearLabel: { show: false },
+    },
+    series: [{
+      type: "heatmap",
+      coordinateSystem: "calendar",
+      data: dates.map((d, i) => [d, values[i]]),
+    }],
+  };
+}
+
+function wordcloudOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
+  const nameIdx = config.xColumn ?? 0;
+  const valIdx = config.yColumn ?? 1;
+  const { rows: dataRows } = topItems(config, "wordcloud", rows, nameIdx, valIdx);
+  const tiles = palette(config, colors);
+  return {
+    ...BASE,
+    color: tiles,
+    tooltip: { trigger: "item" },
+    series: [{
+      type: "wordCloud",
+      data: dataRows.map((row) => ({ name: text(row[nameIdx]), value: num(row[valIdx]) })),
+      textStyle: { fontSize: 28, fontWeight: "bold" },
+      sizeRange: [12, 48],
+      rotationRange: [-45, 45],
+      rotationStep: 45,
+      gridSize: 8,
+      drawOutOfBound: false,
+    }],
+  };
+}
+
+function ganttOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
+  const taskIdx = config.categoryColumn ?? 0;
+  const startIdx = config.startColumn ?? 1;
+  const endIdx = config.endColumn ?? 2;
+  const tasks = rows.map((row) => text(row[taskIdx]));
+  const tiles = palette(config, colors);
+  const items = rows.map((row) => {
+    const start = new Date(text(row[startIdx])).getTime();
+    const end = new Date(text(row[endIdx])).getTime();
+    return { start, end, duration: end - start };
+  });
+  return {
+    ...BASE,
+    tooltip: {
+      trigger: "item",
+      formatter: (params: { dataIndex?: number }) => {
+        const i = params.dataIndex ?? 0;
+        const row = rows[i];
+        if (!row) return "";
+        return `${text(row[taskIdx])}<br/>${text(row[startIdx])} — ${text(row[endIdx])}`;
+      },
+    },
+    grid: { left: 80, right: 10, top: 6, bottom: 30 },
+    xAxis: {
+      type: "time",
+      axisLabel: { fontSize: 9 },
+      ...(config.axisTitleX ? { name: config.axisTitleX, nameTextStyle: { fontSize: 9 } } : {}),
+    },
+    yAxis: { type: "category", data: tasks, inverse: true, axisLabel: { fontSize: 9 } },
+    series: [
+      {
+        type: "custom",
+        renderItem: (_: unknown, api: { coord: (v: number[]) => number[]; value: (d: number) => number; size: (v: number[]) => number[] }) => {
+          const start = api.coord([api.value(1), api.value(0)]);
+          const end = api.coord([api.value(2), api.value(0)]);
+          const height = api.size([0, 1])[1] * 0.5;
+          const i = api.value(0) as number;
+          const color = tiles[i % tiles.length];
+          return {
+            type: "rect",
+            shape: { x: start[0], y: start[1] - height / 2, width: end[0] - start[0], height },
+            style: { fill: color },
+          };
+        },
+        encode: { x: [1, 2], y: 0 },
+        data: items.map((item, i) => [i, item.start, item.end]),
+      },
+    ],
+  };
+}
+
+function packedbubbleOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
+  const xIdx = config.xColumn ?? 0;
+  const yIdx = config.yColumn ?? 1;
+  const sizeIdx = config.sizeColumn != null && config.sizeColumn >= 0 ? config.sizeColumn : undefined;
+  const colorIdx = config.colorColumn != null && config.colorColumn >= 0 ? config.colorColumn : undefined;
+  const [minSize, maxSize] = config.symbolSizeRange ?? [10, 50];
+  const dataRows = rows;
+  const point = (row: unknown[]) => [num(row[xIdx]), num(row[yIdx])];
+  const size = sizeIdx != null
+    ? (value: number[]) => {
+        const vals = dataRows.map((r) => Math.abs(num(r[sizeIdx])));
+        const min = Math.min(...vals);
+        const max = Math.max(...vals) || 1;
+        const v = value[2] ?? min;
+        return minSize + (v - min) / (max - min) * (maxSize - minSize);
+      }
+    : maxSize / 2;
+  const groupNames = colorIdx != null ? naturalOrder(dataRows.map((row) => text(row[colorIdx]))) : [];
+  const series: Array<Record<string, unknown>> = colorIdx != null
+    ? groupNames.map((name, i) => ({
+        name, type: "scatter",
+        data: dataRows.filter((row) => text(row[colorIdx]) === name).map(point),
+        symbolSize: size,
+        itemStyle: { color: palette(config, colors)[i % palette(config, colors).length] },
+        label: labels(config, "{c}", config.showLabels ?? false),
+      }))
+    : [{
+        type: "scatter",
+        data: dataRows.map(point),
+        symbolSize: size,
+        itemStyle: { color: palette(config, colors)[0] },
+        label: labels(config, undefined, config.showLabels ?? false),
+      }];
+  return {
+    ...BASE,
+    color: config.colorScale?.length ? config.colorScale : palette(config, colors),
+    tooltip: { trigger: "item" },
+    legend: legend(showsLegend("packedbubble", config, series.length)),
+    grid: { left: 10, right: 10, top: plotTop(showsLegend("packedbubble", config, series.length)), bottom: 10 },
+    xAxis: { type: "value", show: false },
+    yAxis: { type: "value", show: false },
+    series,
+  };
+}
+
+function sparklineOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
+  const xIdx = config.xColumn ?? 0;
+  const yIdx = config.yColumn ?? 1;
+  const data = rows.map((row) => num(row[yIdx]));
+  return {
+    ...BASE,
+    grid: { left: 0, right: 0, top: 0, bottom: 0 },
+    xAxis: { type: "category", show: false, data: rows.map((row) => text(row[xIdx])) },
+    yAxis: { type: "value", show: false },
+    tooltip: { trigger: "axis", formatter: (params: Array<{ value: number; axisValue: string }>) => `${params[0]?.axisValue ?? ""}: ${params[0]?.value ?? ""}` },
+    series: [{
+      type: "line",
+      data,
+      smooth: config.smooth ?? true,
+      showSymbol: false,
+      areaStyle: config.areaOpacity !== 0 ? { opacity: config.areaOpacity ?? 0.3 } : undefined,
+      lineStyle: { width: 2, color: palette(config, colors)[0] },
+      itemStyle: { color: palette(config, colors)[0] },
+    }],
+  };
+}
+
+function mapOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
+  const regionIdx = config.regionColumn ?? 0;
+  const valIdx = config.yColumn ?? 1;
+  const latIdx = config.latitudeColumn != null && config.latitudeColumn >= 0 ? config.latitudeColumn : undefined;
+  const lonIdx = config.longitudeColumn != null && config.longitudeColumn >= 0 ? config.longitudeColumn : undefined;
+  const sizeIdx = config.sizeColumn != null && config.sizeColumn >= 0 ? config.sizeColumn : undefined;
+  const values = rows.map((row) => num(row[valIdx]));
+  const min = config.min ?? Math.min(...values);
+  const max = config.max ?? Math.max(...values);
+  if (latIdx != null && lonIdx != null) {
+    const data = rows.map((row) => [num(row[lonIdx]), num(row[latIdx]), num(row[valIdx]), text(row[regionIdx])]);
+    return {
+      ...BASE,
+      tooltip: { trigger: "item", formatter: (p: { value: unknown[] }) => `${p.value[3]}: ${p.value[2]}` },
+      grid: { left: 30, right: 10, top: 6, bottom: 30 },
+      xAxis: axisTitle({ type: "value", axisLabel: { fontSize: 9 } }, config.axisTitleX),
+      yAxis: axisTitle({ type: "value", axisLabel: { fontSize: 9 } }, config.axisTitleY),
+      visualMap: {
+        min, max, calculable: true, orient: "horizontal", left: "center", bottom: 0,
+        itemWidth: 10, itemHeight: 120, textStyle: { fontSize: 8 },
+        inRange: { color: config.colorRange?.length ? config.colorRange : colors.ramp },
+      },
+      series: [{
+        type: "scatter",
+        data,
+        symbolSize: sizeIdx != null ? (v: number[]) => Math.max(6, Math.min(30, num(v[sizeIdx]) / 2)) : 12,
+        encode: { tooltip: [0, 1, 2] },
+      }],
+    };
+  }
+  const sorted = [...rows].sort((a, b) => num(b[valIdx]) - num(a[valIdx]));
+  return {
+    ...BASE,
+    tooltip: { trigger: "axis" },
+    grid: { left: 80, right: 10, top: 6, bottom: 6 },
+    xAxis: axisTitle({ type: "value", axisLabel: { fontSize: 9 } }, config.axisTitleX),
+    yAxis: { type: "category", data: sorted.map((row) => text(row[regionIdx])), inverse: true, axisLabel: { fontSize: 9 } },
+    visualMap: {
+      min, max, calculable: true, orient: "horizontal", left: "center", bottom: 0,
+      itemWidth: 10, itemHeight: 120, textStyle: { fontSize: 8 },
+      inRange: { color: config.colorRange?.length ? config.colorRange : colors.ramp },
+    },
+    series: [{
+      type: "bar",
+      data: sorted.map((row) => num(row[valIdx])),
+      itemStyle: { borderRadius: [0, 4, 4, 0] },
+      label: labels(config),
+      ...animation,
+    }],
+  };
+}
+
+function mixedOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
+  const mixedConfig = config.mixedConfig || [];
+  const xColumn = config.xColumn ?? 0;
+
+  // Extract x-axis data
+  const xData = rows.map(row => String(row[xColumn] ?? ''));
+
+  // Build series array
+  const series: any[] = [];
+  const yAxisConfigs: any[] = [];
+
+  mixedConfig.forEach((seriesConfig, index) => {
+    const column = seriesConfig.column;
+    const type = seriesConfig.type;
+    const axis = seriesConfig.axis || 'primary';
+    const color = seriesConfig.color;
+
+    // Extract data for this series
+    const data = rows.map(row => {
+      const value = row[column];
+      return typeof value === 'number' ? value : parseFloat(String(value)) || 0;
+    });
+
+    const seriesItem: any = {
+      name: `Series ${index + 1}`,
+      type: type === 'area' ? 'line' : type,
+      data: data,
+      smooth: seriesConfig.smooth ?? false,
+      showSymbol: seriesConfig.showSymbols ?? true,
+      symbolSize: seriesConfig.symbolSize ?? 6,
+      itemStyle: color ? { color } : { color: palette(config, colors)[index % palette(config, colors).length] },
+      label: {
+        show: seriesConfig.showLabels ?? false,
+        position: 'top',
+      },
+      areaStyle: type === 'area' ? { opacity: seriesConfig.opacity ?? 0.3 } : undefined,
+      lineStyle: type === 'line' || type === 'area' ? { width: 2 } : undefined,
+      barWidth: seriesConfig.barWidth ?? '60%',
+    };
+
+    // Assign to yAxisIndex
+    if (axis === 'secondary') {
+      seriesItem.yAxisIndex = 1;
+      // Ensure we have a secondary y-axis config
+      if (yAxisConfigs.length < 2) {
+        yAxisConfigs[1] = {
+          type: 'value',
+          position: 'right',
+          axisLine: { show: true },
+          axisLabel: { show: true },
+        };
+      }
+    } else {
+      seriesItem.yAxisIndex = 0;
+    }
+
+    series.push(seriesItem);
+  });
+
+  // Build y-axis configs
+  if (yAxisConfigs.length === 0) {
+    yAxisConfigs.push({
+      type: 'value',
+      axisLine: { show: true },
+      axisLabel: { show: true },
+    });
+  }
+
+  return {
+    ...BASE,
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+    },
+    legend: {
+      show: true,
+      top: 0,
+    },
+    grid: {
+      left: '3%',
+      right: '4%',
+      bottom: '3%',
+      top: '15%',
+      containLabel: true,
+    },
+    xAxis: {
+      type: 'category',
+      data: xData,
+      axisLine: { show: true },
+      axisLabel: { show: true },
+    },
+    yAxis: yAxisConfigs,
+    series: series,
+  };
+}
+
 type Axis = Record<string, unknown> & { type?: string; axisLabel?: object };
 type Series = Record<string, unknown> & { label?: { formatter?: unknown }; tooltip?: object };
 
@@ -520,6 +1005,18 @@ function chartOption(
       return histogramOption(config, rows, colors);
     case "progress":
       return progressOption(config, rows, colors);
+    case "sunburst": return sunburstOption(config, rows, colors);
+    case "radar": return radarOption(config, rows, colors);
+    case "boxplot": return boxplotOption(config, rows, colors);
+    case "bullet": return bulletOption(config, rows, colors);
+    case "sankey": return sankeyOption(config, rows, colors);
+    case "calendar": return calendarOption(config, rows, colors);
+    case "wordcloud": return wordcloudOption(config, rows, colors);
+    case "gantt": return ganttOption(config, rows, colors);
+    case "packedbubble": return packedbubbleOption(config, rows, colors);
+    case "sparkline": return sparklineOption(config, rows, colors);
+    case "map": return mapOption(config, rows, colors);
+    case "mixed": return mixedOption(config, rows, colors);
     case "pie": {
       const mode = config.pieMode || "donut";
       const thickness = Number(config.donutThickness) || 45;

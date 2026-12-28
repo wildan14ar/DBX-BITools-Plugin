@@ -4,6 +4,8 @@
   color-scheme: light dark;
   /* DBX's own hover surface uses --color-muted (see plugin UI-kit tokens). */
   --dbx-bi-hover: var(--color-muted, var(--color-accent, #f4f4f5));
+  /* Fallback for DBX muted foreground when the theme variable is not set. */
+  --bi-muted-foreground: var(--color-muted-foreground, #52525b);
 }
 
 /* Native controls follow the DBX theme, not the operating system. */
@@ -26,12 +28,12 @@ body {
   .sidebar { @apply flex w-full min-w-0 flex-col overflow-hidden; background: var(--color-sidebar, var(--color-card, #fff)); color: var(--color-sidebar-foreground, var(--color-foreground)); border-right: 1px solid var(--color-sidebar-border, var(--color-border, #e4e8ee)); }
   .side-head { @apply flex h-16 shrink-0 items-center gap-1.5 border-b pl-4 pr-3; border-color: var(--color-sidebar-border, var(--color-border, #e4e8ee)); }
   .side-head h2 { @apply m-0 truncate text-sm font-semibold; }
-  .side-total { @apply mr-auto rounded-full px-1.5 text-[10px] font-medium leading-4 tabular-nums; background: var(--dbx-bi-hover); color: var(--color-muted-foreground); }
+  .side-total { @apply mr-auto rounded-full px-1.5 text-[11px] font-medium leading-4 tabular-nums; background: var(--dbx-bi-hover); color: var(--bi-muted-foreground); }
   .side-head .icon-btn { @apply grid size-7 place-items-center p-0; }
   .side-head .icon-btn:hover { background: var(--dbx-bi-hover); color: var(--color-foreground); }
   .side-new { @apply grid size-7 shrink-0 place-items-center rounded-md border-0; background: var(--color-primary, #2b6ef2); color: var(--color-primary-foreground, #fff); cursor: pointer; }
   .side-new:hover { filter: brightness(1.08); }
-  .side-search { @apply mx-3 mb-1 mt-3 flex h-8 shrink-0 items-center gap-2 rounded-md border px-2.5; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-muted-foreground); }
+  .side-search { @apply mx-3 mb-1 mt-3 flex h-8 shrink-0 items-center gap-2 rounded-md border px-2.5; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--bi-muted-foreground); }
   .side-search:focus-within { border-color: var(--color-primary, #2b6ef2); }
   .side-search input { @apply min-w-0 flex-1 border-0 bg-transparent p-0 text-xs; outline: none; color: var(--color-foreground); }
   .side-search button { @apply grid size-4 place-items-center border-0 bg-transparent p-0 text-sm leading-none; color: inherit; cursor: pointer; }
@@ -41,36 +43,36 @@ body {
   .dash-item.drop-after { box-shadow: inset 0 -2px 0 var(--color-primary, #2b6ef2); }
   .folder-head, .dash-item { @apply relative flex h-8 w-full shrink-0 items-center gap-2 rounded-md pl-2 pr-1 text-left text-xs; color: inherit; cursor: pointer; user-select: none; }
   .folder-head { @apply gap-1.5 pl-1 font-medium; }
-  .side-icon, .side-chev { @apply grid shrink-0 place-items-center; color: var(--color-muted-foreground); }
+  .side-icon, .side-chev { @apply grid shrink-0 place-items-center; color: var(--bi-muted-foreground); }
   .side-chev { transition: transform 120ms ease; }
   .side-chev.open { transform: rotate(90deg); }
   .side-name { @apply min-w-0 flex-1 truncate; line-height: 1.5; }
   .side-name mark { @apply rounded-sm; background: color-mix(in srgb, var(--color-primary, #2b6ef2) 25%, transparent); color: inherit; }
-  .side-count { @apply px-1.5 text-[10px] font-normal tabular-nums; color: var(--color-muted-foreground); }
+  .side-count { @apply px-1.5 text-[11px] font-normal tabular-nums; color: var(--bi-muted-foreground); }
   /* The line ties the dashboards to their folder. */
   .folder-items { @apply mb-1 ml-[11px] flex flex-col gap-0.5 border-l pl-2 pt-0.5; border-color: var(--color-sidebar-border, var(--color-border, #e4e8ee)); }
   :is(.folder-head, .dash-item, .side-nav button):hover, :is(.folder-head, .dash-item).menu-open { background: var(--dbx-bi-hover); }
   .dash-item.active, .side-nav button.active { @apply font-semibold; background: color-mix(in srgb, var(--color-primary, #2b6ef2) 13%, transparent); color: var(--color-foreground); }
   .dash-item.active .side-icon, .side-nav button.active svg, .folder-head.holds-active .side-icon { color: var(--color-primary, #2b6ef2); }
   .folder-head.holds-active { @apply font-semibold; }
-  .side-more { @apply hidden size-6 shrink-0 place-items-center rounded border-0 bg-transparent p-0; color: var(--color-muted-foreground); cursor: pointer; }
+  .side-more { @apply hidden size-6 shrink-0 place-items-center rounded border-0 bg-transparent p-0; color: var(--bi-muted-foreground); cursor: pointer; }
   .side-more:hover { color: var(--color-foreground); background: color-mix(in srgb, var(--color-foreground) 10%, transparent); }
   /* The menu button takes the place of the count. */
   :is(.folder-head, .dash-item):is(:hover, :focus-within, .menu-open) .side-more { @apply grid; }
   .folder-head:is(:hover, :focus-within, .menu-open) .side-count { @apply hidden; }
   :is(.folder-head, .dash-item, .side-nav button, .side-new, .side-more, .side-menu button):focus-visible { outline: 2px solid var(--color-primary, #2b6ef2); outline-offset: -2px; }
   .side-rename { @apply h-6 min-w-0 flex-1 rounded border px-1.5 text-xs font-normal; border-color: var(--color-primary, #2b6ef2); background: var(--color-background, #fff); color: var(--color-foreground); outline: none; }
-  .side-empty-folder { @apply h-7 border-0 bg-transparent px-2 text-left text-[11px]; color: var(--color-muted-foreground); cursor: pointer; }
+  .side-empty-folder { @apply h-7 border-0 bg-transparent px-2 text-left text-[12px]; color: var(--bi-muted-foreground); cursor: pointer; }
   .side-empty-folder:hover { color: var(--color-primary, #2b6ef2); }
-  .side-none { @apply m-0 px-2 py-6 text-center text-xs leading-relaxed; color: var(--color-muted-foreground); overflow-wrap: anywhere; }
+  .side-none { @apply m-0 px-2 py-6 text-center text-xs leading-relaxed; color: var(--bi-muted-foreground); overflow-wrap: anywhere; }
   .side-nav { @apply flex shrink-0 flex-col gap-0.5 border-t p-2; border-color: var(--color-sidebar-border, var(--color-border, #e4e8ee)); }
   .side-nav button { @apply flex h-8 w-full items-center gap-2 rounded-md border-0 bg-transparent px-2 text-left text-xs; color: inherit; cursor: pointer; }
-  .side-nav svg { color: var(--color-muted-foreground); }
+  .side-nav svg { color: var(--bi-muted-foreground); }
   .side-menu { @apply fixed z-50 flex min-w-[176px] max-w-[260px] flex-col gap-0.5 rounded-lg border p-1 text-xs; background: var(--color-popover, var(--color-card, #fff)); color: var(--color-foreground); border-color: var(--color-border, #e4e8ee); box-shadow: 0 8px 28px rgb(0 0 0 / 18%); }
   .side-menu > button { @apply flex h-8 items-center gap-2 rounded border-0 bg-transparent px-2 text-left; color: inherit; cursor: pointer; }
   .side-menu > button:hover { background: var(--dbx-bi-hover); }
   .side-menu > button:disabled { @apply cursor-default opacity-50; }
-  .side-menu > button svg { color: var(--color-muted-foreground); }
+  .side-menu > button svg { color: var(--bi-muted-foreground); }
   .side-menu > button.danger, .side-menu > button.danger svg { color: var(--color-destructive, #dc2626); }
   .side-menu > button.side-menu-split { @apply mt-1 h-9 rounded-t-none border-t pt-1; border-color: var(--color-border, #e4e8ee); }
 
@@ -80,7 +82,7 @@ body {
   .confirm-body > div { @apply min-w-0; overflow-wrap: anywhere; }
   .confirm-icon { @apply grid size-10 shrink-0 place-items-center rounded-full; color: var(--color-destructive, #dc2626); background: color-mix(in srgb, var(--color-destructive, #dc2626) 12%, transparent); }
   .confirm-body h2 { @apply m-0 text-base font-semibold leading-snug; }
-  .confirm-body p { @apply mb-0 mt-2 text-sm leading-relaxed; color: var(--color-muted-foreground); }
+  .confirm-body p { @apply mb-0 mt-2 text-sm leading-relaxed; color: var(--bi-muted-foreground); }
   .confirm-actions { @apply mt-6 flex justify-end gap-2; }
   .confirm-actions .btn { @apply h-9 px-4 text-sm; }
   .btn.side-delete { background: var(--color-destructive, #dc2626); border-color: transparent; color: #fff; }
@@ -88,8 +90,8 @@ body {
   /* Header & buttons */
   .workspace { @apply flex min-w-0 flex-1 flex-col overflow-hidden; }
   .topbar { @apply flex h-16 shrink-0 items-center gap-2 border-b px-6; background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
-  .crumb { @apply whitespace-nowrap text-[13px]; color: var(--color-muted-foreground); }
-  .crumb.home { @apply grid size-6 place-items-center rounded border-0 bg-transparent p-0; color: var(--color-muted-foreground); cursor: pointer; }
+  .crumb { @apply whitespace-nowrap text-[13px]; color: var(--bi-muted-foreground); }
+  .crumb.home { @apply grid size-6 place-items-center rounded border-0 bg-transparent p-0; color: var(--bi-muted-foreground); cursor: pointer; }
   .crumb.home:hover { background: transparent; color: var(--color-primary, #2b6ef2); }
   .crumb.home svg { transition: transform 150ms ease; }
   .crumb.home:hover svg { animation: dbx-home-hop 500ms ease; }
@@ -121,30 +123,30 @@ body {
   .refresh-menu button { @apply flex items-center justify-between gap-2 rounded px-2 py-1.5 text-left text-[11px]; border: 0; background: transparent; color: var(--color-foreground); cursor: pointer; }
   .refresh-menu button:hover { background: var(--dbx-bi-hover); }
   .refresh-menu button.active { background: var(--color-primary-alpha, var(--dbx-bi-hover)); }
-  .refresh-menu-heading { @apply px-2 pb-0.5 pt-1 text-[9px] font-bold uppercase tracking-wider; color: var(--color-muted-foreground); }
+  .refresh-menu-heading { @apply px-2 pb-0.5 pt-1 text-[10px] font-bold uppercase tracking-wider; color: var(--bi-muted-foreground); }
   .refresh-menu-dot { @apply size-1.5 shrink-0 rounded-full; background: var(--color-primary, #2b6ef2); }
   .refresh-menu-label { @apply truncate; }
   .refresh-menu .refresh-menu-all { @apply mt-0.5 rounded-none border-t pt-2; border-color: var(--color-border, #e4e8ee); }
-  .refresh-menu-type { @apply shrink-0 text-[9px] uppercase; color: var(--color-muted-foreground); }
+  .refresh-menu-type { @apply shrink-0 text-[10px] uppercase; color: var(--bi-muted-foreground); }
 
   /* Tabs, drill-down and presentation */
   .tab-bar { @apply flex h-9 shrink-0 items-stretch gap-1 border-b px-6; background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
   .tab-list { @apply flex min-w-0 items-stretch gap-1 overflow-x-auto overflow-y-hidden; scrollbar-width: thin; }
-  .tab { @apply inline-flex shrink-0 items-center whitespace-nowrap border-0 bg-transparent px-3 text-xs; border-bottom: 2px solid transparent; color: var(--color-muted-foreground); cursor: pointer; }
+  .tab { @apply inline-flex shrink-0 items-center whitespace-nowrap border-0 bg-transparent px-3 text-xs; border-bottom: 2px solid transparent; color: var(--bi-muted-foreground); cursor: pointer; }
   .tab:hover { color: var(--color-foreground); }
   .tab.active { border-bottom-color: var(--color-primary, #2b6ef2); color: var(--color-foreground); font-weight: 600; }
   .tab-edit { @apply gap-0.5 px-1; cursor: default; }
   .tab-edit input { @apply h-6 w-32 rounded border px-1.5 text-xs font-normal; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
-  .tab-edit button { @apply grid size-5 place-items-center rounded border-0 bg-transparent text-sm; color: var(--color-muted-foreground); cursor: pointer; }
+  .tab-edit button { @apply grid size-5 place-items-center rounded border-0 bg-transparent text-sm; color: var(--bi-muted-foreground); cursor: pointer; }
   .tab-edit button:hover:not(:disabled) { background: var(--dbx-bi-hover); color: var(--color-foreground); }
   .tab-edit button:disabled { @apply cursor-default opacity-35; }
-  .tab-empty { @apply py-16 text-center text-xs; color: var(--color-muted-foreground); }
+  .tab-empty { @apply py-16 text-center text-xs; color: var(--bi-muted-foreground); }
   .drill-back { @apply max-w-[220px] shrink-0 overflow-hidden; }
   .bi-drill { @apply cursor-pointer border-0 bg-transparent p-0; font-family: inherit; }
   .bi-drill:hover, .bi-row-drill:hover .bi-cell-filter { text-decoration: underline; }
   .bi-table .bi-row-drill { cursor: pointer; }
   .bi-table .bi-row-drill:hover td { background: var(--dbx-bi-hover); }
-  .bi-metric-info { @apply ml-1.5 inline-grid size-3.5 place-items-center rounded-full border align-middle text-[9px] font-semibold italic leading-none; border-color: currentColor; color: var(--color-muted-foreground); cursor: help; }
+  .bi-metric-info { @apply ml-1.5 inline-grid size-3.5 place-items-center rounded-full border align-middle text-[9px] font-semibold italic leading-none; border-color: currentColor; color: var(--bi-muted-foreground); cursor: help; }
   .present-menu { @apply min-w-[200px]; max-height: none; }
   .refresh-menu .present-start { @apply mt-1 justify-center text-xs; background: var(--color-primary, #2b6ef2); color: var(--color-primary-foreground, #fff); }
   .presenting .topbar { display: none; }
@@ -155,7 +157,7 @@ body {
   .present-bar button { @apply h-7 rounded border-0 bg-transparent px-2.5 text-xs; color: inherit; cursor: pointer; }
   .present-bar button:hover:not(:disabled) { background: var(--dbx-bi-hover); }
   .present-bar button:disabled { @apply cursor-default opacity-35; }
-  .present-bar span { @apply px-1 tabular-nums; color: var(--color-muted-foreground); }
+  .present-bar span { @apply px-1 tabular-nums; color: var(--bi-muted-foreground); }
 
   /* Content & home */
   .body { @apply flex min-h-0 flex-1 overflow-hidden; }
@@ -165,11 +167,11 @@ body {
   .conn-content { @apply flex min-h-0 flex-1 flex-col gap-8 overflow-auto px-6 py-5; }
   .conn-section { @apply flex w-full min-w-[720px] flex-col; }
   .conn-section h2 { @apply text-sm font-semibold; color: var(--color-foreground); }
-  .conn-section > p { @apply mt-0.5 text-xs; color: var(--color-muted-foreground); }
+  .conn-section > p { @apply mt-0.5 text-xs; color: var(--bi-muted-foreground); }
   .conn-section > p + .conn-table-wrap { @apply mt-3; }
   .conn-table-wrap { @apply overflow-hidden border; border-radius: var(--radius-lg, 8px); border-color: var(--color-border, #e4e8ee); background: var(--color-card, #fff); }
   .conn-table { @apply w-full table-fixed border-collapse text-xs; color: var(--color-card-foreground, var(--color-foreground)); }
-  .conn-table th { @apply h-8 px-4 text-left text-[11px] font-medium; background: var(--color-muted, transparent); color: var(--color-muted-foreground); }
+  .conn-table th { @apply h-8 px-4 text-left text-[12px] font-medium; background: var(--color-muted, transparent); color: var(--bi-muted-foreground); }
   .conn-table th:nth-child(1) { width: 26%; }
   .conn-table th:nth-child(2) { width: 26%; }
   .conn-table th:nth-child(3) { width: 18%; }
@@ -190,9 +192,9 @@ body {
   .conn-dot { @apply size-2 shrink-0 rounded-full; background: var(--color-warning, #d97706); }
   .conn-dot.linked { background: var(--color-success, #16a34a); }
   .conn-usage { @apply grid min-w-0; }
-  .conn-usage .conn-muted { @apply truncate text-[11px]; }
-  .conn-table .conn-muted { color: var(--color-muted-foreground); }
-  .conn-table .conn-empty { @apply py-8 text-center; color: var(--color-muted-foreground); }
+  .conn-usage .conn-muted { @apply truncate text-[12px]; }
+  .conn-table .conn-muted { color: var(--bi-muted-foreground); }
+  .conn-table .conn-empty { @apply py-8 text-center; color: var(--bi-muted-foreground); }
   .conn-row-actions { @apply flex items-center justify-end gap-2; }
   .conn-row-actions .icon-btn { @apply inline-flex size-7 items-center justify-center; }
   .conn-row-actions .icon-btn:hover { background: var(--dbx-bi-hover); color: var(--color-foreground); }
@@ -200,7 +202,7 @@ body {
   .home-card { @apply max-w-[460px] rounded-lg border p-9 text-center shadow-sm; background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
   .home-mark { @apply mx-auto mb-3 grid size-10 place-items-center rounded-md text-2xl; background: var(--color-primary, #2b6ef2); color: var(--color-primary-foreground, #fff); }
   .home-card h1 { @apply mb-2 text-xl font-bold; }
-  .home-card p { @apply mb-5 text-[13px] leading-relaxed; color: var(--color-muted-foreground); }
+  .home-card p { @apply mb-5 text-[13px] leading-relaxed; color: var(--bi-muted-foreground); }
 
   /* At least as tall as the screen, so a chart can be dragged anywhere below the others. */
   .dashboard-canvas { @apply flex w-full flex-col; min-height: 100%; }
@@ -219,7 +221,7 @@ body {
   /* Panels */
   .card { @apply relative flex min-h-0 flex-col rounded-md border shadow-sm; background: var(--color-card, #fff); color: var(--color-card-foreground, var(--color-foreground)); border-color: var(--color-border, #e4e8ee); border-radius: var(--radius-md, 6px); }
   .card-menu { @apply absolute right-1 top-1 z-20; }
-  .card-menu-trigger { @apply grid size-6 place-items-center rounded border-0 bg-transparent opacity-50; color: var(--color-muted-foreground); cursor: pointer; }
+  .card-menu-trigger { @apply grid size-6 place-items-center rounded border-0 bg-transparent opacity-50; color: var(--bi-muted-foreground); cursor: pointer; }
   .card:hover .card-menu-trigger, .card-menu-trigger[aria-expanded="true"] { @apply opacity-100; }
   .card-head.has-menu { @apply pr-8; }
   .card.selected { border-color: var(--color-primary, #2b6ef2); }
@@ -229,22 +231,22 @@ body {
   .rgl-wrap .card-head { @apply cursor-grab; }
   .card-head .bi-panel-title { @apply m-0 min-w-0 flex-1 truncate; }
   .card-head .run-meta { @apply ml-auto shrink-0; }
-  .grip { @apply text-[11px] tracking-tighter; color: var(--color-muted-foreground); }
-  .icon-btn { @apply size-6 rounded border-0 bg-transparent text-base leading-none; color: var(--color-muted-foreground); cursor: pointer; }
+  .grip { @apply text-[11px] tracking-tighter; color: var(--bi-muted-foreground); }
+  .icon-btn { @apply size-6 rounded border-0 bg-transparent text-base leading-none; color: var(--bi-muted-foreground); cursor: pointer; }
   .error { @apply mx-3.5 mb-2 text-[11px]; color: var(--color-destructive, #e7000b); }
   .visual { @apply flex min-h-0 flex-1 items-center justify-center overflow-hidden; }
   .visual > * { @apply w-full min-w-0; }
-  .top-items { @apply ml-auto h-5 shrink-0 rounded border-0 px-1 text-[10px]; background: var(--color-muted, #f0f3f8); color: var(--color-muted-foreground); cursor: pointer; }
+  .top-items { @apply ml-auto h-5 shrink-0 rounded border-0 px-1 text-[11px]; background: var(--color-muted, #f0f3f8); color: var(--bi-muted-foreground); cursor: pointer; }
   .top-items:hover { color: var(--color-foreground); }
   .card-head .top-items + .run-meta { @apply ml-0; }
-  .run-meta { @apply inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[9px]; background: var(--color-muted, #f0f3f8); color: var(--color-muted-foreground); }
+  .run-meta { @apply inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px]; background: var(--color-muted, #f0f3f8); color: var(--bi-muted-foreground); }
   .run-meta.partial { @apply font-semibold; background: color-mix(in srgb, #fbb315 28%, transparent); color: var(--color-foreground); }
   .run-meta-dot { @apply size-1.5 rounded-full; background: var(--color-success, #16a34a); }
-  .card-busy { @apply text-xs; color: var(--color-muted-foreground); }
+  .card-busy { @apply text-xs; color: var(--bi-muted-foreground); }
 
   /* Filter bar */
   .filter-bar { @apply flex shrink-0 flex-wrap items-center gap-1.5 border-b px-6 py-2; background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
-  .filter-icon { @apply mr-0.5 grid place-items-center; color: var(--color-muted-foreground); }
+  .filter-icon { @apply mr-0.5 grid place-items-center; color: var(--bi-muted-foreground); }
   .filter-group { @apply inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-md; }
   .filter-group.selected { @apply p-0.5; box-shadow: 0 0 0 1px var(--color-primary, #2b6ef2); }
   .filter-chip { @apply inline-flex h-7 max-w-[280px] items-center rounded-md border text-xs; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); transition: border-color 120ms ease, background 120ms ease; }
@@ -252,23 +254,26 @@ body {
   .filter-chip.on { border-color: color-mix(in srgb, var(--color-primary, #2b6ef2) 45%, transparent); background: color-mix(in srgb, var(--color-primary, #2b6ef2) 10%, var(--color-card, #fff)); }
   .filter-chip.open, .filter-field.open { border-color: var(--color-primary, #2b6ef2); }
   .filter-chip.needed { border-style: dashed; border-color: var(--color-primary, #2b6ef2); }
-  .filter-chip.failed { border-color: var(--color-destructive, #dc2626); }
+  .filter-chip.failed { border-color: var(--color-destructive, #dc2626); background: color-mix(in srgb, var(--color-destructive, #dc2626) 4%, var(--color-card, #fff)); }
+  .filter-chip.failed .filter-name { color: var(--color-foreground); font-weight: 700; }
+  .filter-chip.failed .filter-value { color: var(--color-destructive, #dc2626); font-weight: 600; }
   .filter-main { @apply flex h-full min-w-0 flex-1 items-center gap-1.5 rounded-md border-0 bg-transparent px-2.5; color: inherit; font: inherit; cursor: pointer; }
-  .filter-main svg { @apply shrink-0; color: var(--color-muted-foreground); }
-  .filter-name { @apply shrink-0 whitespace-nowrap; color: var(--color-muted-foreground); }
+  .filter-main svg { @apply shrink-0; color: var(--bi-muted-foreground); }
+  .filter-name { @apply shrink-0 whitespace-nowrap; color: var(--color-foreground); font-weight: 700; }
+  .filter-chip.on .filter-name { color: var(--color-foreground); }
   .filter-value { @apply truncate; }
   .filter-chip.on .filter-value { @apply font-semibold; }
-  .filter-clear { @apply mr-1 grid size-5 shrink-0 place-items-center rounded border-0 bg-transparent text-sm leading-none; color: var(--color-muted-foreground); cursor: pointer; }
+  .filter-clear { @apply mr-1 grid size-5 shrink-0 place-items-center rounded border-0 bg-transparent text-sm leading-none; color: var(--bi-muted-foreground); cursor: pointer; }
   .filter-clear:hover { background: var(--dbx-bi-hover); color: var(--color-foreground); }
   .filter-chip.on .filter-main { @apply pr-1; }
-  .filter-reset, .filter-add { @apply h-7 rounded-md border-0 bg-transparent px-2 text-xs; color: var(--color-muted-foreground); cursor: pointer; }
+  .filter-reset, .filter-add { @apply h-7 rounded-md border-0 bg-transparent px-2 text-xs; color: var(--bi-muted-foreground); cursor: pointer; }
   .filter-add { @apply border border-dashed; border-color: var(--color-input, #d9dee8); }
   .filter-reset:hover, .filter-add:hover { background: var(--dbx-bi-hover); color: var(--color-foreground); }
   .filter-tools { @apply inline-flex items-center; }
-  .filter-tools button { @apply grid size-6 place-items-center rounded border-0 bg-transparent text-sm; color: var(--color-muted-foreground); cursor: pointer; }
+  .filter-tools button { @apply grid size-6 place-items-center rounded border-0 bg-transparent text-sm; color: var(--bi-muted-foreground); cursor: pointer; }
   .filter-tools button:hover:not(:disabled) { background: var(--dbx-bi-hover); color: var(--color-foreground); }
   .filter-tools button:disabled { @apply cursor-default opacity-35; }
-  .filter-summary { @apply flex px-3 pt-3 flex-wrap gap-x-4 gap-y-1 text-xs; color: var(--color-muted-foreground); }
+  .filter-summary { @apply flex px-3 pt-3 flex-wrap gap-x-4 gap-y-1 text-xs; color: var(--bi-muted-foreground); }
   .filter-summary strong { color: var(--color-foreground); font-weight: 600; }
   :is(.filter-main, .filter-clear, .filter-reset, .filter-add, .pick button):focus-visible { outline: 2px solid var(--color-primary, #2b6ef2); outline-offset: -1px; }
 
@@ -279,20 +284,20 @@ body {
   .pick input[aria-invalid="true"], .filter-form input[aria-invalid="true"] { border-color: var(--color-destructive, #dc2626); }
   .pick-list { @apply flex min-h-0 max-w-[320px] flex-col gap-1.5; }
   .pick-search { @apply relative block shrink-0; }
-  .pick-search svg { @apply absolute left-2 top-1/2 -translate-y-1/2; color: var(--color-muted-foreground); }
+  .pick-search svg { @apply absolute left-2 top-1/2 -translate-y-1/2; color: var(--bi-muted-foreground); }
   .pick-search input { @apply pl-7; }
   .pick-options { @apply flex max-h-64 min-h-0 flex-col overflow-y-auto; }
   .pick-option { @apply flex min-h-7 w-full shrink-0 items-center gap-2 rounded border-0 bg-transparent px-2 text-left text-xs; color: inherit; cursor: pointer; }
   .pick-option:hover, .pick-option.cursor { background: var(--dbx-bi-hover); }
   .pick-option span { @apply min-w-0 truncate; }
-  .pick-option small { @apply ml-auto max-w-[40%] shrink-0 truncate pl-3 text-[10px]; color: var(--color-muted-foreground); }
+  .pick-option small { @apply ml-auto max-w-[40%] shrink-0 truncate pl-3 text-[11px]; color: var(--bi-muted-foreground); }
   .pick-option i { @apply grid size-3.5 shrink-0 place-items-center; color: var(--color-primary, #2b6ef2); }
   .pick-option i svg { visibility: hidden; }
   .pick-option.on i svg { visibility: visible; }
   .pick-option.on span { @apply font-semibold; }
   .pick-option.many i { @apply rounded-sm border; border-color: var(--color-input, #c3cad6); }
   .pick-option.many.on i { background: var(--color-primary, #2b6ef2); border-color: var(--color-primary, #2b6ef2); color: var(--color-primary-foreground, #fff); }
-  .pick-note { @apply max-w-[300px] px-2 py-1 text-[11px] leading-relaxed; color: var(--color-muted-foreground); }
+  .pick-note { @apply max-w-[300px] px-2 py-1 text-[12px] leading-relaxed; color: var(--bi-muted-foreground); }
   .pick-note.warn { color: var(--color-destructive, #dc2626); }
   .pick-actions { @apply flex shrink-0 justify-between gap-2 border-t pt-1.5; border-color: var(--color-border, #e4e8ee); }
   .pick-form { @apply grid w-56 gap-2; }
@@ -302,10 +307,10 @@ body {
   .pick-presets .pick-option.on { background: color-mix(in srgb, var(--color-primary, #2b6ef2) 12%, transparent); }
   .pick-calendar { @apply grid w-56 content-start gap-2; }
   .pick-month { @apply flex items-center justify-between; }
-  .pick-month button { @apply grid size-7 place-items-center rounded border-0 bg-transparent text-base; color: var(--color-muted-foreground); cursor: pointer; }
+  .pick-month button { @apply grid size-7 place-items-center rounded border-0 bg-transparent text-base; color: var(--bi-muted-foreground); cursor: pointer; }
   .pick-month button:hover { background: var(--dbx-bi-hover); color: var(--color-foreground); }
   .pick-days { @apply grid grid-cols-7 gap-y-0.5 text-center; }
-  .pick-days span { @apply text-[10px] leading-6; color: var(--color-muted-foreground); }
+  .pick-days span { @apply text-[11px] leading-6; color: var(--bi-muted-foreground); }
   .pick-days button { @apply h-7 rounded border-0 bg-transparent p-0 text-[11px] tabular-nums; color: inherit; cursor: pointer; }
   .pick-days button:hover { background: var(--dbx-bi-hover); }
   .pick-days .today { @apply font-bold; color: var(--color-primary, #2b6ef2); }
@@ -315,21 +320,21 @@ body {
   /* Filter settings */
   .filter-field { @apply flex h-8 w-full items-center rounded border text-xs; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
   .filter-field .filter-value { @apply flex-1 text-left; }
-  .filter-field:not(.on) .filter-value { color: var(--color-muted-foreground); }
+  .filter-field:not(.on) .filter-value { color: var(--color-foreground); opacity: 0.6; }
   .filter-form { @apply grid gap-3.5; }
   .filter-types { @apply grid grid-cols-2 gap-1; }
   .filter-types .ed-option { @apply flex min-h-8 items-center gap-1.5 px-2 text-left text-[11px]; }
   .filter-suggest { @apply flex flex-wrap gap-1; }
   .filter-suggest button { @apply rounded border border-dashed bg-transparent px-1.5 py-0.5 text-[10px]; border-color: var(--color-input, #d9dee8); color: var(--color-foreground); cursor: pointer; }
   .filter-suggest button:hover { background: var(--dbx-bi-hover); }
-  .filter-more summary { @apply mb-1.5 text-[10px]; color: var(--color-muted-foreground); cursor: pointer; }
+  .filter-more summary { @apply mb-1.5 text-[11px]; color: var(--bi-muted-foreground); cursor: pointer; }
   .filter-more input { @apply h-8 w-full rounded border px-2 text-xs; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
   .filter-def { @apply grid gap-3 rounded-md border p-2; border-color: var(--color-border, #e4e8ee); }
   .filter-def-head { @apply flex items-center gap-1; }
   .filter-def-head button { @apply flex items-center gap-2 rounded border-0 bg-transparent p-1 text-xs; color: inherit; cursor: pointer; }
   .filter-def-head button:first-child { @apply min-w-0 flex-1 text-left; }
   .filter-def-name { @apply truncate font-semibold; }
-  .filter-def-type { @apply ml-auto shrink-0 text-[10px]; color: var(--color-muted-foreground); }
+  .filter-def-type { @apply ml-auto shrink-0 text-[11px]; color: var(--bi-muted-foreground); }
   .drill-params { @apply grid gap-1; }
   .drill-params label { @apply grid items-center gap-2 text-xs; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
   .drill-params label > span { @apply truncate; }
@@ -339,7 +344,7 @@ body {
   .filter-use label:hover { background: var(--dbx-bi-hover); }
   .ed-field .filter-use input { @apply m-0 size-3.5 p-0; accent-color: var(--color-primary, #2b6ef2); }
   .filter-use span { @apply min-w-0 flex-1 truncate; }
-  .filter-use small { @apply text-[10px]; color: var(--color-muted-foreground); }
+  .filter-use small { @apply text-[11px]; color: var(--bi-muted-foreground); }
   .filter-preview { @apply flex flex-wrap gap-1.5 p-1; }
 
   /* Inspector & editor controls */
@@ -354,7 +359,7 @@ body {
   .pane-handle:focus-visible { outline: none; }
   .inspector { @apply flex w-full min-w-0 flex-col gap-3.5 overflow-y-auto border-l px-4 py-4; background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
   .inspector-head { @apply text-xs font-bold uppercase tracking-wider; }
-  .inspector-empty { @apply text-xs leading-relaxed; color: var(--color-muted-foreground); }
+  .inspector-empty { @apply text-xs leading-relaxed; color: var(--bi-muted-foreground); }
   .config-preview { @apply flex h-40 shrink-0 flex-col overflow-hidden rounded border; border-color: var(--color-border, #e4e8ee); background: var(--color-background, #fff); }
   .config-preview > div:last-child { @apply min-h-0 flex-1; }
   .config-preview > .bi-panel-title:not(:last-child) { @apply shrink-0 px-2 pt-1.5; }
@@ -364,11 +369,11 @@ body {
   .config-fields:disabled { @apply opacity-60; }
   .inspector-actions { @apply mt-auto flex gap-2; }
   .field, .ed-field { @apply grid gap-1.5; }
-  .ed-label { @apply text-[10px]; color: var(--color-muted-foreground); }
+  .ed-label { @apply text-[11px]; color: var(--color-foreground); opacity: 0.75; }
   .ed-format, .ed-rule-row { @apply grid gap-1.5; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .ed-rule { @apply grid gap-1.5 rounded border p-2; border-color: var(--color-border, #e4e8ee); }
   .ed-rule-head { @apply flex items-center justify-between text-[11px] font-semibold; }
-  .ed-rule-head button { @apply border-0 bg-transparent px-1 text-sm; color: var(--color-muted-foreground); cursor: pointer; }
+  .ed-rule-head button { @apply border-0 bg-transparent px-1 text-sm; color: var(--bi-muted-foreground); cursor: pointer; }
   .bi-hint.warn { color: var(--color-foreground); }
   .field input, .field select, .ed-field input, .ed-field select { @apply h-8 w-full rounded border px-2 py-0 text-xs; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
   .field textarea, .ed-field textarea { @apply w-full rounded border px-2 py-1.5 text-xs; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
@@ -377,9 +382,9 @@ body {
   .text-tools { @apply flex flex-wrap gap-1; }
   .text-tools .bold { @apply min-w-[26px] font-bold; }
   .text-tools .italic { @apply min-w-[26px] italic; }
-  .text-hint { @apply text-[10px] leading-snug; color: var(--color-muted-foreground); }
+  .text-hint { @apply text-[11px] leading-snug; color: var(--bi-muted-foreground); }
   .ed-segment { @apply grid gap-1; }
-  .ed-option { @apply min-h-[26px] rounded border px-1.5 py-1 text-[10px]; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-muted-foreground); cursor: pointer; }
+  .ed-option { @apply min-h-[26px] rounded border px-1.5 py-1 text-[11px]; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); opacity: 0.8; cursor: pointer; }
   .ed-option:hover { background: var(--dbx-bi-hover); }
   .ed-option.active { border-color: var(--color-primary, #2b6ef2); background: var(--color-primary, #2b6ef2); color: var(--color-primary-foreground, #fff); }
   .ed-range { @apply flex items-center gap-2; }
@@ -388,11 +393,11 @@ body {
   .ed-color { @apply flex items-center gap-1; }
   .ed-color input[type="color"] { @apply size-7 cursor-pointer p-0.5; }
   .ed-color input:not([type="color"]) { @apply min-w-0 flex-1 font-mono; }
-  .ed-color button { @apply border-0 bg-transparent text-[10px] underline; color: var(--color-muted-foreground); cursor: pointer; }
+  .ed-color button { @apply border-0 bg-transparent text-[11px] underline; color: var(--bi-muted-foreground); cursor: pointer; }
   .link-btn { @apply border-0 bg-transparent p-0 underline; color: var(--color-primary, #2b6ef2); font: inherit; cursor: pointer; }
   .ed-color-list { @apply flex flex-wrap items-center gap-1; }
   .ed-color-list input[type="color"] { @apply size-6 cursor-pointer p-0.5; }
-  .ed-color-list button { @apply border-0 bg-transparent text-[10px] underline; color: var(--color-muted-foreground); cursor: pointer; }
+  .ed-color-list button { @apply border-0 bg-transparent text-[11px] underline; color: var(--bi-muted-foreground); cursor: pointer; }
   .ed-palettes { @apply grid gap-1; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
   .ed-palette { @apply grid gap-1 rounded border px-2 py-1.5 text-left text-[10px]; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); cursor: pointer; }
   .ed-palette:hover { background: var(--dbx-bi-hover); }
@@ -408,8 +413,8 @@ body {
   .column-list { @apply grid gap-1; }
   .column-list .ed-filter { grid-template-columns: 1fr 22px 22px 22px; }
   .column-name { @apply min-w-0 truncate text-[11px]; }
-  .ed-filter button { @apply border-0 bg-transparent text-base; color: var(--color-muted-foreground); cursor: pointer; }
-  .bi-hint { @apply mt-1.5 text-[10px] leading-relaxed; color: var(--color-muted-foreground); }
+  .ed-filter button { @apply border-0 bg-transparent text-base; color: var(--bi-muted-foreground); cursor: pointer; }
+  .bi-hint { @apply mt-1.5 text-[11px] leading-relaxed; color: var(--bi-muted-foreground); }
   .bi-hint code { font-family: var(--font-mono, monospace); }
 
   /* Ported chart visuals */
@@ -423,7 +428,7 @@ body {
   }
   .bi-echart, .bi-kpi, .bi-text { animation: bi-fade-in 320ms ease both; }
   .bi-table tbody tr { animation: bi-row-in 300ms ease both; }
-  .bi-empty { @apply flex h-full min-h-0 w-full flex-col items-center justify-center gap-2 text-center; color: var(--color-muted-foreground); animation: bi-fade-in 320ms ease both; }
+  .bi-empty { @apply flex h-full min-h-0 w-full flex-col items-center justify-center gap-2 text-center; color: var(--bi-muted-foreground); animation: bi-fade-in 320ms ease both; }
   .bi-empty-icon { @apply grid size-9 place-items-center rounded-full border border-dashed opacity-70; }
   .bi-empty-text { @apply text-xs font-medium tracking-wide; }
   .bi-panel-title { @apply mb-2; }
@@ -448,7 +453,7 @@ body {
   .bi-text-h3 { font-size: 1.08em; }
   .bi-text-link { @apply inline border-0 bg-transparent p-0 underline underline-offset-2; font: inherit; color: var(--color-info, var(--color-primary)); cursor: pointer; user-select: text; }
   .bi-section h2 { @apply font-semibold leading-tight; font-size: 1.4em; }
-  .bi-section-note { @apply mt-0.5 leading-snug; font-size: 0.93em; color: var(--color-muted-foreground); }
+  .bi-section-note { @apply mt-0.5 leading-snug; font-size: 0.93em; color: var(--bi-muted-foreground); }
   /* The styles set their own distance to the edge, and leave room for the card menu. */
   .bi-rich { padding: 6px 24px 6px 8px; }
   /* Title and one line of description fit in a panel of one row. */
@@ -466,8 +471,8 @@ body {
   /* While editing, the handle to drag a text lies over it, so that the text stays where readers see it. */
   .card:has(.bi-text) > .card-head { @apply absolute inset-x-0 top-0 z-10; }
   .bi-kpi { @apply flex h-full min-h-0 w-full flex-col items-center justify-center; container-type: size; }
-  .bi-kpi-label { @apply text-[10px] font-bold uppercase tracking-widest; color: var(--color-muted-foreground); }
-  .bi-kpi-change { @apply mt-1 max-w-full shrink-0 truncate px-2 text-[11px]; color: var(--color-muted-foreground); }
+  .bi-kpi-label { @apply text-[11px] font-bold uppercase tracking-widest; color: var(--bi-muted-foreground); }
+  .bi-kpi-change { @apply mt-1 max-w-full shrink-0 truncate px-2 text-[12px]; color: var(--bi-muted-foreground); }
   .bi-kpi-change b { @apply font-semibold; }
   .bi-kpi-change.good b { color: var(--color-success, #0a8f1f); }
   .bi-kpi-change.bad b { color: var(--color-destructive, #dc3c3d); }
@@ -478,11 +483,11 @@ body {
   .bi-table-pane { @apply flex h-full min-h-0 w-full flex-1 flex-col; }
   .bi-table-wrap { @apply min-h-0 flex-1 overflow-auto; }
   .bi-table { @apply w-max min-w-full min-h-full border-collapse text-[11px]; }
-  .bi-table th { @apply sticky top-0 z-10 whitespace-nowrap px-2 py-1.5 text-left font-bold; background: var(--color-muted, #f6f8fa); color: var(--color-muted-foreground); }
+  .bi-table th { @apply sticky top-0 z-10 whitespace-nowrap px-2 py-1.5 text-left font-bold; background: var(--color-muted, #f6f8fa); color: var(--bi-muted-foreground); }
   .bi-table td { @apply whitespace-nowrap border-t px-2 py-1.5; border-color: var(--color-border, #eef1f5); }
   .bi-table th, .bi-table td { @apply max-w-[260px] overflow-hidden text-ellipsis; }
   .bi-table tfoot th, .bi-table tfoot td { @apply sticky bottom-0; background: var(--color-muted, #f6f8fa); }
-  .bi-pager { @apply flex shrink-0 items-center justify-between gap-2 border-t px-2 py-1 text-[10px]; border-color: var(--color-border, #eef1f5); color: var(--color-muted-foreground); }
+  .bi-pager { @apply flex shrink-0 items-center justify-between gap-2 border-t px-2 py-1 text-[11px]; border-color: var(--color-border, #eef1f5); color: var(--bi-muted-foreground); }
   .bi-pager-actions { @apply flex items-center gap-1.5; }
   .bi-pager-size { @apply flex items-center gap-1; }
   .bi-pager-size select { @apply h-5 rounded border px-1 text-[10px]; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }

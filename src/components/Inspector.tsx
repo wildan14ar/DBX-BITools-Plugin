@@ -36,6 +36,10 @@ const CHART_LABELS: Record<ChartType, string> = {
   combo: "Combo", scatter: "Scatter", gauge: "Gauge", funnel: "Funnel",
   treemap: "Treemap", waterfall: "Waterfall", heatmap: "Heatmap",
   histogram: "Histogram", progress: "Progress", filter: "Filter",
+  sunburst: "Sunburst", radar: "Radar", boxplot: "Box Plot",
+  bullet: "Bullet", sankey: "Sankey", calendar: "Calendar",
+  wordcloud: "Word Cloud", gantt: "Gantt", packedbubble: "Bubbles",
+  sparkline: "Sparkline", map: "Map", mixed: "Mixed",
 };
 const ALIGNMENTS = [
   { value: "left", label: "Left" }, { value: "center", label: "Center" }, { value: "right", label: "Right" },
@@ -656,6 +660,397 @@ function ConfigFields({
           </div>
           <Field label="Thresholds (color up to 0–1)">
             <ThresholdField value={config.thresholds} onChange={(thresholds) => patchConfig({ thresholds })} />
+          </Field>
+        </>
+      )}
+
+      {chartType === "sunburst" && (
+        <>
+          <Field label="Level columns">
+            {(config.levelColumns ?? [0, 1, 2]).map((col, i) => (
+              <ColumnSelect key={i} columns={columns} value={col} onChange={(value) => {
+                const next = [...(config.levelColumns ?? [0, 1, 2])];
+                next[i] = value;
+                patchConfig({ levelColumns: next });
+              }} label={`Level ${i + 1}`} />
+            ))}
+            <button type="button" className="btn subtle small" onClick={() => patchConfig({ levelColumns: [...(config.levelColumns ?? [0, 1, 2]), 0] })}>Add level</button>
+            {(config.levelColumns ?? []).length > 2 && (
+              <button type="button" className="btn subtle small" onClick={() => patchConfig({ levelColumns: (config.levelColumns ?? []).slice(0, -1) })}>Remove last level</button>
+            )}
+          </Field>
+        </>
+      )}
+
+      {chartType === "radar" && (
+        <>
+          <ColumnSelect columns={columns} value={config.xColumn ?? 0} onChange={(value) => patchConfig({ xColumn: value })} label="Metric name" />
+          <ColumnSelect columns={columns} value={config.yColumn ?? 1} onChange={(value) => patchConfig({ yColumn: value })} label="Value" />
+          <Field label="Max">
+            <NumberField value={config.max} placeholder="auto" onChange={(max) => patchConfig({ max })} />
+          </Field>
+          <Field label="Area opacity">
+            <RangeField value={config.areaOpacity ?? 0.2} onChange={(value) => patchConfig({ areaOpacity: value })} min={0.05} max={1} step={0.05} />
+          </Field>
+        </>
+      )}
+
+      {chartType === "boxplot" && (
+        <>
+          <ColumnSelect columns={columns} value={config.categoryColumn ?? 0} onChange={(value) => patchConfig({ categoryColumn: value })} label="Category" />
+          <ColumnSelect columns={columns} value={config.yColumn ?? 1} onChange={(value) => patchConfig({ yColumn: value })} label="Value" />
+        </>
+      )}
+
+      {chartType === "bullet" && (
+        <>
+          <ColumnSelect columns={columns} value={config.categoryColumn ?? 0} onChange={(value) => patchConfig({ categoryColumn: value })} label="Category" />
+          <ColumnSelect columns={columns} value={config.valueColumn ?? 1} onChange={(value) => patchConfig({ valueColumn: value })} label="Actual value" />
+          <ColumnSelect columns={columns} value={config.targetColumn ?? 2} onChange={(value) => patchConfig({ targetColumn: value })} label="Target" />
+          <Field label="Max">
+            <NumberField value={config.max} placeholder="auto" onChange={(max) => patchConfig({ max })} />
+          </Field>
+          <Field label="Thresholds (color up to 0–1)">
+            <ThresholdField value={config.thresholds} onChange={(thresholds) => patchConfig({ thresholds })} />
+          </Field>
+        </>
+      )}
+
+      {chartType === "sankey" && (
+        <>
+          <ColumnSelect columns={columns} value={config.sourceColumn ?? 0} onChange={(value) => patchConfig({ sourceColumn: value })} label="Source" />
+          <ColumnSelect columns={columns} value={config.targetColumn ?? 1} onChange={(value) => patchConfig({ targetColumn: value })} label="Target" />
+          <ColumnSelect columns={columns} value={config.valueColumn ?? 2} onChange={(value) => patchConfig({ valueColumn: value })} label="Weight" />
+        </>
+      )}
+
+      {chartType === "calendar" && (
+        <>
+          <ColumnSelect columns={columns} value={config.xColumn ?? 0} onChange={(value) => patchConfig({ xColumn: value })} label="Date" />
+          <ColumnSelect columns={columns} value={config.yColumn ?? 1} onChange={(value) => patchConfig({ yColumn: value })} label="Value" />
+          <Field label="Cell size">
+            <input type="number" min={8} max={40} value={config.calendarCellSize ?? 14} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ calendarCellSize: Math.max(8, Math.min(40, Number(e.currentTarget.value) || 14)) })} />
+          </Field>
+          <Field label="Color range">
+            <ColorListField label="Color range" value={config.colorRange} fallback={colors.ramp} onChange={(colorRange) => patchConfig({ colorRange })} />
+          </Field>
+          <Field label="Min">
+            <NumberField value={config.min} onChange={(min) => patchConfig({ min })} />
+          </Field>
+          <Field label="Max">
+            <NumberField value={config.max} onChange={(max) => patchConfig({ max })} />
+          </Field>
+        </>
+      )}
+
+      {chartType === "wordcloud" && (
+        <>
+          <ColumnSelect columns={columns} value={config.xColumn ?? 0} onChange={(value) => patchConfig({ xColumn: value })} label="Word" />
+          <ColumnSelect columns={columns} value={config.yColumn ?? 1} onChange={(value) => patchConfig({ yColumn: value })} label="Weight" />
+        </>
+      )}
+
+      {chartType === "gantt" && (
+        <>
+          <ColumnSelect columns={columns} value={config.categoryColumn ?? 0} onChange={(value) => patchConfig({ categoryColumn: value })} label="Task" />
+          <ColumnSelect columns={columns} value={config.startColumn ?? 1} onChange={(value) => patchConfig({ startColumn: value })} label="Start date" />
+          <ColumnSelect columns={columns} value={config.endColumn ?? 2} onChange={(value) => patchConfig({ endColumn: value })} label="End date" />
+        </>
+      )}
+
+      {chartType === "packedbubble" && (
+        <>
+          <ColumnSelect columns={columns} value={config.xColumn ?? 0} onChange={(value) => patchConfig({ xColumn: value })} label="X" />
+          <ColumnSelect columns={columns} value={config.yColumn ?? 1} onChange={(value) => patchConfig({ yColumn: value })} label="Y" />
+          <ColumnSelect columns={columns} value={config.sizeColumn ?? -1} onChange={(value) => patchConfig({ sizeColumn: value })} label="Size" allowNone />
+          <ColumnSelect columns={columns} value={config.colorColumn ?? -1} onChange={(value) => patchConfig({ colorColumn: value })} label="Color group" allowNone />
+          <Field label="Symbol size (min, max)">
+            <TextField
+              value={`${config.symbolSizeRange?.[0] ?? 10}, ${config.symbolSizeRange?.[1] ?? 50}`}
+              onChange={(text) => {
+                const [min, max] = text.split(",").map((item) => Number(item.trim()) || 0);
+                if (min > 0 && max >= min) patchConfig({ symbolSizeRange: [min, max] });
+              }}
+            />
+          </Field>
+        </>
+      )}
+
+      {chartType === "sparkline" && (
+        <>
+          <ColumnSelect columns={columns} value={config.xColumn ?? 0} onChange={(value) => patchConfig({ xColumn: value })} label="X-Axis" />
+          <ColumnSelect columns={columns} value={config.yColumn ?? 1} onChange={(value) => patchConfig({ yColumn: value })} label="Y-Axis" />
+          <div className="ed-style-row">
+            <Toggle label="Smooth" value={config.smooth ?? true} onChange={(value) => patchConfig({ smooth: value })} />
+          </div>
+          <Field label="Area opacity">
+            <RangeField value={config.areaOpacity ?? 0.3} onChange={(value) => patchConfig({ areaOpacity: value })} min={0} max={1} step={0.05} />
+          </Field>
+        </>
+      )}
+
+      {chartType === "map" && (
+        <>
+          <Field label="Map type">
+            <Segmented
+              value={config.mapType ?? "choropleth"}
+              onChange={(value) => patchConfig({ mapType: value })}
+              options={[
+                { value: "choropleth", label: "Choropleth" },
+                { value: "bubble", label: "Bubble" },
+                { value: "effect", label: "Effect" },
+                { value: "flow", label: "Flow" },
+                { value: "heatmap", label: "Heatmap" },
+              ]}
+            />
+          </Field>
+          
+          {(config.mapType ?? "choropleth") === "choropleth" && (
+            <>
+              <ColumnSelect columns={columns} value={config.regionColumn ?? 0} onChange={(value) => patchConfig({ regionColumn: value })} label="Region" />
+              <ColumnSelect columns={columns} value={config.yColumn ?? 1} onChange={(value) => patchConfig({ yColumn: value })} label="Value" />
+              <Field label="Region property name">
+                <input
+                  type="text"
+                  value={config.mapRegionName ?? "name"}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ mapRegionName: e.currentTarget.value })}
+                  placeholder="name"
+                />
+                <p className="bi-hint">Property in GeoJSON that matches your region column values.</p>
+              </Field>
+            </>
+          )}
+          
+          {(config.mapType === "bubble" || config.mapType === "effect") && (
+            <>
+              <ColumnSelect columns={columns} value={config.latitudeColumn ?? 0} onChange={(value) => patchConfig({ latitudeColumn: value })} label="Latitude" />
+              <ColumnSelect columns={columns} value={config.longitudeColumn ?? 1} onChange={(value) => patchConfig({ longitudeColumn: value })} label="Longitude" />
+              <ColumnSelect columns={columns} value={config.sizeColumn ?? 2} onChange={(value) => patchConfig({ sizeColumn: value })} label="Size" />
+              <ColumnSelect columns={columns} value={config.regionColumn ?? 3} onChange={(value) => patchConfig({ regionColumn: value })} label="Name" />
+            </>
+          )}
+          
+          {config.mapType === "flow" && (
+            <>
+              <ColumnSelect columns={columns} value={config.fromLatColumn ?? 0} onChange={(value) => patchConfig({ fromLatColumn: value })} label="From Latitude" />
+              <ColumnSelect columns={columns} value={config.fromLonColumn ?? 1} onChange={(value) => patchConfig({ fromLonColumn: value })} label="From Longitude" />
+              <ColumnSelect columns={columns} value={config.toLatColumn ?? 2} onChange={(value) => patchConfig({ toLatColumn: value })} label="To Latitude" />
+              <ColumnSelect columns={columns} value={config.toLonColumn ?? 3} onChange={(value) => patchConfig({ toLonColumn: value })} label="To Longitude" />
+              <ColumnSelect columns={columns} value={config.yColumn ?? 4} onChange={(value) => patchConfig({ yColumn: value })} label="Value" />
+              <ColumnSelect columns={columns} value={config.regionColumn ?? 5} onChange={(value) => patchConfig({ regionColumn: value })} label="From Name" />
+              <ColumnSelect columns={columns} value={(config as any).toNameColumn ?? 6} onChange={(value) => patchConfig({ ...config, toNameColumn: value } as any)} label="To Name" />
+            </>
+          )}
+          
+          {config.mapType === "heatmap" && (
+            <>
+              <ColumnSelect columns={columns} value={config.latitudeColumn ?? 0} onChange={(value) => patchConfig({ latitudeColumn: value })} label="Latitude" />
+              <ColumnSelect columns={columns} value={config.longitudeColumn ?? 1} onChange={(value) => patchConfig({ longitudeColumn: value })} label="Longitude" />
+              <ColumnSelect columns={columns} value={config.yColumn ?? 2} onChange={(value) => patchConfig({ yColumn: value })} label="Value" />
+              <Field label="Point size">
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={config.pointSize ?? 5}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ pointSize: Number(e.currentTarget.value) })}
+                />
+              </Field>
+              <Field label="Blur size">
+                <input
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={config.blurSize ?? 6}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ blurSize: Number(e.currentTarget.value) })}
+                />
+              </Field>
+            </>
+          )}
+          
+          <Field label="Map source URL">
+            <input
+              type="text"
+              value={config.mapSourceUrl ?? "https://cdn.jsdelivr.net/npm/echarts/map/json/world.json"}
+              onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ mapSourceUrl: e.currentTarget.value })}
+              placeholder="https://cdn.jsdelivr.net/npm/echarts/map/json/world.json"
+            />
+            <p className="bi-hint">GeoJSON URL. Default: world map. Examples: Indonesia, US states, etc.</p>
+          </Field>
+          
+          <div className="ed-style-row">
+            <Toggle label="Show labels" value={config.showLabels ?? false} onChange={(value) => patchConfig({ showLabels: value })} />
+          </div>
+          
+          <Field label="Color range">
+            <ColorListField label="Color range" value={config.colorRange} fallback={colors.ramp} onChange={(colorRange) => patchConfig({ colorRange })} />
+          </Field>
+          <Field label="Min">
+            <NumberField value={config.min} onChange={(min) => patchConfig({ min })} />
+          </Field>
+          <Field label="Max">
+            <NumberField value={config.max} onChange={(max) => patchConfig({ max })} />
+          </Field>
+        </>
+      )}
+
+      {chartType === "mixed" && (
+        <>
+          <ColumnSelect columns={columns} value={config.xColumn ?? 0} onChange={(value) => patchConfig({ xColumn: value })} label="X-Axis" />
+          
+          <Field label="Series Configuration">
+            <div className="space-y-2">
+              {(config.mixedConfig ?? []).map((seriesConfig, index) => (
+                <div key={index} className="border rounded p-2 bg-gray-50">
+                  <div className="flex gap-2 mb-2">
+                    <span className="text-sm font-medium">Series {index + 1}</span>
+                    <button
+                      type="button"
+                      className="ml-auto text-red-600 hover:text-red-800 text-sm"
+                      onClick={() => {
+                        const newConfig = [...(config.mixedConfig ?? [])];
+                        newConfig.splice(index, 1);
+                        patchConfig({ mixedConfig: newConfig });
+                      }}
+                    >
+                      Remove
+                    </button>
+                  </div>
+                  
+                  <div className="grid grid-cols-2 gap-2">
+                    <ColumnSelect
+                      columns={columns}
+                      value={seriesConfig.column}
+                      onChange={(value) => {
+                        const newConfig = [...(config.mixedConfig ?? [])];
+                        newConfig[index] = { ...newConfig[index], column: value };
+                        patchConfig({ mixedConfig: newConfig });
+                      }}
+                      label="Column"
+                    />
+                    
+                    <Field label="Type">
+                      <select
+                        value={seriesConfig.type}
+                        onChange={(e: ChangeEvent<HTMLSelectElement>) => {
+                          const newConfig = [...(config.mixedConfig ?? [])];
+                          newConfig[index] = { ...newConfig[index], type: e.currentTarget.value as "bar" | "line" | "area" };
+                          patchConfig({ mixedConfig: newConfig });
+                        }}
+                      >
+                        <option value="bar">Bar</option>
+                        <option value="line">Line</option>
+                        <option value="area">Area</option>
+                      </select>
+                    </Field>
+                    
+                    <Field label="Axis">
+                      <select
+                        value={seriesConfig.axis ?? "primary"}
+                        onChange={(e: ChangeEvent<HTMLSelectElement>) => {
+                          const newConfig = [...(config.mixedConfig ?? [])];
+                          newConfig[index] = { ...newConfig[index], axis: e.currentTarget.value as "primary" | "secondary" };
+                          patchConfig({ mixedConfig: newConfig });
+                        }}
+                      >
+                        <option value="primary">Primary</option>
+                        <option value="secondary">Secondary</option>
+                      </select>
+                    </Field>
+                    
+                    <Field label="Color">
+                      <ColorField
+                        value={seriesConfig.color ?? ""}
+                        onChange={(value) => {
+                          const newConfig = [...(config.mixedConfig ?? [])];
+                          newConfig[index] = { ...newConfig[index], color: value };
+                          patchConfig({ mixedConfig: newConfig });
+                        }}
+                      />
+                    </Field>
+                    
+                    <div className="col-span-2">
+                      <Toggle
+                        label="Show Labels"
+                        value={seriesConfig.showLabels ?? false}
+                        onChange={(value) => {
+                          const newConfig = [...(config.mixedConfig ?? [])];
+                          newConfig[index] = { ...newConfig[index], showLabels: value };
+                          patchConfig({ mixedConfig: newConfig });
+                        }}
+                      />
+                    </div>
+                    
+                    {(seriesConfig.type === "line" || seriesConfig.type === "area") && (
+                      <div className="col-span-2">
+                        <Toggle
+                          label="Smooth"
+                          value={seriesConfig.smooth ?? false}
+                          onChange={(value) => {
+                            const newConfig = [...(config.mixedConfig ?? [])];
+                            newConfig[index] = { ...newConfig[index], smooth: value };
+                            patchConfig({ mixedConfig: newConfig });
+                          }}
+                        />
+                      </div>
+                    )}
+                    
+                    {seriesConfig.type === "area" && (
+                      <Field label="Opacity">
+                        <input
+                          type="number"
+                          min={0}
+                          max={1}
+                          step={0.1}
+                          value={seriesConfig.opacity ?? 0.3}
+                          onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                            const newConfig = [...(config.mixedConfig ?? [])];
+                            newConfig[index] = { ...newConfig[index], opacity: Number(e.currentTarget.value) };
+                            patchConfig({ mixedConfig: newConfig });
+                          }}
+                        />
+                      </Field>
+                    )}
+                    
+                    {seriesConfig.type === "bar" && (
+                      <Field label="Bar Width (%)">
+                        <input
+                          type="number"
+                          min={10}
+                          max={100}
+                          value={parseInt(seriesConfig.barWidth ?? "60")}
+                          onChange={(e: ChangeEvent<HTMLInputElement>) => {
+                            const newConfig = [...(config.mixedConfig ?? [])];
+                            newConfig[index] = { ...newConfig[index], barWidth: e.currentTarget.value };
+                            patchConfig({ mixedConfig: newConfig });
+                          }}
+                        />
+                      </Field>
+                    )}
+                  </div>
+                </div>
+              ))}
+              
+              <button
+                type="button"
+                className="btn btn-sm btn-primary w-full"
+                onClick={() => {
+                  const newConfig = [
+                    ...(config.mixedConfig ?? []),
+                    {
+                      column: columns.length > 1 ? 1 : 0,
+                      type: "bar" as const,
+                      axis: "primary" as const,
+                      showLabels: false,
+                      opacity: 1,
+                    }
+                  ];
+                  patchConfig({ mixedConfig: newConfig });
+                }}
+              >
+                + Add Series
+              </button>
+            </div>
           </Field>
         </>
       )}

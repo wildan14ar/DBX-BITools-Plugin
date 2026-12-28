@@ -68,7 +68,25 @@ Usual definitions; the company's own in bitools://metrics always win.
 - Give every KPI a comparison; set lowerIsBetter for costs, returns, absence and lateness.
 - Put definitions, source and refresh time in the text panel. Follow bitools://layout-guide.
 
-## 6. Recommend
+## 6. Visualize geographically and with multiple metrics
+**When to use map charts**
+- Choropleth: Show regional performance differences (sales by province, cost by country). Use when geography drives decisions.
+- Bubble/Effect: Show location-based metrics with magnitude (store visits by city, incident density). Use when location and size both matter.
+- Flow: Show movement between locations (logistics routes, migration, supply chain). Use when origin-destination patterns matter.
+- Heatmap: Show density patterns (customer concentration, incident hotspots). Use when clustering matters.
+
+**When to use mixed charts**
+- Comparing metrics with different scales: Volume (bars, left axis) + Rate (line, right axis). Never force different scales onto one axis.
+- Budget vs Actual with trend: Budget (bar) + Actual (bar) + Trend (line). Shows variance and direction.
+- Multi-metric comparison: 3-5 related metrics in one chart. More than 5 becomes cluttered; split into multiple charts.
+- Avoid mixed charts when metrics have the same scale and unit; use stacked bar or multiple lines instead.
+
+**GeoJSON sources**
+- Default world map loads automatically from CDN. For country/state maps, provide a custom GeoJSON URL in mapSourceUrl.
+- Region names in SQL must match GeoJSON property values exactly (case-sensitive for most maps). Check the map's property name (default: "name").
+- Coordinate-based maps (bubble, effect, flow, heatmap) need latitude and longitude columns. Use WGS84 (decimal degrees).
+
+## 7. Recommend
 For each finding write:
 - What: the fact with its number and comparison.
 - Why: the driver, marked proven or likely.

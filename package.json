@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "echarts": "^6.1.0",
+    "echarts-wordcloud": "^2.1.0",
     "html-to-image": "^1.11.13",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",

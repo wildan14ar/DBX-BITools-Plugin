@@ -54,7 +54,18 @@ Do not present a number that fails a check. Fix it, or show it with the problem 
 | Do two measures move together | scatter |
 | How are values spread | histogram |
 | Pattern over two dimensions | heatmap |
+| Pattern over time (daily/weekly) | calendar |
 | Steps of a process | funnel |
+| Hierarchy or breakdown by levels | sunburst |
+| Multi-dimensional comparison | radar |
+| Distribution with outliers | boxplot |
+| Actual vs target by category | bullet |
+| Flow between stages | sankey |
+| Project timeline | gantt |
+| Size comparison without axes | packedbubble |
+| Quick trend at a glance | sparkline |
+| Geographic distribution | map |
+| Frequent terms or tags | wordcloud |
 | Exact values, lookup | table with colorRules |
 
 Give the title the metric, unit and period. Set the number format and use one locale and palette throughout. Prefer two charts over a second axis with another scale. Config keys: bitools://chart-config. Layout: bitools://layout-guide.
