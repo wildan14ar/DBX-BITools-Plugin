@@ -13,7 +13,6 @@
   "source": "https://github.com/wildan14ar/DBX-BITools-Plugin",
   "homepage": "https://wildan14ar.github.io/DBX-BITools-Plugin/",
   "license": "Apache-2.0",
-  "releaseNotes": "Fixes dashboard filters on macOS before 13.3. Since 0.20.76, text panels can be a section title, a note or a colored callout, with bold, italic, headings, lists and links.",
   "localizations": {
     "zh-CN": {
       "name": "BITools",

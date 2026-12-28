@@ -104,14 +104,16 @@ footer{padding-block:36px 56px;color:var(--soft);font-size:15px}
 <main>
 <section id="install"><div class="in two">
   <div>
-    <h2>Install the package in DBX</h2>
-    <p class="lead">You need DBX 0.6 or later and the BITools <code>.dbxp</code> file for your system, from the <a href="https://github.com/wildan14ar/DBX-BITools-Plugin/releases">releases page</a>.</p>
+    <h2>Install BITools in DBX</h2>
+    <p class="lead">You need DBX 0.6 or later. BITools is in the official DBX marketplace.</p>
     <ol class="steps">
-      <li>Open <strong>Plugin Center → Settings → developer options</strong> and allow unsigned development packages.</li>
-      <li>On the same page, choose <strong>Install .dbxp</strong> and select the file.</li>
+      <li>Open <strong>Plugin Center → Marketplace</strong> and search for <strong>BITools</strong>.</li>
+      <li>Install it.</li>
       <li>Open <strong>BITools</strong>. Restart DBX if it does not appear.</li>
     </ol>
-    <p>To update, install the newer file the same way. Your dashboards stay; make a <a href="#backup">backup</a> first if they matter.</p>
+    <p>Updates appear in the Plugin Center too. Your dashboards stay; make a <a href="#backup">backup</a> first if they matter.</p>
+    <h3>Install a file instead</h3>
+    <p>A new version reaches the marketplace after DBX has reviewed it. To have it sooner, download the <code>.dbxp</code> file for your system from the <a href="https://github.com/wildan14ar/DBX-BITools-Plugin/releases">releases page</a>. These files are not signed by DBX, so first allow unsigned development packages in <strong>Plugin Center → Settings → developer options</strong>. Then choose <strong>Install .dbxp</strong> on the same page.</p>
     <h3>DBX in Docker</h3>
     <p>BITools also runs in the web version of DBX. Set <code>DBX_ALLOW_UNSIGNED_PLUGINS=1</code> on the container, keep <code>/app/data</code> on a volume, and install the <code>linux-x64</code> or <code>linux-arm64</code> file. Everyone who opens that DBX shares the same dashboards; filters and the open dashboard are kept per browser.</p>
     <p>With that setting, anyone who has the DBX password can install native code on the server. Do not expose it to the internet.</p>

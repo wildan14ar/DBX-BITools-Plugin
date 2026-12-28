@@ -34,7 +34,7 @@ npx @dbx-app/plugin-cli package .
 - Keep dependency license notices in `THIRD_PARTY_NOTICES.md` up to date when adding packages.
 - Add tests for non-trivial model or backup changes.
 - Update `README.md` and `docs/index.html` when something people see changes. Pictures go in `docs/images/` and must not show real company data.
-- Update `manifest.json` and `.dbx-store.json` `releaseNotes` when behavior changes.
+- Update `manifest.json` when behavior changes. The store takes the release notes from the text of the GitHub release, so keep `releaseNotes` out of `.dbx-store.json`.
 
 ## Pull requests
 

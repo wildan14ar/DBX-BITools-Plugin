@@ -76,7 +76,9 @@ Open **http://127.0.0.1:5190** exactly — the dev host rejects requests with a 
 
 ## 📦 Build & Install
 
-Ready-made packages for Linux, Windows and macOS are on the [releases page](https://github.com/wildan14ar/DBX-BITools-Plugin/releases). To build one yourself:
+The easiest way is the official marketplace: in DBX, open **Plugin Center → Marketplace**, search for **BITools** and install it. A new version appears there after DBX has reviewed it.
+
+Unsigned packages for Linux, Windows and macOS are on the [releases page](https://github.com/wildan14ar/DBX-BITools-Plugin/releases). To build one yourself:
 
 ```bash
 bun run build
@@ -85,7 +87,7 @@ npx @dbx-app/plugin-cli package .
 
 Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.80-linux-x64.dbxp`.
 
-To install locally:
+To install a downloaded or self-built package:
 
 1. Enable **Plugin Center → Settings → developer options → allow unsigned development packages**.
 2. Click **Install .dbxp** in that settings page and select the package.
