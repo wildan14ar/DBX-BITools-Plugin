@@ -299,3 +299,22 @@ export function applyConnectionEdits(
     ],
   };
 }
+
+/** Lists the databases, or "" for a kind of database that BITools does not know how to ask. */
+export function databasesQuery(conn: DbConnection): string {
+  const dialect = dialectOf(conn);
+  if (dialect.includes("postgres")) return "SELECT datname FROM pg_database";
+  if (dialect.includes("clickhouse")) return "SELECT name FROM system.databases";
+  if (dialect.includes("mysql") || dialect.includes("mariadb")) return "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA";
+  if (dialect.includes("mssql") || dialect.includes("sqlserver")) return "SELECT name FROM sys.databases";
+  return dialect.includes("sqlite") ? "PRAGMA database_list" : "";
+}
+
+/** What to do when DBX refuses the first query on a connection; other errors only cost the suggestions. */
+export function accessNote(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  // DBX remembers a "no" until the BITools tab closes, and does not ask again.
+  if (/was denied|NOT_GRANTED/i.test(message)) return "Access was denied in DBX. Reopen the BITools tab to be asked again.";
+  if (/connection is not open/i.test(message)) return "Closed in DBX. Open it there to see its data.";
+  return "";
+}

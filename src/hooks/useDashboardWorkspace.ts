@@ -1,3 +1,4 @@
+import { errorText, notify } from "../lib/notify";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   DEFAULT_TITLE,
@@ -65,7 +66,6 @@ export function useDashboardWorkspace() {
   const [collapsedFolderIds, setCollapsedFolderIds] = useState<string[]>([]);
   const [refreshIntervalMs, setRefreshIntervalMs] = useState(30000);
   const panelSnapshot = useRef<string | null>(null);
-  const [notice, setNotice] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [editorTarget, setEditorTarget] = useState<"none" | "create" | "panel">("none");
   const [lastCreated, setLastCreated] = useState<{
@@ -99,7 +99,7 @@ export function useDashboardWorkspace() {
   const dashboardRefreshMs = activeDashboard?.refreshIntervalMs ?? refreshIntervalMs;
   const { results, errors, busy, databaseOptions, loadDatabases, runPanel, runAll, loadPanels, setPanelsOnScreen, expectPanels } = usePanelQueries({
     ready, editing, activeDashboard, selectedPanel, connections, biConnections,
-    dashboardFilters, filterValues: activeFilterValues, waiting, refreshIntervalMs: dashboardRefreshMs, setNotice,
+    dashboardFilters, filterValues: activeFilterValues, waiting, refreshIntervalMs: dashboardRefreshMs,
   });
   const selectedColumns = useMemo(
     () => (selectedPanel ? resultColumns(results[selectedPanel.id]) : []),
@@ -128,7 +128,6 @@ export function useDashboardWorkspace() {
     resolve: (saved) => resolveState(saved, connections, defaultConnection, pluginConnectionIds.current),
     apply: applyWorkspace,
     onExternalChange: showExternalChange,
-    setNotice,
   });
 
   function applyWorkspace(state: PluginState) {
@@ -186,7 +185,7 @@ export function useDashboardWorkspace() {
       setConnections(list);
       return list;
     } catch (error) {
-      setNotice(`Could not list connections: ${error instanceof Error ? error.message : String(error)}`);
+      notify.error(`Could not list connections: ${errorText(error)}`);
       return connections;
     }
   }
@@ -214,7 +213,7 @@ export function useDashboardWorkspace() {
       setConnections(list);
       setReady(true);
     })().catch((e: unknown) => {
-      setNotice(e instanceof Error ? e.message : String(e));
+      notify.error(errorText(e));
     });
     return () => { cancelled = true; };
   }, []);
@@ -262,7 +261,7 @@ export function useDashboardWorkspace() {
       panels: activeDashboard.panels.map((panel) =>
         supportsConfig(panel.chartType, "palette") ? { ...panel, config: withPalette(panel.config, palette) } : panel),
     });
-    setNotice("Palette set for every chart. Save to keep it.");
+    notify.info("Palette set for every chart. Save to keep it.");
   }
 
   function setDashboardRefresh(ms: number) {
@@ -272,7 +271,7 @@ export function useDashboardWorkspace() {
   function applyRefreshToAll() {
     setRefreshIntervalMs(dashboardRefreshMs);
     setDashboards((prev) => prev.map(({ refreshIntervalMs: _own, ...item }) => item));
-    setNotice("Every dashboard now uses this interval.");
+    notify.success("Every dashboard now uses this interval.");
   }
 
   function setLocaleForAll(locale: string) {
@@ -281,7 +280,7 @@ export function useDashboardWorkspace() {
       panels: activeDashboard.panels.map((panel) => supportsConfig(panel.chartType, "format")
         ? { ...panel, config: { ...panel.config, format: { ...panel.config.format, locale: locale || undefined } } } : panel),
     });
-    setNotice("Separators set for every chart. Save to keep them.");
+    notify.info("Separators set for every chart. Save to keep them.");
   }
 
   function openTab(tabId: string, dashboardId = activeDashboardId) {
@@ -326,7 +325,6 @@ export function useDashboardWorkspace() {
   }
 
   function startPresenting() {
-    setNotice("");
     closePages();
     setTrail([]);
     setPresentedFrom(activeDashboardId);
@@ -366,7 +364,6 @@ export function useDashboardWorkspace() {
     setSelectedPanelId("");
     setEditorTarget("none");
     panelSnapshot.current = null;
-    setNotice("");
   }
 
   function startEdit() {
@@ -374,7 +371,6 @@ export function useDashboardWorkspace() {
     panelSnapshot.current = selectedPanel ? JSON.stringify(selectedPanel) : null;
     setEditing(true);
     setEditorTarget("none");
-    setNotice("");
   }
 
   function cancelEdit() {
@@ -404,7 +400,7 @@ export function useDashboardWorkspace() {
       ? { ...dashboard, panels: dashboard.panels.map((panel) => panel.id === original.id ? original : panel) }
       : dashboard));
     panelSnapshot.current = null;
-    setNotice("Panel changes discarded.");
+    notify.info("Panel changes discarded.");
   }
 
   async function savePanelEdit() {
@@ -422,19 +418,18 @@ export function useDashboardWorkspace() {
   async function importData(text: string) {
     const parsed = parseBackup(text);
     if (!parsed) {
-      setNotice("Invalid backup file.");
+      notify.error("Invalid backup file.");
       return false;
     }
     const backup = prepareImport(workspace, parsed);
     if (!backup.state.dashboards.length) {
-      setNotice("This dashboard already exists. Delete it first to import it again.");
+      notify.error("This dashboard already exists. Delete it first to import it again.");
       return false;
     }
     await reloadConnections();
     const sources = importSources(workspace, backup);
     // Without queries there is nothing to match, but replacing everything still needs a yes.
     if (!sources.length && backup.kind === "dashboard") return finishImport(backup);
-    setNotice("");
     closePages();
     setMapping({ mode: backup.kind, sources, backup });
     return true;
@@ -456,19 +451,16 @@ export function useDashboardWorkspace() {
     // Opening it again must not discard what is being edited there.
     if (connectionPage) return;
     await reloadConnections();
-    setNotice("");
     closePages();
     setConnectionPage(true);
   }
 
   function openMetrics() {
-    setNotice("");
     closePages();
     setMetricsPage(true);
   }
 
   function openHistory() {
-    setNotice("");
     closePages();
     setHistoryPage(true);
   }
@@ -481,9 +473,9 @@ export function useDashboardWorkspace() {
         ? prev.map((item) => item.id === dashboard.id ? { ...dashboard, folderId: item.folderId, order: item.order } : item)
         : [...prev, dashboard]);
       focusDashboard(dashboard.id, dashboard.panels[0]?.id);
-      setNotice(`Restored "${dashboard.title}".`);
+      notify.success(`Restored "${dashboard.title}".`);
     } catch (error) {
-      setNotice(`Restore failed: ${error instanceof Error ? error.message : String(error)}`);
+      notify.error(`Restore failed: ${errorText(error)}`);
     }
   }
 
@@ -491,7 +483,8 @@ export function useDashboardWorkspace() {
     const next = applyConnectionEdits(workspace, connections.map(connectionInfo), edits, removedIds, choices, connections);
     setBiConnections(next.biConnections);
     setDashboards(next.dashboards);
-    setNotice(editing ? "Connections updated. Save to keep them." : "Connections updated.");
+    if (editing) notify.info("Connections updated. Save to keep them.");
+    else notify.success("Connections updated.");
   }
 
   async function finishImport(backup: ParsedBackup) {
@@ -500,7 +493,7 @@ export function useDashboardWorkspace() {
     try {
       await sync.replace(next);
     } catch (error) {
-      setNotice(`Import failed: ${error instanceof Error ? error.message : String(error)}`);
+      notify.error(`Import failed: ${errorText(error)}`);
       return false;
     }
     applyWorkspace(next);
@@ -508,7 +501,7 @@ export function useDashboardWorkspace() {
     setEditing(false);
     setEditorTarget("none");
     setLastCreated(null);
-    setNotice(full ? "Full backup imported." : "Dashboard imported into sidebar.");
+    notify.success(full ? "Full backup imported." : "Dashboard imported into sidebar.");
     return true;
   }
 
@@ -543,7 +536,6 @@ export function useDashboardWorkspace() {
     }
     setActiveDashboardId(id);
     setSelectedPanelId(panelId ?? dashboards.find((item) => item.id === id)?.panels[0]?.id ?? "");
-    setNotice("");
   }
 
   function nextOrder() {
@@ -570,7 +562,7 @@ export function useDashboardWorkspace() {
     setDashboards((prev) => [...prev, copy]);
     if (filterValues[id]) setFilterValues((prev) => ({ ...prev, [copy.id]: { ...prev[id] } }));
     focusDashboard(copy.id, copy.panels[0]?.id);
-    setNotice("Dashboard duplicated.");
+    notify.success("Dashboard duplicated.");
   }
 
   function copyPanel(id: string) {
@@ -578,7 +570,7 @@ export function useDashboardWorkspace() {
     const panels = duplicatePanel(activeDashboard.panels, id);
     patchActive({ panels });
     selectPanel(panels[panels.length - 1].id);
-    setNotice("Panel duplicated below the others.");
+    notify.success("Panel duplicated below the others.");
   }
 
   function addFolder(parentId = "") {
@@ -649,7 +641,7 @@ export function useDashboardWorkspace() {
     patchActive({ panels });
     setSelectedPanelId(panel.id);
     setEditorTarget("panel");
-    setNotice("Panel added to dashboard.");
+    notify.success("Panel added to dashboard.");
   }
 
   function removeSelected() {
@@ -709,7 +701,7 @@ export function useDashboardWorkspace() {
     dashboardRefreshMs, setDashboardRefresh, applyRefreshToAll, dashboardFilters, filterLabels, waiting,
     historyPage, openHistory, restoreVersion, copyDashboard, copyPanel, setActiveFilters, setLocaleForAll,
     databaseOptions,
-    notice, ...sidebarDrag,
+    ...sidebarDrag,
     selectPanel, editPanel, focusDashboard, goHome, startEdit, cancelEdit, saveEdit,
     cancelPanelEdit, savePanelEdit,
     exportData, importData, addDashboard,

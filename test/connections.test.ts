@@ -3,6 +3,7 @@ import { normalizeState } from "../src/dashboard";
 import { createBackup, parseBackup } from "../src/lib/backup";
 import {
   applyConnectionMap, connectionInfo, connectionSources, findConnectionId, missingConnectionMessage, resolveState, suggestConnection,
+  accessNote, databasesQuery,
 } from "../src/lib/connections";
 
 const office = [
@@ -94,4 +95,16 @@ test("choices bind panels, and open ones link up by name later", () => {
   const open = panels(applyConnectionMap(saved, known, { [main.key]: "h1" }, home));
   expect(findConnectionId(open.b, home)).toBe("");
   expect(findConnectionId(open.c, home)).toBe("");
+});
+
+test("a refused first query says what to do", () => {
+  expect(accessNote(new Error("Data access to this connection was denied for this plugin session"))).toContain("Reopen");
+  expect(accessNote("PLUGIN_DATA_ACCESS_NOT_GRANTED: the user has not granted this plugin access")).toContain("denied");
+  expect(accessNote(new Error("Connection is not open"))).toContain("Open it there");
+  expect(accessNote(new Error("syntax error"))).toBe("");
+});
+
+test("only known kinds of databases can list what they hold", () => {
+  expect(databasesQuery({ id: "1", name: "A", dbType: "ClickHouse" })).toContain("system.databases");
+  expect(databasesQuery({ id: "1", name: "A", dbType: "oracle" })).toBe("");
 });

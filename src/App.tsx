@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { flushSync } from "react-dom";
 import { GridLayout, useContainerWidth } from "react-grid-layout";
-import { toast, Toaster } from "sonner";
+import { Toaster } from "sonner";
+import { notify } from "./lib/notify";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
 import ConnectionMapPage from "./components/ConnectionMapPage";
@@ -60,7 +61,8 @@ export default function App() {
   const title = w.activeDashboard ? subjectTitle(w.activeDashboard, w.activeFilterValues, w.filterLabels, w.activeTabId) : "";
   const canvasKey = `${shownDashboard?.id ?? ""}/${w.activeTabId}`;
   usePanelsOnScreen(containerRef, mounted && shownDashboard ? `${canvasKey}/${activePanels.map((panel) => panel.id).join()}` : "", w.setPanelsOnScreen);
-  const inspectorPanel = w.editorTarget === "none" ? null : w.selectedPanel;
+  /** The panel whose settings are open; only that one is marked. */
+  const inspectorPanel = !w.editing || w.editorTarget === "none" ? null : w.selectedPanel;
   const gridLayout = useMemo(() => {
     const placed: Array<{ x: number; y: number; w: number; h: number }> = [];
     return [...activePanels]
@@ -79,14 +81,10 @@ export default function App() {
   }, [activePanels, w.editing]);
 
   useEffect(() => {
-    if (w.notice) toast(w.notice, { id: "bitools-notice" });
-  }, [w.notice]);
-
-  useEffect(() => {
     const first = Object.entries(w.errors)[0];
     if (!first) return;
     const title = w.activeDashboard?.panels.find((panel) => panel.id === first[0])?.title || "Panel";
-    toast.error(`${title}: ${first[1]}`, { id: "bitools-panel-error" });
+    notify.error(`${title}: ${first[1]}`, "bitools-panel-error");
   }, [w.errors, w.activeDashboard?.panels]);
 
   const handlers = {
@@ -120,7 +118,7 @@ export default function App() {
         filters={w.dashboardFilters}
         busy={w.busy[panel.id]}
         waiting={w.waiting[panel.id]}
-        selected={w.selectedPanelId === panel.id}
+        selected={inspectorPanel?.id === panel.id}
         drills={!!w.activeDashboard && !!drillTarget(panel, w.activeDashboard, w.dashboards)}
         metric={w.metrics.find((metric) => metric.id === panel.config.metric)}
         actions={panelActions}
@@ -131,9 +129,9 @@ export default function App() {
   /** Creates a file and saves it, with a notice for how it went. */
   async function saveFile(name: string, type: string, create: () => Promise<Uint8Array>, done: string) {
     try {
-      if (await saveExport(name, await create(), type)) toast.success(done, { id: "bitools-notice" });
+      if (await saveExport(name, await create(), type)) notify.success(done);
     } catch {
-      toast.error(`${name} could not be saved.`, { id: "bitools-notice" });
+      notify.error(`${name} could not be saved.`);
     }
   }
 
@@ -176,7 +174,7 @@ export default function App() {
   function handleDownloadData(panel: Panel, format: DataFormat) {
     const table = resultTable(w.results[panel.id]);
     if (!table.length) {
-      toast("No data to download yet.", { id: "bitools-notice" });
+      notify.info("No data to download yet.");
       return;
     }
     const file = dataFile(table, format);
@@ -375,7 +373,7 @@ export default function App() {
               </section>
             ) : (
               <>
-                <div ref={containerRef} className="dashboard-canvas">
+                <div ref={containerRef} className={`dashboard-canvas${exporting ? " exporting" : ""}`}>
                 {(exporting || plan) && <FilterSummary filters={w.dashboardFilters} values={w.activeFilterValues} labels={w.filterLabels} />}
                 <div className="rgl-wrap">
                   {mounted && (

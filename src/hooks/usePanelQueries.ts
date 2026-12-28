@@ -1,8 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
+import { errorText, notify } from "../lib/notify";
 import { createQueue } from "../lib/async";
 import { maxRowsOf } from "../lib/chart-config";
-import { missingConnectionMessage, resolveTarget } from "../lib/connections";
+import { accessNote, databasesQuery, missingConnectionMessage, resolveTarget } from "../lib/connections";
 import { resolveDates } from "../lib/dates";
 import { needsQuery } from "../lib/filter-text";
 import { panelRun, reportRun } from "../lib/panel-status";
@@ -28,7 +28,6 @@ interface PanelQueryOptions {
   /** Panels that wait for a required filter, with its name. */
   waiting: Record<string, string>;
   refreshIntervalMs: number;
-  setNotice: (notice: string) => void;
 }
 
 function without<T>(record: Record<string, T>, key: string): Record<string, T> {
@@ -44,7 +43,7 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
  */
 export function usePanelQueries({
   ready, editing, activeDashboard, selectedPanel, connections, biConnections,
-  dashboardFilters, filterValues, waiting, refreshIntervalMs, setNotice,
+  dashboardFilters, filterValues, waiting, refreshIntervalMs,
 }: PanelQueryOptions) {
   const [results, setResults] = useState<Record<string, QueryResult>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -110,9 +109,8 @@ export function usePanelQueries({
       return;
     }
     const host = window.dbxPlugin;
-    setNotice("");
     if (!host.capabilities?.dataApi || !host.queryData) {
-      toast("Read-only queries need DBX 0.6+ (Host API 1.4).", { id: "dbx-data-api" });
+      notify.error("Read-only queries need DBX 0.6+ (Host API 1.4).", "dbx-data-api");
       return;
     }
     if (!request.connectionId) {
@@ -129,7 +127,7 @@ export function usePanelQueries({
           result = await host.queryData(request);
           break;
         } catch (error) {
-          const message = error instanceof Error ? error.message : String(error);
+          const message = errorText(error);
           if (!isLatest() || attempt >= RETRY_DELAYS_MS.length || !TRANSIENT_QUERY_ERROR.test(message)) throw error;
           await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]));
           if (!isLatest()) return;
@@ -147,7 +145,7 @@ export function usePanelQueries({
       report(validated);
     } catch (e: unknown) {
       if (!isLatest()) return;
-      const message = e instanceof Error ? e.message : String(e);
+      const message = errorText(e);
       const friendly = TRANSIENT_QUERY_ERROR.test(message)
         ? "Database is temporarily unreachable — retried twice. Refresh to try again."
         : message;
@@ -216,50 +214,33 @@ export function usePanelQueries({
     for (const id of ids) wanted.current.add(id);
   }
 
+  /**
+   * Suggests databases for a connection someone chooses. DBX asks for access to
+   * a connection at the first query, also when it is closed, so this always asks one.
+   */
   async function loadDatabases(connectionId: string) {
     if (!connectionId || databaseCache.current[connectionId]) return;
     const host = window.dbxPlugin;
     const conn = connections.find((item) => item.id === connectionId);
     if (!conn || !host.capabilities?.dataApi || !host.queryData) return;
-    if (conn.connected === false) {
-      const defaultDb = conn.database;
-      if (defaultDb) setDatabaseOptions((prev) => ({ ...prev, [connectionId]: [defaultDb] }));
-      return;
-    }
-
-    const dialect = (conn.dialect ?? conn.dbType ?? "").toLowerCase();
-    const sql = dialect.includes("postgres")
-      ? "SELECT datname FROM pg_database"
-      : dialect.includes("clickhouse")
-        ? "SELECT name FROM system.databases"
-        : dialect.includes("mysql") || dialect.includes("mariadb")
-          ? "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA"
-          : dialect.includes("mssql") || dialect.includes("sqlserver")
-            ? "SELECT name FROM sys.databases"
-            : dialect.includes("sqlite")
-              ? "PRAGMA database_list"
-              : "";
-
     let names: string[] = [];
-    if (sql) {
-      try {
-        const result = await host.queryData({ connectionId, sql, maxRows: 100 });
-        // Defensive: the plugin bridge normally returns columns/rows; some
-        // hosts may expose a ready-made databases array.
-        const direct = (result as QueryResult).databases;
-        names = Array.isArray(direct)
-          ? direct.map(String).filter(Boolean)
-          : result.rows.map((row) => String(row[0] ?? "")).filter(Boolean);
-        names = [...new Set(names)];
-      } catch {
-        // Keep the default database as the only suggestion.
-      }
+    const sql = databasesQuery(conn);
+    try {
+      const result = await host.queryData({ connectionId, sql: sql || "SELECT 1", maxRows: 100 });
+      // Defensive: the plugin bridge normally returns columns/rows; some
+      // hosts may expose a ready-made databases array.
+      const direct = (result as QueryResult).databases;
+      if (Array.isArray(direct)) names = direct.map(String);
+      else if (sql) names = result.rows.map((row) => String(row[0] ?? ""));
+      names = [...new Set(names.filter(Boolean))];
+      if (names.length) databaseCache.current[connectionId] = names;
+    } catch (error) {
+      const note = accessNote(error);
+      if (note) notify.error(`${conn.name}: ${note}`, `bitools-access-${connectionId}`);
     }
+    // The default database stays as the only suggestion.
     if (!names.length && conn.database) names = [conn.database];
-    if (names.length) {
-      databaseCache.current[connectionId] = names;
-      setDatabaseOptions((prev) => ({ ...prev, [connectionId]: names }));
-    }
+    if (names.length) setDatabaseOptions((prev) => ({ ...prev, [connectionId]: names }));
   }
 
   const requestsKey = useMemo(

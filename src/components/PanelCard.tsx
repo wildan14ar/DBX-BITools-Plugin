@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useState } from "react";
 import type { DataFormat } from "../lib/export-data";
 import { itemCount, limitChoices } from "../lib/top-items";
 import type { Metric, Panel, PanelFilterDef, QueryResult } from "../types";
@@ -7,6 +7,7 @@ import EmptyState from "./charts/empty-state";
 import PanelTitle from "./charts/panel-title";
 import RunMeta from "./charts/run-meta";
 import { CopyIcon, ExportIcon, ImageDownIcon, MoreVertical, PencilIcon, TrashIcon } from "./icons";
+import SideMenu from "./SideMenu";
 
 /** Must be stable across renders, otherwise every card re-renders with the app. */
 export interface PanelActions {
@@ -38,27 +39,17 @@ interface PanelCardProps {
 export default memo(function PanelCard({
   panel, editable, result, filterValues, filters, busy, waiting, selected, drills, metric, actions,
 }: PanelCardProps) {
-  const [menuOpen, setMenuOpen] = useState(false);
+  const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
   /** Another number of items, for looking around; the chart keeps its own. */
   const [limit, setLimit] = useState<number | null>(null);
   const shownPanel = useMemo(() => (limit === null ? panel : { ...panel, config: { ...panel.config, limit } }), [panel, limit]);
   const saved = useMemo(() => itemCount(panel.config, panel.chartType, result), [panel.config, panel.chartType, result]);
   useEffect(() => setLimit(null), [panel.config.limit, panel.chartType]);
-  const menuRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!menuOpen) return;
-    const onOutside = (event: MouseEvent) => {
-      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) setMenuOpen(false);
-    };
-    const onEscape = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") setMenuOpen(false); };
-    document.addEventListener("mousedown", onOutside);
-    document.addEventListener("keydown", onEscape);
-    return () => {
-      document.removeEventListener("mousedown", onOutside);
-      document.removeEventListener("keydown", onEscape);
-    };
-  }, [menuOpen]);
+  function choose(action: () => void) {
+    setMenuAnchor(null);
+    action();
+  }
 
   const classes = [
     "card",
@@ -86,26 +77,27 @@ export default memo(function PanelCard({
 
   return (
     <article className={classes} data-panel-id={panel.id}>
-      <div className="card-menu" ref={menuRef}>
+      <div className="card-menu">
         <button
           type="button"
           className="card-menu-trigger"
           aria-label="Panel options"
-          onClick={() => setMenuOpen((value) => !value)}
+          aria-expanded={!!menuAnchor}
+          onClick={(event) => setMenuAnchor(menuAnchor ? null : event.currentTarget)}
         ><MoreVertical /></button>
-        {menuOpen && (
-          <div className="card-menu-list">
-            {editable && <button type="button" onClick={() => { setMenuOpen(false); actions.edit(panel); }}><PencilIcon /> Edit</button>}
-            {editable && <button type="button" onClick={() => { setMenuOpen(false); actions.duplicate(panel); }}><CopyIcon /> Duplicate</button>}
+        {menuAnchor && (
+          <SideMenu anchor={menuAnchor} label="Panel options" alignEnd onClose={() => setMenuAnchor(null)}>
+            {editable && <button type="button" onClick={() => choose(() => actions.edit(panel))}><PencilIcon /> Edit</button>}
+            {editable && <button type="button" onClick={() => choose(() => actions.duplicate(panel))}><CopyIcon /> Duplicate</button>}
             {!editable && (
               <>
-                <button type="button" onClick={() => { setMenuOpen(false); actions.downloadImage(panel); }}><ImageDownIcon /> Download Image</button>
-                <button type="button" onClick={() => { setMenuOpen(false); actions.downloadData(panel, "xlsx"); }}><ExportIcon /> Download XLSX</button>
-                <button type="button" onClick={() => { setMenuOpen(false); actions.downloadData(panel, "csv"); }}><ExportIcon /> Download CSV</button>
+                <button type="button" onClick={() => choose(() => actions.downloadImage(panel))}><ImageDownIcon /> Download Image</button>
+                <button type="button" onClick={() => choose(() => actions.downloadData(panel, "xlsx"))}><ExportIcon /> Download XLSX</button>
+                <button type="button" onClick={() => choose(() => actions.downloadData(panel, "csv"))}><ExportIcon /> Download CSV</button>
               </>
             )}
-            {editable && <button type="button" onClick={() => { setMenuOpen(false); actions.remove(panel); }}><TrashIcon /> Delete</button>}
-          </div>
+            {editable && <button type="button" className="danger" onClick={() => choose(() => actions.remove(panel))}><TrashIcon /> Delete</button>}
+          </SideMenu>
         )}
       </div>
 

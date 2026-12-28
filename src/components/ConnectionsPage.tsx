@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { uid } from "../dashboard";
 import { connectionEditError, sameName, suggestConnection } from "../lib/connections";
+import { notify } from "../lib/notify";
 import type { BiConnectionEdit, ConnectionSource } from "../lib/connections";
 import type { BiConnection, DbConnection } from "../types";
 import { ConnectionName, ConnectionSelect, ConnectionTable, DatabaseInput, LinkStatus, RowActions, sourceLabel, Usage, WorkspacePage } from "./ConnectionTable";
@@ -31,7 +32,6 @@ export default function ConnectionsPage({
   /** DBX connections chosen for direct rows being edited, by source key. */
   const [picked, setPicked] = useState<Record<string, string>>({});
   const [removing, setRemoving] = useState("");
-  const [error, setError] = useState({ id: "", text: "" });
 
   const savedOf = (id: string) => biConnections.find((bi) => bi.id === id);
   const rows: BiConnectionEdit[] = [
@@ -45,7 +45,6 @@ export default function ConnectionsPage({
   const usedBy = (row: BiConnectionEdit) => sources.find((item) => item.key === (row.from ?? `bi:${row.id}`));
 
   function patch(row: BiConnectionEdit, change: Partial<BiConnection>) {
-    setError({ id: "", text: "" });
     setDrafts((prev) => ({ ...prev, [row.id]: { ...row, ...change } }));
   }
 
@@ -58,14 +57,13 @@ export default function ConnectionsPage({
   }
 
   function cancel(row: BiConnectionEdit) {
-    setError({ id: "", text: "" });
     setRemoving("");
     setDrafts((prev) => without(prev, row.id));
   }
 
   function save(row: BiConnectionEdit) {
     const text = connectionEditError([...biConnections.filter((bi) => bi.id !== row.id), row]);
-    if (text) { setError({ id: row.id, text }); return; }
+    if (text) { notify.error(text); return; }
     onSave([row], [], {});
     cancel(row);
   }
@@ -111,7 +109,6 @@ export default function ConnectionsPage({
                     />
                   ) : <strong>{row.name}</strong>}
                 </div>
-                {error.id === row.id && <p className="conn-error" role="alert">{error.text}</p>}
               </td>
               <td>
                 {editing ? (

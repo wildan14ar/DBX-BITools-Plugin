@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { ReactNode } from "react";
-import { toast } from "sonner";
+import { notify } from "../../lib/notify";
 import { parseInline, parseText, splitSection } from "../../lib/rich-text";
 import type { Inline } from "../../lib/rich-text";
 import type { PanelConfig } from "../../types";
@@ -14,9 +14,9 @@ const TONE_ICON = { info: InfoIcon, good: CheckIcon, warning: AlertIcon, critica
 async function copyLink(url: string) {
   try {
     await navigator.clipboard.writeText(url);
-    toast.success("Link address copied.", { id: "bitools-notice" });
+    notify.success("Link address copied.");
   } catch {
-    toast(url, { id: "bitools-notice" });
+    notify.info(url);
   }
 }
 

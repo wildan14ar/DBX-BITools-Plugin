@@ -1,3 +1,4 @@
+import { errorText, notify } from "../lib/notify";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { keepVersions, replacedDashboards } from "../lib/history";
 import { mergeStates, stableKey } from "../lib/merge";
@@ -18,7 +19,6 @@ interface StorageSyncOptions {
   apply: (state: PluginState) => void;
   /** Shows changes that MCP tools wrote to storage. */
   onExternalChange: (state: PluginState) => void;
-  setNotice: (notice: string) => void;
 }
 
 const hasDashboards = (saved: unknown) =>
@@ -75,7 +75,7 @@ export function useStorageSync(options: StorageSyncOptions) {
   async function save(silent = false): Promise<boolean> {
     const storage = openStore();
     if (!storage) {
-      if (!silent) latest.current.setNotice("This host does not support plugin storage.");
+      if (!silent) notify.error("This host does not support plugin storage.");
       return false;
     }
     try {
@@ -92,10 +92,10 @@ export function useStorageSync(options: StorageSyncOptions) {
         // Keep anything the user changed while the save was running.
         if (changed) latest.current.apply(mergeStates(local, latest.current.current, next));
       }));
-      if (!silent) latest.current.setNotice("Dashboards saved.");
+      if (!silent) notify.success("Dashboards saved.");
       return true;
     } catch (error) {
-      latest.current.setNotice(`Save failed: ${error instanceof Error ? error.message : String(error)}`);
+      notify.error(`Save failed: ${errorText(error)}`);
       return false;
     }
   }

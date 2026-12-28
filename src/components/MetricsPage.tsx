@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { uid } from "../dashboard";
+import { notify } from "../lib/notify";
 import type { Dashboard, Metric } from "../types";
 import { RowActions, WorkspacePage } from "./ConnectionTable";
 import { PencilIcon, TrashIcon } from "./icons";
@@ -28,7 +29,6 @@ export default function MetricsPage({ metrics, dashboards, editing, onSave, onRe
       <tr key={metric.id}>
         <td>
           <input autoFocus aria-label="Metric name" placeholder="Net sales" maxLength={100} value={metric.name} onChange={(event) => patch({ name: event.currentTarget.value })} />
-          {taken && <p className="conn-error">This name is already used.</p>}
         </td>
         <td><textarea aria-label="Definition" rows={3} maxLength={1000} placeholder="What it counts, and what it leaves out" value={metric.definition} onChange={(event) => patch({ definition: event.currentTarget.value })} /></td>
         <td><textarea aria-label="SQL" rows={3} maxLength={4000} spellCheck={false} placeholder="SUM(amount) - SUM(discount)" value={metric.sql ?? ""} onChange={(event) => patch({ sql: event.currentTarget.value })} /></td>
@@ -40,7 +40,8 @@ export default function MetricsPage({ metrics, dashboards, editing, onSave, onRe
           </div>
         </td>
         <td>
-          <RowActions label={metric.name || "metric"} confirm="Save" disabled={!metric.name.trim() || !metric.definition.trim() || taken} onCancel={() => setDraft(null)} onConfirm={() => {
+          <RowActions label={metric.name || "metric"} confirm="Save" disabled={!metric.name.trim() || !metric.definition.trim()} onCancel={() => setDraft(null)} onConfirm={() => {
+            if (taken) { notify.error("This name is already used."); return; }
             onSave({ ...metric, name: metric.name.trim(), definition: metric.definition.trim() });
             setDraft(null);
           }} />
