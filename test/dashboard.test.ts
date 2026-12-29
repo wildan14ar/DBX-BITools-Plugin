@@ -53,7 +53,7 @@ test("adds, updates, removes and reorders panels without mutating the input", ()
 });
 
 test("creates every ported chart type with default config", () => {
-  expect(CHART_TYPES).toHaveLength(33);
+  expect(CHART_TYPES).toHaveLength(34);
   for (const type of CHART_TYPES) {
     const panel = createPanel(type);
     expect(panel.chartType).toBe(type);

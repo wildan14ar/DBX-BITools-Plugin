@@ -49,12 +49,25 @@ const maskQuoted = (token: string) => (/^['"`]/.test(token) ? "\u0001".repeat(to
 
 interface SelectPart {
   depth: number;
+  /** Where the query or subquery that holds this SELECT begins; UNION branches share it. */
+  scope: number;
   start: number;
   /** This SELECT only: quotes, comments and everything in parentheses are blanked. */
   structure: string;
   /** Like `structure`, but keeps expressions and quoted identifiers; subqueries stay blanked. */
   references: string;
+  /** What FROM and JOIN read. */
+  sources: Source[];
 }
+
+/** A subquery or CTE by its scope, or whether anything else can have columns the SQL does not show. */
+type Source = number | "open" | "closed";
+
+const SOURCE = /(?:\bFROM\b|\bJOIN\b|,)\s*(?:(?:LATERAL|ONLY)\b\s*)?(\(|[^\s(),;]+(\s*\()?)/gi;
+/** `) t(a, b)` names every column. */
+const COLUMN_LIST = /^\s*(?:AS\s+)?(?!(?:WHERE|ON|USING|HAVING)\b)[\w\u0001]+\s*\(/i;
+const CTE_NAME = /([\w$]+|"[^"]+"|`[^`]+`)\s*(\([^()]*\)\s*)?AS\s+(?:(?:NOT\s+)?MATERIALIZED\s*)?$/i;
+const unquote = (name: string) => name.replace(/["`]/g, "").toLowerCase();
 
 /** Splits a query into its SELECTs (CTEs, subqueries, UNION branches) without changing offsets. */
 function selectParts(sql: string): SelectPart[] {
@@ -70,6 +83,28 @@ function selectParts(sql: string): SelectPart[] {
   }
   const isQuery = (group: { start: number; end: number }) =>
     /^\s*(?:SELECT|WITH)\b/i.test(clean.slice(group.start, group.end));
+
+  const ctes = new Map<string, Source>();
+  for (const group of groups.filter(isQuery)) {
+    const name = CTE_NAME.exec(named.slice(Math.max(0, group.start - 400), group.start - 1));
+    if (name) ctes.set(unquote(name[1]), name[2] ? "closed" : group.start);
+  }
+  /** Reads the FROM clause of one SELECT; `offset` is where its structure begins. */
+  const sourcesOf = (structure: string, offset: number): Source[] => {
+    const begin = structure.search(/\bFROM\b/i);
+    const length = structure.slice(begin).search(new RegExp(`\\bWHERE\\b|${CLAUSE_END.source}`, "i"));
+    const from = structure.slice(begin, length < 0 ? undefined : begin + length);
+    return [...from.matchAll(SOURCE)].map((match): Source => {
+      const end = offset + begin + match.index + match[0].length;
+      const name = match[1];
+      const group = name.endsWith("(") ? groups.find((item) => item.start === end) : undefined;
+      if (group && COLUMN_LIST.test(clean.slice(group.end + 1))) return "closed";
+      if (name !== "(") return group ? "open" : ctes.get(unquote(named.slice(end - name.length, end))) ?? "open";
+      if (!group) return "open";
+      if (isQuery(group)) return group.start;
+      return /^\s*VALUES\b/i.test(clean.slice(group.start, group.end)) ? "closed" : "open";
+    });
+  };
 
   const parts: SelectPart[] = [];
   for (const scope of [{ start: 0, end: sql.length, depth: 0 }, ...groups.filter(isQuery)]) {
@@ -91,15 +126,49 @@ function selectParts(sql: string): SelectPart[] {
       if (/\bSELECT\b/i.test(part) && /\bFROM\b/i.test(part)) {
         parts.push({
           depth: scope.depth,
+          scope: scope.start,
           start: scope.start + from,
           structure: part,
           references: references.slice(from, to),
+          sources: sourcesOf(part, scope.start + from),
         });
       }
       if (match) from = to + match[0].length;
     }
   }
   return parts;
+}
+
+/** Whether `SELECT *` here can return a column that the SQL does not name. */
+function isOpen(part: SelectPart, parts: SelectPart[], seen: number[] = []): boolean {
+  return SELECT_STAR.test(part.structure) && part.sources.some((source) => {
+    if (typeof source !== "number") return source === "open";
+    return !seen.includes(source) && parts.some((item) => item.scope === source && isOpen(item, parts, [...seen, source]));
+  });
+}
+
+/** Whether this SELECT only makes the column, as in `DATE(ts) AS day`; its own WHERE cannot use that name. */
+function isAliasOnly(part: SelectPart, reference: RegExp): boolean {
+  const stop = part.structure.search(CLAUSE_END);
+  const text = stop < 0 ? part.references : part.references.slice(0, stop);
+  const found = [...text.matchAll(new RegExp(reference.source, "gi"))];
+  // The match begins with the character before the name, a space or an opening quote.
+  return found.length > 0 && found.every((match) => /\bAS\s*$/i.test(part.structure.slice(0, match.index + 1).replace(/\u0001$/, "")));
+}
+
+/**
+ * Moves the targets of a subquery or CTE that makes the column itself to the
+ * SELECTs that read it. Without a reader they stay where they are.
+ */
+function whereUsable(targets: SelectPart[], parts: SelectPart[], reference: RegExp): SelectPart[] {
+  const made = new Set(targets.filter((part) => isAliasOnly(part, reference)).map((part) => part.scope));
+  const moved = targets.flatMap((part) => {
+    if (!made.has(part.scope)) return [part];
+    const readers = parts.filter((item) => item.scope !== part.scope && item.sources.includes(part.scope));
+    // A reader that makes the column again is itself moved to its own readers.
+    return readers.length ? readers.filter((item) => !made.has(item.scope)) : [part];
+  });
+  return [...new Set(moved)];
 }
 
 /** Adds a condition to one SELECT, before its GROUP BY / ORDER BY / LIMIT. */
@@ -143,7 +212,8 @@ function filterConditions(filter: PanelFilterDef, column: string, key: string, v
 /**
  * Injects active dashboard filters into panel SQL without writing placeholders.
  * A filter goes into the outermost SELECT that references its column, and into
- * every branch at that level so UNION queries stay consistent.
+ * every branch at that level so UNION queries stay consistent. A column that a
+ * subquery only makes with AS is filtered in the query around it.
  */
 export function applyFilters(
   sql: string,
@@ -167,13 +237,17 @@ export function applyFilters(
     // No lookbehind: the web view of macOS before 13.3 does not know it.
     const reference = new RegExp(`(?:^|\\W)${escaped}(?!\\w)`, "i");
     let targets = parts.filter((part) => reference.test(part.references));
-    // SELECT * panels and filters declared on this panel can inject unconditionally.
-    if (!targets.length) targets = parts.filter((part) => SELECT_STAR.test(part.structure));
+    // SELECT * from a table can have the column; a filter declared on this panel says it does.
+    if (!targets.length) targets = parts.filter((part) => isOpen(part, parts));
     if (!targets.length && declaredHere.has(key)) targets = parts;
     const depth = Math.min(...targets.map((part) => part.depth));
-    targets = targets.filter((part) => part.depth === depth).sort((a, b) => b.start - a.start);
-    // Last SELECT first, so earlier offsets stay valid.
-    for (const part of targets) output = addCondition(output, part, conditions.join(" AND "));
+    targets = targets.filter((part) => part.depth === depth);
+    // ClickHouse takes an alias in WHERE, so there the condition can stay inside.
+    if (!dialect.includes("clickhouse")) targets = whereUsable(targets, parts, reference);
+    // Read again after each change: a target can lie inside another one. The order of the SELECTs stays.
+    for (const index of targets.map((part) => parts.indexOf(part))) {
+      output = addCondition(output, selectParts(output)[index], conditions.join(" AND "));
+    }
   }
   return output;
 }

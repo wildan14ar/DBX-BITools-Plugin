@@ -5,6 +5,7 @@ import * as echarts from "echarts/core";
 import {
   BarChart as EBar,
   BoxplotChart,
+  CandlestickChart,
   CustomChart,
   EffectScatterChart,
   FunnelChart,
@@ -24,6 +25,7 @@ import {
 } from "echarts/charts";
 import {
   CalendarComponent,
+  DataZoomSliderComponent,
   GeoComponent,
   GridComponent,
   LegendComponent,
@@ -40,9 +42,9 @@ import { mapName } from "../../lib/map-option";
 
 echarts.use([
   EBar, ELine, EPie, ScatterChart, GaugeChart, FunnelChart, TreemapChart, HeatmapChart,
-  SunburstChart, RadarChart, BoxplotChart, SankeyChart, GraphChart, LinesChart, MapChart, CustomChart, EffectScatterChart, TreeChart,
+  SunburstChart, RadarChart, BoxplotChart, CandlestickChart, SankeyChart, GraphChart, LinesChart, MapChart, CustomChart, EffectScatterChart, TreeChart,
   GridComponent, TitleComponent, TooltipComponent, LegendComponent, VisualMapComponent, MarkLineComponent,
-  MarkPointComponent, CalendarComponent, GeoComponent,
+  MarkPointComponent, CalendarComponent, GeoComponent, DataZoomSliderComponent,
   CanvasRenderer,
 ]);
 for (const [region, map] of Object.entries(BUNDLED_MAPS)) echarts.registerMap(mapName(region), map as unknown as Parameters<typeof echarts.registerMap>[1]);

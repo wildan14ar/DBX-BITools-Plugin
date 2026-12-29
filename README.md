@@ -3,7 +3,7 @@
   <h1>BITools</h1>
   <p><strong>Business Intelligence dashboards built inside DBX — powered by your existing connections.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.20.85-blue.svg" alt="version" />
+    <img src="https://img.shields.io/badge/version-0.20.88-blue.svg" alt="version" />
     <img src="https://img.shields.io/badge/license-Apache--2.0-green.svg" alt="license" />
     <img src="https://img.shields.io/badge/DBX-%3E%3D0.6-orange.svg" alt="DBX version" />
     <img src="https://img.shields.io/badge/stack-React%20%7C%20Rust-575fc9.svg" alt="stack" />
@@ -33,7 +33,7 @@ BITools is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds 
 ## ✨ Features
 
 - 📊 **Multiple dashboards** at the root or inside a folder tree. Drag to sort or nest them, search in closed folders, and widen the sidebar for long names.
-- 📈 **33 chart types**: Text, KPI, Table (plain/pivot), Bar, Line, Area, Pie, Combo (bar + line, dual axis), Scatter, Gauge, Funnel, Treemap, Waterfall, Heatmap, Histogram, Progress (value vs target), Filter, Sunburst, Radar, Box Plot, Bullet, Sankey, Calendar Heatmap, Word Cloud, Gantt, Packed Bubble, Sparkline, Map, Mixed (combine bar/line/area with dual axes), Pareto, Cohort (retention), Org Chart, and Mermaid diagrams, typed or [filled from a query](docs/mermaid.md). Bar/Line/Area support stacking by a series column.
+- 📈 **34 chart types**: Text, KPI, Table (plain/pivot), Bar, Line, Area, Pie, Combo (bar + line, dual axis), Scatter, Gauge, Funnel, Treemap, Waterfall, Heatmap, Histogram, Progress (value vs target), Filter, Sunburst, Radar, Box Plot, Bullet, Sankey, Calendar Heatmap, Word Cloud, Gantt, Packed Bubble, Sparkline, Map, Mixed (combine bar/line/area with dual axes), Pareto, Candlestick (prices, with moving averages), Cohort (retention), Org Chart, and Mermaid diagrams, typed or [filled from a query](docs/mermaid.md). Bar/Line/Area support stacking by a series column.
 - 🔎 **Filter bar** above the charts: searchable lists, a calendar with quick periods, number ranges and text, added to the SQL for you.
 - 🥧 **Readable by default**: a pie shows its 5 largest items and joins the rest into *Other*; bars show 10.
 - 🧱 **12-column canvas** with `react-grid-layout` — drag and resize panels in edit mode; view mode keeps the same static layout.
@@ -85,7 +85,7 @@ bun run build
 npx @dbx-app/plugin-cli package .
 ```
 
-Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.85-linux-x64.dbxp`.
+Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.88-linux-x64.dbxp`.
 
 To install a downloaded or self-built package:
 
@@ -250,7 +250,7 @@ In Edit mode, **+ Add filter** adds one, and clicking a filter opens its setting
 | `number_range` | Two number inputs | `column >= 100` / `column <= 500` |
 | `text_contains` | Text input | `lower(column) LIKE lower('%value%')` |
 
-Filters are **injected automatically** into every non-filter panel whose SQL references the filter's `column` (or every panel using `SELECT *`). The condition goes into the outermost `SELECT` that references the column (every branch of a `UNION`), before `GROUP BY` / `ORDER BY` / `LIMIT`; an existing `WHERE` containing `OR` is grouped first. Values are escaped and columns validated. The filter panel's own result stays unfiltered so its options remain complete. PNG/PDF exports and presentations show the active filters as text above the charts.
+Filters are **injected automatically** into every non-filter panel whose SQL references the filter's `column` (or uses `SELECT *` on a table, which may have that column; name the columns to keep a filter out). The condition goes into the outermost `SELECT` that references the column, or around a subquery or CTE that only makes it with `AS` (ClickHouse accepts such a name in `WHERE`, so there it stays inside) (every branch of a `UNION`), before `GROUP BY` / `ORDER BY` / `LIMIT`; an existing `WHERE` containing `OR` is grouped first. Values are escaped and columns validated. The filter panel's own result stays unfiltered so its options remain complete. PNG/PDF exports and presentations show the active filters as text above the charts.
 
 Explicit placeholders are still supported when you need custom placement:
 
@@ -272,9 +272,11 @@ Changing a filter re-runs the panels it affects automatically. MCP can drive the
 
 <img src="docs/images/text-styles.webp" alt="Text panels as a section title, a note and callouts" />
 
+**Candlestick** needs one row per period with date, open, high, low and close, and optionally volume. Columns with those names (or buka, tertinggi, terendah, tutup) are found by themselves; choose them in Chart Config when they are called otherwise. `movingAverages: [5, 20]` adds average lines, and the slider below the chart chooses the range. Line, bar and area charts can have the same averages and slider, except stacked charts (no averages) and horizontal bars (neither).
+
 **Text panels** have a `textStyle`: `section` (the first line is the title), `note` or `callout` (with a `tone`: `info`, `good`, `warning`, `critical`), and a `textSize`. They understand `## heading`, `**bold**`, `*italic*`, lists and `[links](https://…)`; a link copies its address, because DBX does not let plugins open websites. Text panels without a `textStyle` keep their single heading `level`.
 
-ECharts panels share these options where they apply: `colors`, `legend`, `showLabels`, `axisTitleX`, `axisTitleY`, `sort` (`none`/`asc`/`desc`), `limit` and `opacity`. Per-type options: `smooth`/`areaOpacity` (line/area), `labelMode`/`minAngle` (pie/funnel), `barColor`/`lineColor`/`lineSmooth`/`barOpacity` (combo), `symbolSizeRange`/`colorScale`/`trendLine` (scatter), `unit`/`precision`/`showPointer`/`thresholds` (gauge/progress), `gap` (funnel), `breadcrumb`/`roam` (treemap), `positiveColor`/`negativeColor`/`showTotal` (waterfall), `colorRange`/`cellLabels`/`min`/`max` (heatmap), `densityMode` (histogram), and `pageSize`/`showTotals`/`rowHeight` (table). `thresholds` color the range up to each value (0–1). The Inspector shows only the options a chart type supports; the full list per type is in `engine/src/chart-config.json` and is served to agents as `bitools://chart-config`.
+ECharts panels share these options where they apply: `colors`, `legend`, `showLabels`, `axisTitleX`, `axisTitleY`, `sort` (`none`/`asc`/`desc`), `limit` and `opacity`. Per-type options: `smooth`/`areaOpacity` (line/area), `movingAverages`/`rangeSlider`/`visiblePoints` (line/bar/area/candlestick), `labelMode`/`minAngle` (pie/funnel), `barColor`/`lineColor`/`lineSmooth`/`barOpacity` (combo), `symbolSizeRange`/`colorScale`/`trendLine` (scatter), `unit`/`precision`/`showPointer`/`thresholds` (gauge/progress), `gap` (funnel), `breadcrumb`/`roam` (treemap), `positiveColor`/`negativeColor`/`showTotal` (waterfall), `colorRange`/`cellLabels`/`min`/`max` (heatmap), `densityMode` (histogram), and `pageSize`/`showTotals`/`rowHeight` (table). `thresholds` color the range up to each value (0–1). The Inspector shows only the options a chart type supports; the full list per type is in `engine/src/chart-config.json` and is served to agents as `bitools://chart-config`.
 
 Filters also support `defaultValue` (`from..to` for ranges, or a period such as `@this_month` for dates), `searchable` (always show the search box) `dependsOn` for cascading options, `labelColumn` (show a name for an id) and `required` (charts wait for a choice). Quote columns that contain spaces, such as `"order date"`. Options or multi-select values that contain commas are written as a JSON array: `["PT Maju, Tbk", "CV A"]`.
 

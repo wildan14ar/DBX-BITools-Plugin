@@ -28,6 +28,7 @@ export type ChartType =
   | "map"
   | "mixed"
   | "pareto"
+  | "candlestick"
   | "cohort"
   | "tree"
   | "mermaid"
@@ -246,6 +247,18 @@ export interface PanelConfig {
   mapType?: "choropleth" | "bubble" | "effect" | "flow" | "heatmap" | "3d";
   /** Map of the districts: starts at the provinces, and a click opens one. */
   mapDrill?: boolean;
+  /** Line, bar, area and candlestick: periods of the moving averages, a slider for the range, and how many items it shows at first. */
+  movingAverages?: number[];
+  rangeSlider?: boolean;
+  visiblePoints?: number;
+  /** Candlestick: the columns; without them they are found by name. */
+  openColumn?: number;
+  closeColumn?: number;
+  lowColumn?: number;
+  highColumn?: number;
+  volumeColumn?: number;
+  /** Candlestick: marks the highest and lowest price in view. */
+  showExtremes?: boolean;
   /** Pareto: the share in percent that the most important items make up. */
   cutoff?: number;
   /** Cohort: the column with the number of the period, and what a cell says. */

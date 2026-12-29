@@ -72,6 +72,7 @@ fn fault(value: &Value, option: &Value) -> Option<String> {
     let (valid, wanted) = match option["type"].as_str().unwrap_or("") {
         "column" => (value.as_i64().is_some_and(|number| number >= -1), "a zero-based column number, not a name".to_string()),
         "columns" => (all(is_column), "a list of zero-based column numbers, not names".to_string()),
+        "periods" => (value.as_array().is_some_and(|items| items.len() <= 6) && all(|item| item.as_u64().is_some_and(|period| period >= 2)), "a list of up to 6 whole numbers from 2, such as [5, 10, 20]".to_string()),
         "boolean" => (value.is_boolean(), "true or false".to_string()),
         "choice" => {
             let known = option["values"].as_array().map(Vec::as_slice).unwrap_or(&[]);
@@ -216,6 +217,8 @@ mod tests {
             ("bar", json!({ "xColumn": "month" }), "zero-based column number, not a name"),
             ("bar", json!({ "sort": "down" }), "one of none, asc, desc"),
             ("bar", json!({ "stacked": "yes" }), "true or false"),
+            ("line", json!({ "movingAverages": [1, 7] }), "whole numbers from 2"),
+            ("candlestick", json!({ "movingAverages": 5 }), "such as [5, 10, 20]"),
             ("bar", json!({ "palette": "neon" }), "one of blue"),
             ("table", json!({ "pageSize": 900 }), "a whole number from 1 to 200"),
             ("table", json!({ "columns": ["name"] }), "not names"),

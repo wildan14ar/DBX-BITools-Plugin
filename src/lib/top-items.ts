@@ -45,7 +45,7 @@ export function topItems(config: PanelConfig, type: ChartType, rows: unknown[][]
   // Slices have no axis, and a pareto chart is about the largest, so even hours are cut there.
   const sequence = type !== "pie" && type !== "treemap" && type !== "pareto" && !sorts && isSequence(names);
   const own = Number(config.limit);
-  const limit = config.limit != null && Number.isFinite(own) && own >= 0 ? Math.min(own, 2000) : sequence ? 0 : defaultLimit(type);
+  const limit = config.limit != null && Number.isFinite(own) && own >= 0 ? Math.min(own, 2000) : sequence || config.rangeSlider ? 0 : defaultLimit(type);
   const all = { rows: sorted, rest: [], shown: names.length, total: names.length };
   if (!limit || names.length <= limit) return all;
 

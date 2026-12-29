@@ -1,13 +1,15 @@
 import { aggregate } from "./aggregate";
+import { candlestickOption } from "./candlestick-option";
 import { cohortOption } from "./cohort-option";
 import { treeOption } from "./tree-option";
 import { LIGHT_COLORS, paletteColors } from "./chart-colors";
 import type { ChartColors } from "./chart-colors";
 import { showsLabels, showsLegend, supportsConfig } from "./chart-config";
-import { formatNumber, hasFormat } from "./format";
+import { formatNumber, hasFormat, toNumber } from "./format";
 import { naturalOrder, readsDown } from "./natural-order";
 import { mapOption } from "./map-option";
 import { resultColumns } from "./result-columns";
+import { averageLines, hasSlider, rangeZoom, SLIDER_ROOM } from "./range-axis";
 import { topItems } from "./top-items";
 import type { Aggregation, ChartType, NumberFormat, PanelConfig, QueryResult } from "../types";
 
@@ -79,7 +81,7 @@ function labels(config: PanelConfig, formatter?: string, show = config.showLabel
   return { show, fontSize: 9, ...(formatter ? { formatter } : {}) };
 }
 
-function lineBarOption(config: PanelConfig, chartType: ChartType, rows: unknown[][], colors: ChartColors) {
+function lineBarOption(config: PanelConfig, chartType: ChartType, rows: unknown[][], columns: string[], colors: ChartColors) {
   const xIdx = config.xColumn ?? 0;
   const yIdx = config.yColumn ?? 1;
   const seriesIdx = config.stacked ? config.seriesColumn : undefined;
@@ -91,7 +93,10 @@ function lineBarOption(config: PanelConfig, chartType: ChartType, rows: unknown[
   const horizontal = type === "bar" && config.barOrientation === "horizontal";
   const opacity = config.opacity ?? 1;
   const barStyle = { borderRadius: horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0], opacity };
-  const series = seriesIdx != null
+  // A moving average belongs to one series that runs from left to right.
+  const averages = seriesIdx != null || horizontal ? [] : averageLines(config, dataRows.map((row) => toNumber(row[yIdx])), palette(config, colors).slice(1));
+  const slider = hasSlider(chartType, config);
+  const series: Array<Record<string, unknown>> = seriesIdx != null
     ? naturalOrder(dataRows.map((row) => text(row[seriesIdx]))).map((name) => ({
         name,
         type,
@@ -106,6 +111,7 @@ function lineBarOption(config: PanelConfig, chartType: ChartType, rows: unknown[
         label: labels(config),
       }))
     : [{
+        ...(averages.length ? { name: columns[yIdx] || "Value" } : {}),
         type,
         data: dataRows.map((row) => num(row[yIdx])),
         ...animation,
@@ -113,7 +119,7 @@ function lineBarOption(config: PanelConfig, chartType: ChartType, rows: unknown[
         areaStyle: chartType === "area" || config.lineFill ? { opacity: config.areaOpacity ?? 0.3 } : undefined,
         itemStyle: type === "bar" ? barStyle : { opacity },
         label: labels(config),
-      }];
+      }, ...averages];
 
   return {
     ...BASE,
@@ -122,7 +128,8 @@ function lineBarOption(config: PanelConfig, chartType: ChartType, rows: unknown[
     legend: legend(showsLegend(chartType, config, series.length)),
     grid: horizontal
       ? { left: 60, right: 10, top: plotTop(showsLegend(chartType, config, series.length), 6), bottom: 20 }
-      : { left: 30, right: 10, top: plotTop(showsLegend(chartType, config, series.length)), bottom: 30 },
+      : { left: 30, right: 10, top: plotTop(showsLegend(chartType, config, series.length)), bottom: slider ? 24 + SLIDER_ROOM : 30 },
+    ...rangeZoom(chartType, config, categories.length, colors),
     xAxis: horizontal
       ? axisTitle({ type: "value", axisLabel: { fontSize: 9 } }, config.axisTitleX)
       : axisTitle({ type: "category", data: categories, axisLabel: { fontSize: 9 } }, config.axisTitleX),
@@ -478,7 +485,12 @@ function progressOption(config: PanelConfig, rows: unknown[][], colors: ChartCol
 }
 
 function sunburstOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
-  const levels = config.levelColumns ?? [0, 1, 2];
+  const width = rows[0]?.length ?? 0;
+  const listed = (config.levelColumns ?? [0, 1, 2]).filter((column) => column < width);
+  const last = listed[listed.length - 1] ?? 0;
+  // The value is the column after the last ring; without one, the last listed column is the value.
+  const valueIdx = last + 1 < width ? last + 1 : last;
+  const levels = valueIdx === last && listed.length > 1 ? listed.slice(0, -1) : listed;
   const root: Record<string, unknown> = { children: [] };
   for (const row of rows) {
     let node = root;
@@ -490,8 +502,6 @@ function sunburstOption(config: PanelConfig, rows: unknown[][], colors: ChartCol
       if (!child) { child = { name, children: [] }; children.push(child); }
       node = child;
     }
-    const lastValueIdx = levels.length > 1 ? levels[Math.min(levels.length, rows[0]?.length ?? 0) - 1] : levels[0];
-    const valueIdx = levels[levels.length - 1] + 1 < (rows[0]?.length ?? 0) ? levels[levels.length - 1] + 1 : levels[levels.length - 1];
     node.value = (node.value as number ?? 0) + num(row[valueIdx]);
   }
   function clean(node: Record<string, unknown>) {
@@ -776,15 +786,12 @@ function packedbubbleOption(config: PanelConfig, rows: unknown[][], colors: Char
   const colorIdx = config.colorColumn != null && config.colorColumn >= 0 ? config.colorColumn : undefined;
   const [minSize, maxSize] = config.symbolSizeRange ?? [10, 50];
   const dataRows = rows;
-  const point = (row: unknown[]) => [num(row[xIdx]), num(row[yIdx])];
-  const size = sizeIdx != null
-    ? (value: number[]) => {
-        const vals = dataRows.map((r) => Math.abs(num(r[sizeIdx])));
-        const min = Math.min(...vals);
-        const max = Math.max(...vals) || 1;
-        const v = value[2] ?? min;
-        return minSize + (v - min) / (max - min) * (maxSize - minSize);
-      }
+  const point = (row: unknown[]) => sizeIdx != null ? [num(row[xIdx]), num(row[yIdx]), Math.abs(num(row[sizeIdx]))] : [num(row[xIdx]), num(row[yIdx])];
+  const sizes = sizeIdx != null ? dataRows.map((row) => Math.abs(num(row[sizeIdx]))) : [];
+  const smallest = sizes.reduce((a, b) => Math.min(a, b), Infinity);
+  const largest = sizes.reduce((a, b) => Math.max(a, b), 0);
+  const size = sizeIdx != null && largest > smallest
+    ? (value: number[]) => minSize + (value[2] - smallest) / (largest - smallest) * (maxSize - minSize)
     : maxSize / 2;
   const groupNames = colorIdx != null ? naturalOrder(dataRows.map((row) => text(row[colorIdx]))) : [];
   const series: Array<Record<string, unknown>> = colorIdx != null
@@ -896,7 +903,8 @@ function formatted(option: Record<string, unknown>, config: PanelConfig, chartTy
     formatNumber(Array.isArray(value) ? value.at(-1) : value, hasFormat(format) ? format : {});
   const withAxis = (axis: Axis, format?: NumberFormat) => axis.type === "value" && hasFormat(format)
     // Long amounts do not fit beside a chart, so axes always use the short form.
-    ? { ...axis, axisLabel: { ...axis.axisLabel, formatter: writer({ ...format, compact: true, decimals: undefined }) } }
+    // Prices lie close together, where the short form would repeat itself.
+    ? { ...axis, axisLabel: { ...axis.axisLabel, formatter: writer(chartType === "candlestick" ? format : { ...format, compact: true, decimals: undefined }) } }
     : axis;
   const formatOf = (index: number) => (chartType === "combo" && index === 1 ? lineFormat : config.format);
   const onAxis = (axis: unknown) => Array.isArray(axis)
@@ -950,7 +958,7 @@ function chartOption(
     case "bar":
     case "line":
     case "area":
-      return lineBarOption(config, chartType, rows, colors);
+      return lineBarOption(config, chartType, rows, resultColumns(result), colors);
     case "combo":
       return comboOption(config, rows, colors);
     case "scatter":
@@ -980,6 +988,7 @@ function chartOption(
     case "packedbubble": return packedbubbleOption(config, rows, colors);
     case "sparkline": return sparklineOption(config, rows, colors);
     case "map": return mapOption(config, rows, resultColumns(result), colors);
+    case "candlestick": return candlestickOption(config, rows, resultColumns(result), colors);
     case "pareto": return paretoOption(config, rows, resultColumns(result), colors);
     case "cohort": return cohortOption(config, rows, colors);
     case "tree": return treeOption(config, rows, colors);

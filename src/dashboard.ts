@@ -44,6 +44,7 @@ export const CHART_TYPES: ChartType[] = [
   "map",
   "mixed",
   "pareto",
+  "candlestick",
   "cohort",
   "tree",
   "mermaid",
@@ -81,11 +82,12 @@ const SAMPLE_SQL: Record<ChartType, string> = {
   calendar: "SELECT '2025-01-01' AS date, 12 AS value UNION ALL SELECT '2025-01-02', 19",
   wordcloud: "SELECT 'data' AS name, 100 AS weight UNION ALL SELECT 'dashboard', 80",
   gantt: "SELECT 'Design' AS task, '2025-01-01' AS start_date, '2025-01-15' AS end_date",
-  packedbubble: "SELECT 'A' AS label, 5 AS x, 5 AS y, 30 AS size UNION ALL SELECT 'B', 15, 12, 50",
+  packedbubble: "SELECT 5 AS x, 5 AS y, 30 AS size UNION ALL SELECT 15, 12, 50",
   sparkline: "SELECT 'Jan' AS month, 12 AS value UNION ALL SELECT 'Feb', 19",
   map: "SELECT 'Indonesia' AS region, 100 AS value UNION ALL SELECT 'Japan', 80",
   mixed: "SELECT 'Jan' AS month, 12 AS sales, 10 AS target, 8 AS forecast UNION ALL SELECT 'Feb', 19, 20, 15",
   pareto: "SELECT 'Late' AS cause, 120 AS n UNION ALL SELECT 'Damaged', 60 UNION ALL SELECT 'Lost', 20",
+  candlestick: "SELECT '2026-01-05' AS date, 100 AS open, 108 AS close, 97 AS low, 111 AS high UNION ALL SELECT '2026-01-06', 108, 104, 101, 110 UNION ALL SELECT '2026-01-07', 104, 113, 103, 115",
   cohort: "SELECT '2026-01' AS cohort, 0 AS month, 40 AS active UNION ALL SELECT '2026-01', 1, 36 UNION ALL SELECT '2026-02', 0, 25",
   tree: "SELECT 1 AS id, NULL AS manager_id, 'Ani' AS name, 'Director' AS title UNION ALL SELECT 2, 1, 'Budi', 'Manager'",
   mermaid: "SELECT 'Cart' AS source, 'Paid' AS target, 420 AS orders",
@@ -171,6 +173,9 @@ export function defaultConfig(chartType: ChartType): PanelConfig {
     case "map":
       // Which columns are used by default depends on the map type.
       return { mapType: "choropleth", mapRegion: "indonesia", padding: 4, titlePosition: "top" };
+    case "candlestick":
+      // The price columns are found by name.
+      return { xColumn: 0, padding: 4, titlePosition: "top" };
     case "pareto":
       return { xColumn: 0, yColumn: 1, yAgg: "sum", padding: 4, titlePosition: "top" };
     case "cohort":

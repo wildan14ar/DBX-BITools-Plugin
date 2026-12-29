@@ -214,3 +214,24 @@ test("agents are told about every palette", async () => {
   const guide = await Bun.file(new URL("../engine/src/tools/mcp.rs", import.meta.url)).text();
   expect(guide).toContain(`"palettes": ${JSON.stringify(PALETTES.map((item) => item.id)).replaceAll(",", ", ")}`);
 });
+
+test("packed bubbles follow the size column", () => {
+  const sizes = (rows: unknown[][], config: PanelConfig = {}) => {
+    const option = buildChartOption({ xColumn: 0, yColumn: 1, sizeColumn: 2, ...config }, "packedbubble", { columns: [], rows }) as { series: Array<{ data: number[][]; symbolSize: number | ((value: number[]) => number) }> };
+    return option.series.flatMap((item) => item.data.map((point) => typeof item.symbolSize === "function" ? item.symbolSize(point) : item.symbolSize));
+  };
+  expect(sizes([[1, 1, 10], [2, 2, 20], [3, 3, 30]])).toEqual([10, 30, 50]);
+  expect(sizes([[1, 1, 10, "a"], [2, 2, 30, "b"]], { colorColumn: 3, symbolSizeRange: [4, 8] })).toEqual([4, 8]);
+  expect(sizes([[1, 1, 7], [2, 2, 7]])).toEqual([25, 25]);
+});
+
+test("a sunburst does not draw its value as a ring", () => {
+  const tree = (rows: unknown[][], levelColumns?: number[]) =>
+    (buildChartOption({ levelColumns }, "sunburst", { columns: [], rows }) as { series: Array<{ data: unknown }> }).series[0].data;
+  const two = [{ name: "Java", children: [{ name: "Bandung", value: 5 }] }];
+  expect(tree([["Java", "Bandung", 5]])).toEqual(two);
+  expect(tree([["Java", "Bandung", 5]], [0, 1, 2])).toEqual(two);
+  expect(tree([["Java", "Bandung", 5]], [0, 1])).toEqual(two);
+  expect(tree([["Java", 5]])).toEqual([{ name: "Java", value: 5 }]);
+  expect(tree([["Java", "Bandung", "Dago", 5]])).toEqual([{ name: "Java", children: [{ name: "Bandung", children: [{ name: "Dago", value: 5 }] }] }]);
+});

@@ -164,3 +164,57 @@ test("no source file uses a lookbehind, which older macOS cannot load", async ()
     expect(/\(\?<[=!]/.test(await Bun.file(file).text()), file).toBe(false);
   }
 });
+
+const tab: PanelFilterDef[] = [{ key: "d", column: "d", type: "enum" }];
+const onDay = (sql: string) => applyFilters(sql, tab, { d: "x" });
+
+test("SELECT * is left alone when its columns are known and the filter is not one of them", () => {
+  for (const sql of [
+    "SELECT * FROM (VALUES ('a', 1)) t(city, n)",
+    "SELECT * FROM (SELECT city, COUNT(*) AS n FROM o GROUP BY city) s",
+    "WITH s AS (SELECT city FROM o) SELECT * FROM s",
+    "WITH s(city) AS (SELECT c FROM o) SELECT s.* FROM s ORDER BY 1",
+    "SELECT * FROM (SELECT * FROM (VALUES (1)) v(n)) s",
+    "WITH RECURSIVE r AS (SELECT 1 AS n UNION ALL SELECT * FROM r) SELECT * FROM r",
+  ]) expect(onDay(sql), sql).toBe(sql);
+});
+
+test("SELECT * still takes the filter when a table can have the column", () => {
+  expect(onDay("SELECT * FROM (SELECT * FROM o) s")).toBe("SELECT * FROM (SELECT * FROM o) s WHERE d = 'x'");
+  expect(onDay("WITH s AS (SELECT * FROM o) SELECT * FROM s LIMIT 5")).toBe("WITH s AS (SELECT * FROM o) SELECT * FROM s WHERE d = 'x' LIMIT 5");
+  expect(onDay("SELECT * FROM (SELECT city FROM a) s JOIN o ON o.city = s.city"))
+    .toBe("SELECT * FROM (SELECT city FROM a) s JOIN o ON o.city = s.city WHERE d = 'x'");
+  expect(onDay("SELECT * FROM shop.o, (SELECT 1 AS n) s")).toBe("SELECT * FROM shop.o, (SELECT 1 AS n) s WHERE d = 'x'");
+});
+
+test("a column that is only an alias is filtered where the alias can be used", () => {
+  expect(onDay("SELECT COUNT(*) FROM (SELECT DATE(ts) AS d FROM o) s"))
+    .toBe("SELECT COUNT(*) FROM (SELECT DATE(ts) AS d FROM o) s WHERE d = 'x'");
+  expect(onDay("SELECT SUM(n) FROM (SELECT DATE(ts) AS d, COUNT(*) AS n FROM o GROUP BY d) s ORDER BY 1"))
+    .toBe("SELECT SUM(n) FROM (SELECT DATE(ts) AS d, COUNT(*) AS n FROM o GROUP BY d) s WHERE d = 'x' ORDER BY 1");
+  expect(onDay('WITH s AS (SELECT DATE(ts) AS "d" FROM o) SELECT COUNT(*) FROM s'))
+    .toBe('WITH s AS (SELECT DATE(ts) AS "d" FROM o) SELECT COUNT(*) FROM s WHERE d = \'x\'');
+  expect(onDay("SELECT COUNT(*) FROM (SELECT d FROM a UNION ALL SELECT day AS d FROM b) s"))
+    .toBe("SELECT COUNT(*) FROM (SELECT d FROM a UNION ALL SELECT day AS d FROM b) s WHERE d = 'x'");
+});
+
+test("a real column behind an alias of the same name is still filtered inside", () => {
+  expect(onDay("SELECT COUNT(*) FROM (SELECT o.d AS d FROM o) s")).toBe("SELECT COUNT(*) FROM (SELECT o.d AS d FROM o WHERE d = 'x') s");
+  // Nothing reads this query, so it stays as it was.
+  expect(onDay("SELECT DATE(ts) AS d, COUNT(*) FROM o GROUP BY d")).toBe("SELECT DATE(ts) AS d, COUNT(*) FROM o WHERE d = 'x' GROUP BY d");
+});
+
+test("an alias made in several layers is filtered once, in the last reader", () => {
+  expect(onDay("WITH a AS (SELECT x AS d FROM o), b AS (SELECT y AS d FROM a) SELECT COUNT(*) FROM b"))
+    .toBe("WITH a AS (SELECT x AS d FROM o), b AS (SELECT y AS d FROM a) SELECT COUNT(*) FROM b WHERE d = 'x'");
+});
+
+test("conditions at different depths do not shift each other", () => {
+  expect(onDay("WITH a AS (SELECT x AS d FROM o), b AS (SELECT n FROM a WHERE n > 1 OR n < 0) SELECT COUNT(*) FROM a WHERE n IN (SELECT n FROM b) OR n = 2"))
+    .toBe("WITH a AS (SELECT x AS d FROM o), b AS (SELECT n FROM a WHERE (n > 1 OR n < 0) AND d = 'x') SELECT COUNT(*) FROM a WHERE (n IN (SELECT n FROM b) OR n = 2) AND d = 'x'");
+});
+
+test("ClickHouse keeps an alias filter inside, where it works", () => {
+  expect(applyFilters("SELECT COUNT(*) FROM (SELECT DATE(ts) AS d FROM o) s", tab, { d: "x" }, [], "clickhouse"))
+    .toBe("SELECT COUNT(*) FROM (SELECT DATE(ts) AS d FROM o WHERE d = 'x') s");
+});

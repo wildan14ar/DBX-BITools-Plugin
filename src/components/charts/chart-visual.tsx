@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { buildChartOption, resultColumns, resultRows } from "../../lib/chart";
 import { chartClickFilter, clickValues, markColumn } from "../../lib/click-filter";
 import { useChartColors } from "../../lib/chart-theme";
+import { hasSlider } from "../../lib/range-axis";
 import { drillsDown, openProvince, rowOfMark } from "../../lib/map-option";
 import type { Panel, PanelFilterDef, QueryResult } from "../../types";
 import DiagramChart from "./diagram-chart";
@@ -13,6 +14,7 @@ import TableChart from "./table-chart";
 import type { ClickFilterProps } from "./table-chart";
 import TextChart from "./text-chart";
 import MapChart from "./MapChart";
+import RangeChart from "./range-chart";
 import ZoomChart from "./zoom-chart";
 
 const NO_FILTERS: PanelFilterDef[] = [];
@@ -21,7 +23,7 @@ const CHART_TYPES_WITH_DATA = [
   "funnel", "treemap", "waterfall", "heatmap", "histogram", "progress",
   "sunburst", "radar", "boxplot", "bullet", "sankey", "calendar",
   "wordcloud", "gantt", "packedbubble", "sparkline", "map", "mixed",
-  "pareto", "cohort", "tree",
+  "pareto", "candlestick", "cohort", "tree",
 ];
 
 /** The result from before as long as the rows are the same, so that a refresh does not fold an opened tree. */
@@ -98,6 +100,7 @@ export default function ChartVisual({
         </div>
       );
     default:
+      if (option && hasSlider(panel.chartType, config)) return <RangeChart config={config} option={option} onSelect={clickFilter || onDrill ? selectCategory : undefined} />;
       return option ? <EChart option={option} onSelect={clickFilter || onDrill ? selectCategory : undefined} /> : <EmptyState />;
   }
 }

@@ -494,6 +494,9 @@ body {
   .bi-map-controls button { @apply h-5 w-5 text-[12px] leading-none; color: var(--color-foreground); cursor: pointer; }
   .bi-map-controls button:hover { background: var(--dbx-bi-hover); }
   .bi-map-controls button + button { border-top: 1px solid var(--color-border, #d9dee8); }
+  .bi-map-controls.beside-slider { @apply bottom-0.5 top-auto flex-row; }
+  .bi-map-controls.beside-slider button { @apply h-[18px]; }
+  .bi-map-controls.beside-slider button + button { border-top: 0; border-left: 1px solid var(--color-border, #d9dee8); }
   .bi-map-path { @apply absolute left-1 top-1 flex items-center gap-1.5 rounded px-1.5 py-0.5 text-[11px]; background: var(--color-card, #fff); }
   .bi-map-path button { @apply rounded px-1; color: var(--bi-muted-foreground); cursor: pointer; }
   .bi-map-path button:hover { background: var(--dbx-bi-hover); color: var(--color-foreground); }

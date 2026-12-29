@@ -17,7 +17,7 @@ Reorganized all project documentation to follow a cleaner structure with user-fa
   - Build your first dashboard
   - Keep dashboards in order (sidebar)
   - Filter the whole dashboard at once
-  - Pick the chart that answers the question (now includes 33 chart types)
+  - Pick the chart that answers the question (now includes 34 chart types)
   - Make tables and key figures speak
   - Split long dashboards, then present them
   - Connections survive a move
@@ -77,7 +77,7 @@ Added comprehensive documentation for AI tools in:
   - Added "Visualize geographically and with multiple metrics" section
   - Best practices for map and mixed chart usage
 - `README.md`:
-  - Updated features list to mention 33 chart types
+  - Updated features list to mention 34 chart types
   - Added MCP documentation section
 
 ### 3. Configuration Files
@@ -87,7 +87,7 @@ Updated `engine/src/chart-config.json`:
 
 ## Chart Types Summary
 
-BITools now supports 33 chart types:
+BITools now supports 34 chart types:
 
 ### Basic Charts (10)
 1. Text
@@ -111,7 +111,7 @@ BITools now supports 33 chart types:
 17. Filter
 18. Sunburst
 
-### Specialized Charts (15)
+### Specialized Charts (16)
 19. Radar
 20. Box Plot
 21. Bullet
@@ -127,6 +127,7 @@ BITools now supports 33 chart types:
 31. **Cohort**
 32. **Org chart** (`tree`)
 33. **Mermaid diagram** (`mermaid`)
+34. **Candlestick** (prices, with moving averages and a range slider)
 
 ## File Organization
 
@@ -138,7 +139,7 @@ DBX-BITools-Plugin/
 ├── THIRD_PARTY_NOTICES.md              # Third-party attributions
 │
 ├── docs/                               # User guide
-│   ├── index.html                      # Main guide (33 chart types)
+│   ├── index.html                      # Main guide (34 chart types)
 │   ├── map-charts.md                   # Map charts guide (5 variants)
 │   ├── mixed-chart.md                  # Mixed chart guide
 │   ├── mermaid.md                      # Mermaid diagrams, typed or from a query
@@ -172,7 +173,7 @@ DBX-BITools-Plugin/
 │   └── chart-config.json               # Chart configuration schema
 │
 └── test/                               # Test suite
-    └── chart.test.ts                   # Chart tests (33 types)
+    └── chart.test.ts                   # Chart tests (34 types)
 ```
 
 ## Build Status
@@ -192,7 +193,7 @@ For users:
 For developers:
 1. Follow `CONTRIBUTING.md` for contribution guidelines
 2. Review chart types in `engine/src/chart-config.json`
-3. Test with the 33 chart types available
+3. Test with the 34 chart types available
 
 For AI tools:
 1. Use `mapNote` for map chart guidance
@@ -205,5 +206,5 @@ The documentation is now cleanly organized with:
 - **User-facing docs** in `docs/` for easy access
 - **Technical references** in root for developers
 - **MCP integration** fully documented for AI tools
-- **33 chart types** comprehensively documented
+- **34 chart types** comprehensively documented
 - **Build verified** and ready for deployment

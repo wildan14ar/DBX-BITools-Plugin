@@ -29,6 +29,8 @@ import { MAP_REGIONS, mapRegionOf, PROVINCES } from "../lib/bundled-maps";
 import { drillsDown, mapColumns, placedByRegion } from "../lib/map-option";
 import { defaultLimit, limitChoices } from "../lib/top-items";
 import { dashboardFilters, filterKey } from "../lib/filters";
+import { averagePeriods, hasSlider, parsePeriods } from "../lib/range-axis";
+import { candleColumns } from "../lib/candlestick-option";
 import { DiagramFields } from "./editor/diagram-fields";
 import { TextFields } from "./editor/text-fields";
 import { ChartFiltersField, FilterFields } from "./editor/filter-fields";
@@ -43,7 +45,7 @@ const CHART_LABELS: Record<ChartType, string> = {
   bullet: "Bullet", sankey: "Sankey", calendar: "Calendar",
   wordcloud: "Word Cloud", gantt: "Gantt", packedbubble: "Bubbles",
   sparkline: "Sparkline", map: "Map", mixed: "Mixed",
-  pareto: "Pareto", cohort: "Cohort", tree: "Org Chart", mermaid: "Diagram",
+  pareto: "Pareto", candlestick: "Candlestick", cohort: "Cohort", tree: "Org Chart", mermaid: "Diagram",
 };
 const ALIGNMENTS = [
   { value: "left", label: "Left" }, { value: "center", label: "Center" }, { value: "right", label: "Right" },
@@ -99,6 +101,25 @@ function AggSelect({ value, onChange }: { value: Aggregation; onChange: (value: 
     <Field label="Aggregation">
       <Segmented value={value} onChange={onChange} options={AGG_OPTIONS} columns={5} />
     </Field>
+  );
+}
+
+/** Moving averages and the slider for the range. */
+function RangeFields({ config, slider, onChange }: { config: PanelConfig; slider: boolean; onChange: (patch: Partial<PanelConfig>) => void }) {
+  return (
+    <>
+      <Field label="Moving averages">
+        <TextField commitOnBlur placeholder="Such as 5, 10, 20" value={averagePeriods(config).join(", ")} onChange={(text) => { const periods = parsePeriods(text); onChange({ movingAverages: periods.length ? periods : undefined }); }} />
+      </Field>
+      <div className="ed-style-row">
+        <Toggle label="Range slider" value={slider} onChange={(rangeSlider) => onChange({ rangeSlider })} />
+      </div>
+      {slider && (
+        <Field label="Items shown at first">
+          <NumberField value={config.visiblePoints} onChange={(visiblePoints) => onChange({ visiblePoints })} />
+        </Field>
+      )}
+    </>
   );
 }
 
@@ -471,6 +492,7 @@ function ConfigFields({
               </Field>
             </>
           )}
+          {!config.stacked && !(chartType === "bar" && config.barOrientation === "horizontal") && <RangeFields config={config} slider={hasSlider(chartType, config)} onChange={patchConfig} />}
         </>
       )}
 
@@ -926,6 +948,26 @@ function ConfigFields({
           </Field>
         </>
       )}
+
+      {chartType === "candlestick" && (() => {
+        const at = candleColumns(config, columns);
+        return (
+          <>
+            <ColumnSelect columns={columns} value={config.xColumn ?? 0} onChange={(xColumn) => patchConfig({ xColumn })} label="Date" />
+            <ColumnSelect columns={columns} value={at.open} onChange={(openColumn) => patchConfig({ openColumn })} label="Open" />
+            <ColumnSelect columns={columns} value={at.high} onChange={(highColumn) => patchConfig({ highColumn })} label="High" />
+            <ColumnSelect columns={columns} value={at.low} onChange={(lowColumn) => patchConfig({ lowColumn })} label="Low" />
+            <ColumnSelect columns={columns} value={at.close} onChange={(closeColumn) => patchConfig({ closeColumn })} label="Close" />
+            <ColumnSelect columns={columns} value={at.volume} allowNone onChange={(volumeColumn) => patchConfig({ volumeColumn })} label="Volume" />
+            <RangeFields config={config} slider={hasSlider(chartType, config)} onChange={patchConfig} />
+            <Field label="Price goes up"><ColorField value={config.positiveColor ?? ""} fallback={colors.good} onChange={(value) => patchConfig({ positiveColor: value || undefined })} /></Field>
+            <Field label="Price goes down"><ColorField value={config.negativeColor ?? ""} fallback={colors.critical} onChange={(value) => patchConfig({ negativeColor: value || undefined })} /></Field>
+            <div className="ed-style-row">
+              <Toggle label="Highest and lowest" value={config.showExtremes ?? true} onChange={(showExtremes) => patchConfig({ showExtremes })} />
+            </div>
+          </>
+        );
+      })()}
 
       {chartType === "pareto" && (
         <>
