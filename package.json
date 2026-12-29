@@ -5,6 +5,7 @@
   "scripts": {
     "build": "vite build",
     "build:watch": "vite build --watch",
+    "build:checker": "bun scripts/build-diagram-check.ts",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },

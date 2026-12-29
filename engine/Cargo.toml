@@ -1,6 +1,6 @@
 [package]
 name = "bitools-engine"
-version = "0.20.83"
+version = "0.20.84"
 edition = "2021"
 license = "Apache-2.0"
 
@@ -8,7 +8,12 @@ license = "Apache-2.0"
 
 [dependencies]
 dbx-plugin-sdk = { version = "0.1.0" }
+rquickjs = "0.15.0"
 serde_json = "1"
+
+# The diagram checker loads all of Mermaid; without this it is slow in tests.
+[profile.dev.package.rquickjs-sys]
+opt-level = 3
 
 [profile.release]
 strip = true

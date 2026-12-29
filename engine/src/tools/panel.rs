@@ -1,5 +1,6 @@
 use serde_json::{json, Map, Value};
 
+use crate::core::diagram;
 use crate::core::status::{fills_diagram, has_placeholders};
 use crate::core::storage::{find_dashboard_mut, mutate_state, uid};
 use crate::core::util::{arg_i64, optional_str, required_str, tool_text, tool_value};
@@ -14,6 +15,9 @@ pub const CHART_TYPES: &[&str] = &[
     "wordcloud", "gantt", "packedbubble", "sparkline", "map", "mixed",
     "pareto", "cohort", "tree", "mermaid",
 ];
+
+/// The SQL of a panel that was made without one.
+const UNSET_SQL: &str = "SELECT 1 AS value";
 
 pub const DEFAULT_DIAGRAM: &str = "flowchart LR\n  A[\"Order\"] --> B{\"Paid?\"}\n  B -->|Yes| C[\"Ship\"]\n  B -->|No| D[\"Remind\"]";
 
@@ -82,7 +86,7 @@ pub fn new_panel(chart_type: &str, title: &str, sql: Option<&str>, index: usize,
         "connectionId": "",
         "database": "",
         "targetConnection": target_connection,
-        "sql": sql.unwrap_or("SELECT 1 AS value"),
+        "sql": sql.unwrap_or(UNSET_SQL),
         "config": config,
         "x": 0,
         "y": index * 4,
@@ -106,6 +110,13 @@ pub fn needs_sql(chart_type: &str, config: Option<&Map<String, Value>>) -> Optio
     }
 }
 
+/// What is wrong with a diagram that is about to be saved, so that nobody gets to see a broken one.
+pub fn check_diagram(chart_type: &str, config: Option<&Map<String, Value>>, sql: Option<&str>) -> Vec<String> {
+    let Some(text) = config.filter(|_| chart_type == "mermaid").and_then(|config| config.get("diagram")).and_then(Value::as_str) else { return Vec::new() };
+    let mistake = diagram::problem(text).map(|problem| format!("config.diagram cannot be drawn. {problem}\nSee bitools://skills/mermaid."));
+    mistake.into_iter().chain(sql.and_then(|sql| diagram::missing_columns(text, sql))).collect()
+}
+
 pub fn add_panel(args: &Value) -> Value {
     let dashboard_id = match required_str(args, "dashboardId") { Ok(value) => value.to_string(), Err(e) => return tool_text(&e, true) };
     let chart_type = match required_str(args, "chartType") {
@@ -127,6 +138,7 @@ pub fn add_panel(args: &Value) -> Value {
     }
     let live = needs_sql(&chart_type, patch);
     if sql.is_none() { problems.extend(live.map(str::to_string)); }
+    problems.extend(check_diagram(&chart_type, patch, sql.as_deref()));
     if !problems.is_empty() { return tool_text(&format!("Nothing was saved. {}", problems.join(" ")), true); }
     let mut config = starting_config(&chart_type, patch);
     for (key, value) in patch.into_iter().flatten().filter(|(_, value)| !value.is_null()) { config.insert(key.clone(), value.clone()); }
@@ -239,6 +251,19 @@ pub fn update_panel(args: &Value) -> Value {
         if let Some(sql) = optional_str(args, "sql") {
             if panel["sql"] != json!(sql) { problems.extend(check_sql(sql).err()); }
             panel["sql"] = json!(sql);
+        }
+        // A new query can lack a column that the diagram uses, so either change checks both.
+        let given = args.get("config").and_then(Value::as_object);
+        let diagram = given.and_then(|config| config.get("diagram")).or_else(|| panel.pointer("/config/diagram")).cloned();
+        if chart_type == "mermaid" && ["sql", "chartType"].iter().any(|key| args.get(*key).is_some()) || given.is_some_and(|config| config.contains_key("diagram")) {
+            let written = json!({ "diagram": diagram });
+            let needs = needs_sql(&chart_type, written.as_object());
+            let sql = panel["sql"].as_str().filter(|sql| ![UNSET_SQL, ""].contains(&sql.trim()));
+            if sql.is_none() { problems.extend(needs.map(str::to_string)); }
+            problems.extend(check_diagram(&chart_type, written.as_object(), sql));
+            if needs.is_some() && target.is_none() && panel["targetConnection"].as_str().unwrap_or("").is_empty() && panel["connectionId"].as_str().unwrap_or("").is_empty() {
+                problems.push("targetConnection is missing: the placeholders in the diagram need a query. See bitools_get_settings.".into());
+            }
         }
         if !problems.is_empty() { return Err(format!("Nothing was saved. {}", problems.join(" "))); }
         rebind(panel, target.clone());

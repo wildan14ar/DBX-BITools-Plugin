@@ -1,6 +1,6 @@
-import { resultColumns } from "./chart";
 import { DEFAULT_DIAGRAM, DIAGRAM_PLACEHOLDER, fillsDiagram } from "./diagram-default";
 import type { ChartColors } from "./chart-colors";
+import { resultColumns } from "./result-columns";
 import type { QueryResult } from "../types";
 
 const MAX_LENGTH = 300_000;

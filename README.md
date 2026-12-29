@@ -3,7 +3,7 @@
   <h1>BITools</h1>
   <p><strong>Business Intelligence dashboards built inside DBX — powered by your existing connections.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.20.83-blue.svg" alt="version" />
+    <img src="https://img.shields.io/badge/version-0.20.84-blue.svg" alt="version" />
     <img src="https://img.shields.io/badge/license-Apache--2.0-green.svg" alt="license" />
     <img src="https://img.shields.io/badge/DBX-%3E%3D0.6-orange.svg" alt="DBX version" />
     <img src="https://img.shields.io/badge/stack-React%20%7C%20Rust-575fc9.svg" alt="stack" />
@@ -85,7 +85,7 @@ bun run build
 npx @dbx-app/plugin-cli package .
 ```
 
-Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.83-linux-x64.dbxp`.
+Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.84-linux-x64.dbxp`.
 
 To install a downloaded or self-built package:
 
@@ -162,7 +162,7 @@ Agents should read `bitools://layout-guide` before building a dashboard: it defi
 **Map charts** (5 variants) and **Mixed charts** have comprehensive MCP documentation:
 - Use `mapNote` in `bitools://chart-config` for detailed map usage (choropleth, bubble, effect, flow, heatmap)
 - Use `mixedNote` in `bitools://chart-config` for mixed chart configuration (combining bar/line/area with dual axes)
-- Mermaid diagrams: `mermaidNote` in `bitools://chart-config` and the examples in `bitools://skills/mermaid`; a mistake shows up in `bitools_get_panel_status` with its line
+- Mermaid diagrams: `mermaidNote` in `bitools://chart-config` and the examples in `bitools://skills/mermaid`; every diagram is drawn as a test before it is saved, so a mistake is refused with its line
 - Skills documentation (`bitools://skills/data-analyst` and `bitools://skills/business-analyst`) includes when to use these chart types
 - Maps are bundled and work offline: Indonesia by its 38 provinces or 514 regencies and cities, and the world or a part of it by country
 - Bubble, effect, heatmap and flow maps take latitude/longitude (WGS84 decimal degrees) or region names (`placeBy`)

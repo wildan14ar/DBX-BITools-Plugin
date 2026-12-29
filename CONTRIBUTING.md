@@ -32,6 +32,7 @@ npx @dbx-app/plugin-cli package .
 - Styling uses Tailwind classes and DBX design tokens; avoid hardcoded theme colors.
 - Do not imply official DBX affiliation or reuse DBX logos; see the Ethics section in the README.
 - Keep dependency license notices in `THIRD_PARTY_NOTICES.md` up to date when adding packages.
+- After changing a `src/lib/diagram*.ts` file or the version of Mermaid, run `bun run build:checker`. It makes the script with which the engine checks diagrams; commit the result.
 - Add tests for non-trivial model or backup changes.
 - Update `README.md` and `docs/index.html` when something people see changes. Pictures go in `docs/images/` and must not show real company data.
 - Update `manifest.json` when behavior changes. The store takes the release notes from the text of the GitHub release, so keep `releaseNotes` out of `.dbx-store.json`.

@@ -7,10 +7,11 @@ import { showsLabels, showsLegend, supportsConfig } from "./chart-config";
 import { formatNumber, hasFormat } from "./format";
 import { naturalOrder, readsDown } from "./natural-order";
 import { mapOption } from "./map-option";
+import { resultColumns } from "./result-columns";
 import { topItems } from "./top-items";
 import type { Aggregation, ChartType, NumberFormat, PanelConfig, QueryResult } from "../types";
 
-export { aggregate };
+export { aggregate, resultColumns };
 
 export const TABLE_PAGE_SIZE = 50;
 
@@ -28,15 +29,6 @@ export function pageSlice<T>(items: T[], page: number, size = TABLE_PAGE_SIZE) {
   };
 }
 
-export function resultColumns(result?: QueryResult): string[] {
-  const columns = result?.columns ?? [];
-  const names = columns.map((column, index) => {
-    const name = typeof column === "string" ? column : column?.name;
-    return name?.trim() ? name : `Column ${index + 1}`;
-  });
-  if (names.length) return names;
-  return (result?.rows?.[0] ?? []).map((_, index) => `Column ${index + 1}`);
-}
 
 export function resultRows(result?: QueryResult): unknown[][] {
   return result?.rows ?? [];

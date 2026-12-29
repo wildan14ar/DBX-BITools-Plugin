@@ -62,4 +62,4 @@ A diagram is made to fit its panel. Zoom with **+**, **−** and **⟲** and dra
 
 ## For AI tools
 
-`bitools://skills/mermaid` has the rules and examples, `mermaidNote` in `bitools://chart-config` the short version. The keys are `diagram`, `palette` and `roam`. `bitools_get_panel_status` reports `ok` once a diagram was drawn, or the error with its line.
+`bitools://skills/mermaid` has the rules and examples, `mermaidNote` in `bitools://chart-config` the short version. AI tools cannot save a broken diagram: the engine draws it with Mermaid first, and refuses a mistake with its line, or a placeholder that the SQL has no column for. This also works while BITools is closed. The keys are `diagram`, `palette` and `roam`. `bitools_get_panel_status` reports `ok` once a diagram was drawn, or the error with its line.

@@ -5,7 +5,7 @@ use crate::core::storage::{dashboards, dashboards_mut, folders, mutate_state, re
 use crate::core::util::{optional_str, required_str, tool_text, tool_value};
 use crate::tools::check::{check_config, check_sql};
 use crate::tools::metric::metric_id;
-use crate::tools::panel::{bi_connection, is_written, needs_sql, new_panel, starting_config, CHART_TYPES};
+use crate::tools::panel::{bi_connection, check_diagram, is_written, needs_sql, new_panel, starting_config, CHART_TYPES};
 use crate::tools::settings::REFRESH_INTERVALS;
 
 const MAX_PANELS: usize = 100;
@@ -164,6 +164,7 @@ fn plan(state: &Value, args: &Value) -> Result<Value, Vec<String>> {
             match given.as_object() {
                 Some(given) => {
                     problems.extend(check_config(chart_type, given, None));
+                    problems.extend(check_diagram(chart_type, Some(given), sql));
                     for (key, value) in given.iter().filter(|(_, value)| !value.is_null()) { config.insert(key.clone(), value.clone()); }
                 }
                 None => problems.push("config must be an object.".into()),
@@ -302,6 +303,15 @@ mod tests {
             assert!(errors.contains(part), "{part}\n{errors}");
         }
         assert!(plan(&state(), &json!({ "title": "Empty" })).is_err());
+    }
+
+    #[test]
+    fn a_broken_diagram_is_refused_with_its_line() {
+        let build = |diagram: &str, sql: Option<&str>| plan(&state(), &json!({ "title": "Flow", "targetConnection": "Gold", "panels": [{ "chartType": "mermaid", "sql": sql, "config": { "diagram": diagram } }] }));
+        assert!(build("flowchart LR\n  A --> B", None).is_ok());
+        assert!(build("flowchart LR\n  A --> B\n  C[[ --> D", None).unwrap_err().join("\n").contains("line 3"));
+        assert!(build("flowchart LR\n  a[\"${nama}\"]", Some("SELECT name FROM t")).unwrap_err().join("\n").contains("no column named nama"));
+        assert!(build("flowchart LR\n  a[\"${name}\"]", Some("SELECT name FROM t")).is_ok());
     }
 
     #[test]

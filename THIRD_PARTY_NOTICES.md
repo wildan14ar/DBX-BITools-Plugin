@@ -18,6 +18,8 @@ BITools depends on the following open-source packages. Licenses below were read 
 | react-grid-layout | 2.4.0 | MIT |
 | Sonner | 2.0.8 | MIT |
 | html-to-image | 1.11.13 | MIT |
+| rquickjs | 0.15.0 | MIT |
+| QuickJS-NG (in rquickjs) | as in rquickjs 0.15.0 | MIT |
 | dbx-plugin-sdk | 0.1.0 | Apache-2.0 |
 | @dbx-app/plugin-cli (build tool) | 0.1.11 | Apache-2.0 |
 
@@ -51,7 +53,7 @@ The MIT-licensed components above are distributed under the following terms:
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
 
-Mermaid: Copyright (c) 2014 - 2026 Knut Sveidqvist.
+Mermaid: Copyright (c) 2014 - 2026 Knut Sveidqvist. rquickjs: Copyright (c) 2020 Mees Delzenne, 2025 Rquickjs Contributors. QuickJS-NG: Copyright (c) 2017-2026 Fabrice Bellard, 2017-2024 Charlie Gordon, 2023-2026 Ben Noordhuis, 2023-2026 Saúl Ibarra Corretgé.
 
 Each MIT-licensed package retains its own copyright notice in its distribution.
 

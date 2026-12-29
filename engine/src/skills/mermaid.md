@@ -77,6 +77,8 @@ erDiagram
 ```
 
 ## 4. Check it
-Call bitools_get_panel_status after saving. `ok` means the diagram was drawn; `error` gives the line and what was expected there. Line numbers count after the rows were filled in. Fix the text with bitools_update_panel and check again.
+Every diagram is drawn as a test before it is saved, with a made-up row for the placeholders. When it has a mistake, or uses a column that the SQL does not name, the tool refuses it with the line and saves nothing: correct the text and call the tool again. To test without saving, use bitools_build_dashboard with validateOnly.
+
+Then call bitools_get_panel_status, because the real rows can still differ. `ok` means the diagram was drawn; `error` gives the line and what was expected there. Line numbers count after the rows were filled in. Fix the text with bitools_update_panel and check again.
 
 A diagram drawn by hand does not change with the data. State in the title or a text panel when it was last true, and do not present a process you guessed as how the company works: ask the user to confirm it.

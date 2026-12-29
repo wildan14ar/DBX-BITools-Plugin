@@ -95,7 +95,7 @@ pub fn mcp_tools() -> Value {
                 json!({ "dashboardId": { "type": "string" }, "title": { "type": "string" } }), json!(["dashboardId", "title"])),
             write("bitools_delete_dashboard", "Delete a dashboard and all its panels.",
                 json!({ "dashboardId": { "type": "string" } }), json!(["dashboardId"])),
-            write("bitools_add_panel", "Add a chart panel to a dashboard. Mistakes in sql or config are listed and nothing is saved. Every chart needs sql and targetConnection, a BITools connection, except text and mermaid diagrams without placeholders. Call sequentially, then set layout via bitools_set_panel_layout; see bitools://layout-guide.",
+            write("bitools_add_panel", "Add a chart panel to a dashboard. Mistakes in sql or config, or a mermaid diagram that cannot be drawn, are listed and nothing is saved. Every chart needs sql and targetConnection, a BITools connection, except text and mermaid diagrams without placeholders. Call sequentially, then set layout via bitools_set_panel_layout; see bitools://layout-guide.",
                 json!({
                     "dashboardId": { "type": "string" },
                     "chartType": { "type": "string", "enum": CHART_TYPES },
