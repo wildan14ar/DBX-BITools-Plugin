@@ -303,9 +303,6 @@ export default function App() {
             title="Toggle sidebar"
             onClick={w.toggleSidebar}
           ><SidebarIcon /></button>
-          {w.drillBack && w.drillFrom && !w.editing && (
-            <button type="button" className="btn subtle drill-back" title={`Back to ${w.drillFrom.title}, filtered as it was`} onClick={w.drillBack}>← {w.drillFrom.id === w.activeDashboardId ? "Back" : w.drillFrom.title}</button>
-          )}
           {w.activeDashboard ? (
             w.editing ? (
               <input

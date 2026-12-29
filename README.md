@@ -3,7 +3,7 @@
   <h1>BITools</h1>
   <p><strong>Business Intelligence dashboards built inside DBX — powered by your existing connections.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.20.92-blue.svg" alt="version" />
+    <img src="https://img.shields.io/badge/version-0.20.94-blue.svg" alt="version" />
     <img src="https://img.shields.io/badge/license-Apache--2.0-green.svg" alt="license" />
     <img src="https://img.shields.io/badge/DBX-%3E%3D0.6-orange.svg" alt="DBX version" />
     <img src="https://img.shields.io/badge/stack-React%20%7C%20Rust-575fc9.svg" alt="stack" />
@@ -85,7 +85,7 @@ bun run build
 npx @dbx-app/plugin-cli package .
 ```
 
-Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.92-linux-x64.dbxp`.
+Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.94-linux-x64.dbxp`.
 
 To install a downloaded or self-built package:
 
@@ -192,7 +192,7 @@ Long values are cut off with `…` in a table. Rest the pointer on one to see al
 <img src="docs/images/tab-products.webp" alt="The Products tab of a dashboard with a treemap, a bar chart and a stacked area chart" />
 
 - **Tabs:** *Edit → + Add tabs*. The charts you have stay in the first tab. The open tab can be renamed, moved or removed; its charts then move to the tab beside it. **Tab** in Chart Config moves one chart, and *All tabs* suits shared filters. Filters work on every tab. PNG and PDF export the open tab.
-- **Drill-down:** under **Click opens** in Chart Config, choose a tab or another dashboard. A click on the KPI, mark or table row goes there with the filters both sides share and the clicked value, when a filter there is named like the result column. The **←** button returns with the old filters. It replaces click-to-filter for that chart. When the names differ, choose under **Click opens** which column fills which filter (`drill.params`).
+- **Drill-down:** under **Click opens** in Chart Config, choose a tab or another dashboard. A click on the KPI, mark or table row goes there with the filters both sides share and the clicked value, when a filter there is named like the result column. To go back, choose the tab or dashboard you came from. It replaces click-to-filter for that chart. When the names differ, choose under **Click opens** which column fills which filter (`drill.params`).
 - **Detail page of one record**, like `/user/:id`: see below.
 - **Present:** shows this dashboard, its folder or all of them in turn, scrolling through long ones first. Arrow keys move, `Esc` ends. It uses the full screen if DBX allows that, otherwise the whole plugin tab.
 - **Loading:** only panels on or near the screen are queried; the rest load when you scroll to them, and before an export.

@@ -75,6 +75,10 @@ function drawInPage(draw: () => HTMLCanvasElement): HTMLCanvasElement {
   }
 }
 
+/** Ripples and moving arrows keep drawing, also when nobody sees them. */
+const movesForever = ({ series }: Record<string, unknown>) =>
+  Array.isArray(series) && series.some(({ type, effect }: { type?: string; effect?: { show?: boolean } }) => type === "effectScatter" || !!effect?.show);
+
 export default function EChart({ option, onSelect, onReady }: {
   option: Record<string, unknown>;
   /** Called with the category of a clicked mark. */
@@ -86,6 +90,14 @@ export default function EChart({ option, onSelect, onReady }: {
   useLayoutEffect(() => { select.current = onSelect; });
   const element = useRef<HTMLDivElement | null>(null);
   const chart = useRef<echarts.EChartsType | null>(null);
+  const onScreen = useRef(true);
+  /** Set for a chart that never stops moving, once it has drawn itself. */
+  const endless = useRef(false);
+  const rest = () => {
+    const animation = chart.current?.getZr().animation;
+    if (endless.current && !onScreen.current) animation?.pause();
+    else animation?.resume();
+  };
 
   useEffect(() => {
     if (!element.current) return;
@@ -109,6 +121,11 @@ export default function EChart({ option, onSelect, onReady }: {
     });
     const observer = new ResizeObserver(resize);
     observer.observe(element.current);
+    const watcher = typeof IntersectionObserver === "undefined" ? undefined : new IntersectionObserver((entries) => {
+      onScreen.current = entries[entries.length - 1].isIntersecting;
+      rest();
+    });
+    watcher?.observe(host);
     window.addEventListener("resize", resize);
     // Scrolling moves the chart away from under its tooltip.
     const hideTip = () => chart.current?.dispatchAction({ type: "hideTip" });
@@ -117,6 +134,7 @@ export default function EChart({ option, onSelect, onReady }: {
       unregister();
       stopThemeWatch();
       observer.disconnect();
+      watcher?.disconnect();
       window.removeEventListener("resize", resize);
       window.removeEventListener("scroll", hideTip, true);
       chart.current?.dispose();
@@ -129,7 +147,13 @@ export default function EChart({ option, onSelect, onReady }: {
     const host = element.current;
     host.dataset.animating = "";
     // Ripples and moving arrows never finish, but an export need not wait for them.
-    const timer = window.setTimeout(() => { delete host.dataset.animating; }, 1500);
+    const timer = window.setTimeout(() => {
+      delete host.dataset.animating;
+      endless.current = movesForever(option);
+      rest();
+    }, 1500);
+    endless.current = false;
+    rest();
     chart.current.setOption(option as Parameters<echarts.EChartsType["setOption"]>[0], true);
     return () => window.clearTimeout(timer);
   }, [option]);

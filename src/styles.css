@@ -141,7 +141,6 @@ body {
   .tab-edit button:hover:not(:disabled) { background: var(--dbx-bi-hover); color: var(--color-foreground); }
   .tab-edit button:disabled { @apply cursor-default opacity-35; }
   .tab-empty { @apply py-16 text-center text-xs; color: var(--bi-muted-foreground); }
-  .drill-back { @apply max-w-[220px] shrink-0 overflow-hidden; }
   .bi-drill { @apply cursor-pointer border-0 bg-transparent p-0; font-family: inherit; }
   .bi-drill:hover, .bi-row-drill:hover .bi-cell-filter { text-decoration: underline; }
   .bi-table .bi-row-drill { cursor: pointer; }

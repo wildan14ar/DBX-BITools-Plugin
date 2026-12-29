@@ -1,7 +1,7 @@
 import { errorText, notify } from "../lib/notify";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { keepVersions, replacedDashboards } from "../lib/history";
-import { mergeStates, stableKey } from "../lib/merge";
+import { mergeStates, stateKey } from "../lib/merge";
 import { openStateStore, retryConflicts } from "../lib/state-store";
 import type { StateStore } from "../lib/state-store";
 import type { PluginState } from "../types";
@@ -54,7 +54,7 @@ export function useStorageSync(options: StorageSyncOptions) {
   }
 
   function markLoaded(saved: unknown, state: PluginState) {
-    synced.current = { key: stableKey(saved), state };
+    synced.current = { key: stateKey(saved), state };
   }
 
   /** Overwrites storage, for example with an imported backup. */
@@ -68,7 +68,7 @@ export function useStorageSync(options: StorageSyncOptions) {
         await storage.write(state);
       });
       if (before) void keepVersions(replacedDashboards(before, state));
-      synced.current = { key: stableKey(state), state };
+      synced.current = { key: stateKey(state), state };
     });
   }
 
@@ -83,12 +83,12 @@ export function useStorageSync(options: StorageSyncOptions) {
         const saved = await storage.read();
         const local = latest.current.current;
         const base = synced.current;
-        const changed = base && hasDashboards(saved) && stableKey(saved) !== base.key;
+        const changed = base && hasDashboards(saved) && stateKey(saved) !== base.key;
         const stored = changed ? latest.current.resolve(saved) : base?.state;
         const next = changed && stored ? mergeStates(base.state, local, stored) : local;
         await storage.write(next);
         if (stored) void keepVersions(replacedDashboards(stored, next));
-        synced.current = { key: stableKey(next), state: next };
+        synced.current = { key: stateKey(next), state: next };
         // Keep anything the user changed while the save was running.
         if (changed) latest.current.apply(mergeStates(local, latest.current.current, next));
       }));
@@ -101,14 +101,15 @@ export function useStorageSync(options: StorageSyncOptions) {
   }
 
   // Persist sidebar/create/rename/drag changes without needing Edit → Save.
-  const stateKey = stableKey(current);
+  // Not while editing: every keystroke is another state.
+  const currentKey = ready && !editing ? stateKey(current) : "";
   useEffect(() => {
     if (!ready || editing) return;
     const timer = window.setTimeout(() => {
-      if (synced.current?.key !== stateKey) void save(true);
+      if (synced.current?.key !== currentKey) void save(true);
     }, AUTOSAVE_MS);
     return () => window.clearTimeout(timer);
-  }, [ready, editing, stateKey]);
+  }, [ready, editing, currentKey]);
 
   // MCP tools write plugin storage directly; pick up their changes in the UI.
   useEffect(() => {
@@ -123,7 +124,7 @@ export function useStorageSync(options: StorageSyncOptions) {
         const saved = await storage.read();
         const base = synced.current;
         if (!base || latest.current.editing || !hasDashboards(saved)) return;
-        const key = stableKey(saved);
+        const key = stateKey(saved);
         if (key === base.key) return;
         const remote = latest.current.resolve(saved);
         synced.current = { key, state: remote };

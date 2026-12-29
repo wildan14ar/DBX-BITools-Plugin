@@ -230,6 +230,8 @@ export function mapOption(config: PanelConfig, rows: unknown[][], columns: strin
   const [smallest, largest] = config.symbolSizeRange ?? [8, 34];
   return option(values, { symbolSize: [smallest, largest], color: ramp }, [{
     type: type === "effect" ? "effectScatter" : "scatter", name, coordinateSystem: "geo", data, encode,
+    // On a layer of its own, or every ripple would draw the whole map again.
+    ...(type === "effect" ? { zlevel: 1 } : {}),
     ...pointLabel,
     ...(type === "effect" ? { rippleEffect: { brushType: "stroke", scale: 3 }, showEffectOn: "render" } : {}),
   }]);

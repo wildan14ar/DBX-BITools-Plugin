@@ -3,6 +3,7 @@ import { buildChartOption, resultColumns, resultRows } from "../../lib/chart";
 import { chartClickFilter, clickValues, markColumn } from "../../lib/click-filter";
 import { useChartColors } from "../../lib/chart-theme";
 import { hasSlider } from "../../lib/range-axis";
+import { sameData } from "../../lib/same-data";
 import { drillsDown, openProvince, rowOfMark } from "../../lib/map-option";
 import type { Panel, PanelFilterDef, QueryResult } from "../../types";
 import DecompositionChart from "./decomposition-chart";
@@ -28,10 +29,14 @@ const CHART_TYPES_WITH_DATA = [
   "drivers", "network", "chord", "statetimeline", "parallel", "rose",
 ];
 
-/** The result from before as long as the rows are the same, so that a refresh does not fold an opened tree or put a moved network back. */
-function useSteadyResult(result: QueryResult | undefined, steady: boolean): QueryResult | undefined {
+/** The result from before as long as the data is the same, so that a refresh draws only what changed, and does not fold an opened tree or put a moved network back. */
+function useSteadyResult(result: QueryResult | undefined): QueryResult | undefined {
   const kept = useRef(result);
-  if (kept.current !== result && !(steady && JSON.stringify(kept.current?.rows) === JSON.stringify(result?.rows))) kept.current = result;
+  const seen = useRef(result);
+  if (seen.current !== result) {
+    seen.current = result;
+    if (!sameData(kept.current, result)) kept.current = result;
+  }
   return kept.current;
 }
 
@@ -55,7 +60,7 @@ export default function ChartVisual({
   onDrawn?: (error: string | null) => void;
 } & Omit<ClickFilterProps, "filterValues">) {
   const colors = useChartColors();
-  const result = useSteadyResult(latest, panel.chartType === "tree" || panel.chartType === "network");
+  const result = useSteadyResult(latest);
   const [province, setProvince] = useState("");
   const drillsMap = panel.chartType === "map" && drillsDown(panel.config);
   const config = useMemo(() => (drillsMap ? openProvince(panel.config, province) : panel.config), [drillsMap, panel.config, province]);
@@ -87,7 +92,7 @@ export default function ChartVisual({
 
   switch (panel.chartType) {
     case "text": return <TextChart config={panel.config} result={result} />;
-    case "mermaid": return <DiagramChart config={panel.config} result={result} onDrawn={onDrawn} />;
+    case "mermaid": return <DiagramChart config={panel.config} result={latest} onDrawn={onDrawn} />;
     case "kpi": return <KpiChart config={panel.config} result={result} onDrill={onDrill && (() => onDrill())} />;
     case "table": return <TableChart config={panel.config} result={result} filters={filters} filterValues={filterValues} onFilter={onFilter} onDrill={onDrill} />;
     case "map": return option ? <MapChart config={config} option={option} result={result} onBack={drillsMap && province ? () => setProvince("") : undefined} onSelect={(clickFilter || onDrill || (drillsMap && !province)) && panel.config.mapType !== "flow" ? selectCategory : undefined} /> : <EmptyState />;

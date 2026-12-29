@@ -10,6 +10,16 @@ export function stableKey(value: unknown): string {
     : item);
 }
 
+const known = new WeakMap<object, string>();
+
+/** The `stableKey` of a whole workspace, worked out once per object: that takes long, and a state is replaced, never changed. */
+export function stateKey(state: unknown): string {
+  if (!state || typeof state !== "object") return stableKey(state);
+  let key = known.get(state);
+  if (key === undefined) known.set(state, key = stableKey(state));
+  return key;
+}
+
 const same = (a: unknown, b: unknown) => a === b || stableKey(a) === stableKey(b);
 
 const isIdList = (value: unknown): value is Array<Dict & { id: string }> =>
