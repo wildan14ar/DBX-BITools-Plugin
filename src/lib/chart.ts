@@ -1,6 +1,11 @@
 import { aggregate } from "./aggregate";
 import { candlestickOption } from "./candlestick-option";
 import { cohortOption } from "./cohort-option";
+import { driversOption } from "./drivers-option";
+import { parallelOption } from "./parallel-option";
+import { chordOption, networkOption } from "./relation-options";
+import { roseOption } from "./rose-option";
+import { stateTimelineOption } from "./state-timeline-option";
 import { treeOption } from "./tree-option";
 import { LIGHT_COLORS, paletteColors } from "./chart-colors";
 import type { ChartColors } from "./chart-colors";
@@ -933,6 +938,9 @@ function formatted(option: Record<string, unknown>, config: PanelConfig, chartTy
   return next;
 }
 
+/** Shares, differences and roots of values: a general format would misstate them. */
+const WRITES_OWN_NUMBERS: ChartType[] = ["cohort", "drivers", "network", "chord", "parallel", "rose"];
+
 export function buildChartOption(
   config: PanelConfig,
   chartType: ChartType,
@@ -940,8 +948,7 @@ export function buildChartOption(
   theme: ChartColors = LIGHT_COLORS
 ): Record<string, unknown> | null {
   const option = chartOption(config, chartType, result, theme);
-  // A cohort writes its own numbers: most of them are shares.
-  return option && chartType !== "cohort" && supportsConfig(chartType, "format") ? formatted(option, config, chartType) : option;
+  return option && !WRITES_OWN_NUMBERS.includes(chartType) && supportsConfig(chartType, "format") ? formatted(option, config, chartType) : option;
 }
 
 function chartOption(
@@ -992,6 +999,12 @@ function chartOption(
     case "pareto": return paretoOption(config, rows, resultColumns(result), colors);
     case "cohort": return cohortOption(config, rows, colors);
     case "tree": return treeOption(config, rows, colors);
+    case "drivers": return driversOption(config, rows, resultColumns(result), colors);
+    case "network": return networkOption(config, rows, colors);
+    case "chord": return chordOption(config, rows, colors);
+    case "statetimeline": return stateTimelineOption(config, rows, colors);
+    case "parallel": return parallelOption(config, rows, resultColumns(result), colors);
+    case "rose": return roseOption(config, rows, colors);
     case "mixed": return mixedOption(config, rows, resultColumns(result), colors);
     case "pie": {
       const mode = config.pieMode || "donut";

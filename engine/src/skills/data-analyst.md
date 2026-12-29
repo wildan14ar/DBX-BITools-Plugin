@@ -51,7 +51,14 @@ Do not present a number that fails a check. Fix it, or show it with the problem 
 | Who is largest | bar, sorted, horizontal when names are long |
 | Share of a whole, up to about 5 parts | pie; more parts: bar |
 | What explains the change | waterfall |
+| Where does a total or its change come from, to click through | decomposition (see decompositionNote) |
+| What goes together with an outcome, such as resigning or being late | drivers (see driversNote) |
 | Do two measures move together | scatter |
+| Compare records on many measures at once | parallel (see parallelNote) |
+| Who is linked to whom | network (see networkNote) |
+| How much moves between a few groups, both ways | chord (see chordNote) |
+| Which state was each machine, employee or ticket in, and when | statetimeline (see stateTimelineNote) |
+| A cycle such as months or days of the week, at a glance | rose (see roseNote); exact: bar |
 | How are values spread | histogram |
 | Pattern over two dimensions | heatmap |
 | Pattern over time (daily/weekly) | calendar |

@@ -219,6 +219,8 @@ mod tests {
             ("bar", json!({ "stacked": "yes" }), "true or false"),
             ("line", json!({ "movingAverages": [1, 7] }), "whole numbers from 2"),
             ("candlestick", json!({ "movingAverages": 5 }), "such as [5, 10, 20]"),
+            ("network", json!({ "networkLayout": "grid" }), "one of force, circular"),
+            ("decomposition", json!({ "splitColumns": ["region"] }), "not names"),
             ("bar", json!({ "palette": "neon" }), "one of blue"),
             ("table", json!({ "pageSize": 900 }), "a whole number from 1 to 200"),
             ("table", json!({ "columns": ["name"] }), "not names"),

@@ -6,6 +6,7 @@ import {
   BarChart as EBar,
   BoxplotChart,
   CandlestickChart,
+  ChordChart,
   CustomChart,
   EffectScatterChart,
   FunnelChart,
@@ -15,6 +16,7 @@ import {
   LineChart as ELine,
   LinesChart,
   MapChart,
+  ParallelChart,
   PieChart as EPie,
   RadarChart,
   SankeyChart,
@@ -31,6 +33,7 @@ import {
   LegendComponent,
   MarkLineComponent,
   MarkPointComponent,
+  ParallelComponent,
   TitleComponent,
   TooltipComponent,
   VisualMapComponent,
@@ -42,12 +45,35 @@ import { mapName } from "../../lib/map-option";
 
 echarts.use([
   EBar, ELine, EPie, ScatterChart, GaugeChart, FunnelChart, TreemapChart, HeatmapChart,
-  SunburstChart, RadarChart, BoxplotChart, CandlestickChart, SankeyChart, GraphChart, LinesChart, MapChart, CustomChart, EffectScatterChart, TreeChart,
+  SunburstChart, RadarChart, BoxplotChart, CandlestickChart, SankeyChart, GraphChart, LinesChart, MapChart, CustomChart, EffectScatterChart, TreeChart, ChordChart, ParallelChart,
   GridComponent, TitleComponent, TooltipComponent, LegendComponent, VisualMapComponent, MarkLineComponent,
-  MarkPointComponent, CalendarComponent, GeoComponent, DataZoomSliderComponent,
+  MarkPointComponent, CalendarComponent, GeoComponent, DataZoomSliderComponent, ParallelComponent,
   CanvasRenderer,
 ]);
 for (const [region, map] of Object.entries(BUNDLED_MAPS)) echarts.registerMap(mapName(region), map as unknown as Parameters<typeof echarts.registerMap>[1]);
+
+/** Holds the canvases of a picture that is being drawn; see the font smoothing of .bi-echart in styles.css. */
+let pictures: HTMLElement | null = null;
+echarts.setPlatformAPI({
+  createCanvas: () => {
+    const canvas = document.createElement("canvas");
+    pictures?.append(canvas);
+    return canvas;
+  },
+});
+
+/** Runs `draw` with its new canvases in the page, because a canvas outside of it knows no CSS and draws text with colored edges. */
+function drawInPage(draw: () => HTMLCanvasElement): HTMLCanvasElement {
+  pictures = document.createElement("div");
+  pictures.className = "bi-echart-pictures";
+  document.body.append(pictures);
+  try {
+    return draw();
+  } finally {
+    pictures.remove();
+    pictures = null;
+  }
+}
 
 export default function EChart({ option, onSelect, onReady }: {
   option: Record<string, unknown>;
@@ -77,7 +103,7 @@ export default function EChart({ option, onSelect, onReady }: {
         if (!instance) return undefined;
         // ECharts leaves 3D layers out of a picture that is sharper than the screen.
         const flat = !(instance.getOption() as { series?: Array<{ type?: string }> }).series?.some((series) => series.type?.endsWith("3D"));
-        return instance.renderToCanvas({ pixelRatio: flat ? pixelRatio : Math.min(pixelRatio, instance.getDevicePixelRatio()), backgroundColor: "transparent" });
+        return drawInPage(() => instance.renderToCanvas({ pixelRatio: flat ? pixelRatio : Math.min(pixelRatio, instance.getDevicePixelRatio()), backgroundColor: "transparent" }));
       },
       element: element.current,
     });

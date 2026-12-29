@@ -31,6 +31,13 @@ export type ChartType =
   | "candlestick"
   | "cohort"
   | "tree"
+  | "decomposition"
+  | "drivers"
+  | "network"
+  | "chord"
+  | "statetimeline"
+  | "parallel"
+  | "rose"
   | "mermaid"
   | "filter";
 
@@ -272,6 +279,18 @@ export interface PanelConfig {
   treeLayout?: "horizontal" | "vertical";
   /** Tree: levels that are open at the start. */
   treeDepth?: number;
+  /** Decomposition: the columns to split by; without them every column with text. */
+  splitColumns?: number[];
+  /** Drivers: the columns that may explain the outcome, and the text that counts as the outcome. */
+  factorColumns?: number[];
+  outcomeValue?: string;
+  /** Network: where the dots go, and whether a link has a direction. */
+  networkLayout?: "force" | "circular";
+  directed?: boolean;
+  /** State timeline: the column with the state. */
+  stateColumn?: number;
+  /** Parallel coordinates: the columns to draw as axes; without them the numeric ones. */
+  axisColumns?: number[];
   showRegionLabels?: boolean;
   titlePosition?: string;
   titleAlign?: string;

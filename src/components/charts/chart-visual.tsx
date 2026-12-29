@@ -5,6 +5,7 @@ import { useChartColors } from "../../lib/chart-theme";
 import { hasSlider } from "../../lib/range-axis";
 import { drillsDown, openProvince, rowOfMark } from "../../lib/map-option";
 import type { Panel, PanelFilterDef, QueryResult } from "../../types";
+import DecompositionChart from "./decomposition-chart";
 import DiagramChart from "./diagram-chart";
 import EChart from "./echart";
 import EmptyState from "./empty-state";
@@ -24,9 +25,10 @@ const CHART_TYPES_WITH_DATA = [
   "sunburst", "radar", "boxplot", "bullet", "sankey", "calendar",
   "wordcloud", "gantt", "packedbubble", "sparkline", "map", "mixed",
   "pareto", "candlestick", "cohort", "tree",
+  "drivers", "network", "chord", "statetimeline", "parallel", "rose",
 ];
 
-/** The result from before as long as the rows are the same, so that a refresh does not fold an opened tree. */
+/** The result from before as long as the rows are the same, so that a refresh does not fold an opened tree or put a moved network back. */
 function useSteadyResult(result: QueryResult | undefined, steady: boolean): QueryResult | undefined {
   const kept = useRef(result);
   if (kept.current !== result && !(steady && JSON.stringify(kept.current?.rows) === JSON.stringify(result?.rows))) kept.current = result;
@@ -53,7 +55,7 @@ export default function ChartVisual({
   onDrawn?: (error: string | null) => void;
 } & Omit<ClickFilterProps, "filterValues">) {
   const colors = useChartColors();
-  const result = useSteadyResult(latest, panel.chartType === "tree");
+  const result = useSteadyResult(latest, panel.chartType === "tree" || panel.chartType === "network");
   const [province, setProvince] = useState("");
   const drillsMap = panel.chartType === "map" && drillsDown(panel.config);
   const config = useMemo(() => (drillsMap ? openProvince(panel.config, province) : panel.config), [drillsMap, panel.config, province]);
@@ -90,6 +92,8 @@ export default function ChartVisual({
     case "table": return <TableChart config={panel.config} result={result} filters={filters} filterValues={filterValues} onFilter={onFilter} onDrill={onDrill} />;
     case "map": return option ? <MapChart config={config} option={option} result={result} onBack={drillsMap && province ? () => setProvince("") : undefined} onSelect={(clickFilter || onDrill || (drillsMap && !province)) && panel.config.mapType !== "flow" ? selectCategory : undefined} /> : <EmptyState />;
     case "tree": return option ? <ZoomChart kind="tree" option={option} buttons={config.roam ?? true} /> : <EmptyState />;
+    case "network": return option ? <ZoomChart kind="graph" option={option} buttons={config.roam ?? true} /> : <EmptyState />;
+    case "decomposition": return <DecompositionChart config={panel.config} result={result} />;
     case "treemap": return option ? <ZoomChart kind="treemap" option={option} buttons={config.roam ?? false} onSelect={clickFilter || onDrill ? selectCategory : undefined} /> : <EmptyState />;
     case "filter":
       return (

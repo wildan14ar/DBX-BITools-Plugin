@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { EChartsType } from "echarts/core";
 import EChart from "./echart";
 
-export type ZoomKind = "geo" | "tree" | "treemap" | "map3D" | "range";
+export type ZoomKind = "geo" | "graph" | "tree" | "treemap" | "map3D" | "range";
 type Rect = { x: number; y: number; width: number; height: number };
 
 /** The treemap has no action to zoom by a factor, only one to place its whole. */
@@ -43,7 +43,7 @@ function zoomBy(chart: EChartsType, kind: ZoomKind, factor: number) {
   if (kind === "map3D") return zoom3d(chart, factor);
   if (kind === "range") return zoomRange(chart, factor);
   const origin = { zoom: factor, originX: chart.getWidth() / 2, originY: chart.getHeight() / 2 };
-  chart.dispatchAction(kind === "geo" ? { type: "geoRoam", componentType: "geo", geoIndex: 0, ...origin } : { type: "treeRoam", seriesIndex: 0, ...origin });
+  chart.dispatchAction(kind === "geo" ? { type: "geoRoam", componentType: "geo", geoIndex: 0, ...origin } : { type: kind === "graph" ? "graphRoam" : "treeRoam", seriesIndex: 0, ...origin });
 }
 
 /** A chart that zooms with buttons only: the wheel always scrolls the dashboard. */

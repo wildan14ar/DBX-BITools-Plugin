@@ -3,7 +3,7 @@
   <h1>BITools</h1>
   <p><strong>Business Intelligence dashboards built inside DBX — powered by your existing connections.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.20.90-blue.svg" alt="version" />
+    <img src="https://img.shields.io/badge/version-0.20.92-blue.svg" alt="version" />
     <img src="https://img.shields.io/badge/license-Apache--2.0-green.svg" alt="license" />
     <img src="https://img.shields.io/badge/DBX-%3E%3D0.6-orange.svg" alt="DBX version" />
     <img src="https://img.shields.io/badge/stack-React%20%7C%20Rust-575fc9.svg" alt="stack" />
@@ -33,7 +33,7 @@ BITools is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds 
 ## ✨ Features
 
 - 📊 **Multiple dashboards** at the root or inside a folder tree. Drag to sort or nest them, search in closed folders, and widen the sidebar for long names.
-- 📈 **34 chart types**: Text, KPI, Table (plain/pivot), Bar, Line, Area, Pie, Combo (bar + line, dual axis), Scatter, Gauge, Funnel, Treemap, Waterfall, Heatmap, Histogram, Progress (value vs target), Filter, Sunburst, Radar, Box Plot, Bullet, Sankey, Calendar Heatmap, Word Cloud, Gantt, Packed Bubble, Sparkline, Map, Mixed (combine bar/line/area with dual axes), Pareto, Candlestick (prices, with moving averages), Cohort (retention), Org Chart, and Mermaid diagrams, typed or [filled from a query](docs/mermaid.md). Bar/Line/Area support stacking by a series column.
+- 📈 **41 chart types**: Text, KPI, Table (plain/pivot), Bar, Line, Area, Pie, Combo (bar + line, dual axis), Scatter, Gauge, Funnel, Treemap, Waterfall, Heatmap, Histogram, Progress (value vs target), Filter, Sunburst, Radar, Box Plot, Bullet, Sankey, Calendar Heatmap, Word Cloud, Gantt, Packed Bubble, Sparkline, Map, Mixed (combine bar/line/area with dual axes), Pareto, Candlestick (prices, with moving averages), Cohort (retention), Org Chart, Breakdown (decomposition tree), Influencers (key influencers), Network, Chord, State timeline, Parallel coordinates, Rose, and Mermaid diagrams, typed or [filled from a query](docs/mermaid.md). Bar/Line/Area support stacking by a series column.
 - 🔎 **Filter bar** above the charts: searchable lists, a calendar with quick periods, number ranges and text, added to the SQL for you.
 - 🥧 **Readable by default**: a pie shows its 5 largest items and joins the rest into *Other*; bars show 10.
 - 🧱 **12-column canvas** with `react-grid-layout` — drag and resize panels in edit mode; view mode keeps the same static layout.
@@ -85,7 +85,7 @@ bun run build
 npx @dbx-app/plugin-cli package .
 ```
 
-Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.90-linux-x64.dbxp`.
+Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.92-linux-x64.dbxp`.
 
 To install a downloaded or self-built package:
 
@@ -273,6 +273,18 @@ Changing a filter re-runs the panels it affects automatically. MCP can drive the
 <img src="docs/images/text-styles.webp" alt="Text panels as a section title, a note and callouts" />
 
 **Candlestick** needs one row per period with date, open, high, low and close, and optionally volume. Columns with those names (or buka, tertinggi, terendah, tutup) are found by themselves; choose them in Chart Config when they are called otherwise. `movingAverages: [5, 20]` adds average lines, and the slider below the chart chooses the range. Line, bar and area charts can have the same averages and slider, except stacked charts (no averages) and horizontal bars (neither).
+
+**Charts for analysis:**
+
+| Chart | Rows to return | Good to know |
+| --- | --- | --- |
+| Breakdown (`decomposition`) | one per combination, such as region, channel, product, `SUM(sales)` | Click a part to split it further, or choose another column above it. With `compareColumn` it shows what explains the change. Only for amounts that add up. |
+| Influencers (`drivers`) | one per record, not grouped: the outcome and what may explain it | Shows groups that differ clearly from all other rows. That is an association, not a proven cause. For a text outcome fill in `outcomeValue`, such as `resigned`. |
+| Network (`network`) | from, to, amount, group | Zoom with the buttons, drag to move. Shows the 300 strongest links. |
+| Chord (`chord`) | from, to, amount | For 3 to 12 groups that exchange with each other. |
+| States (`statetimeline`) | item, start, state, and an end if there is one | Without an end a state lasts until the next one. |
+| Parallel (`parallel`) | a name, a group and 3 to 10 numbers | Drag along an axis to select lines. |
+| Rose (`rose`) | category, value | The area of a petal is the value. |
 
 **Text panels** have a `textStyle`: `section` (the first line is the title), `note` or `callout` (with a `tone`: `info`, `good`, `warning`, `critical`), and a `textSize`. They understand `## heading`, `**bold**`, `*italic*`, lists and `[links](https://…)`; a link copies its address, because DBX does not let plugins open websites. Text panels without a `textStyle` keep their single heading `level`.
 

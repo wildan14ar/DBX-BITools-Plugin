@@ -204,7 +204,7 @@ npx @dbx-app/plugin-cli package .</code></pre>
 
 <section id="charts"><div class="in">
   <h2>Pick the chart that answers the question</h2>
-  <p class="lead">Thirty-three chart types are available, from simple bars to geographic maps, multi-series combinations and diagrams. Fifteen are shown here.</p>
+  <p class="lead">Forty-one chart types are available, from simple bars to geographic maps, multi-series combinations and diagrams. Fifteen are shown here.</p>
   <figure><img src="images/chart-gallery.webp" width="1600" height="1427" loading="lazy" alt="Fifteen charts: line, stacked area, bar, pie, combo, scatter, funnel, treemap, waterfall, heatmap, histogram, gauge, KPI, progress and table"></figure>
   <p>Heatmaps, pivot tables and stacked charts put hours, weekdays and months in their usual order, in English and Indonesian, whatever order the query returns. Weeks start on Monday.</p>
   <div class="two wide">
@@ -253,6 +253,26 @@ npx @dbx-app/plugin-cli package .</code></pre>
     <div>
       <h3>Moving averages and range slider</h3>
       <p>Fill in <strong>Moving averages</strong>, such as <code>5, 10, 20</code>, to smooth a line, bar, area or candlestick chart. Turn on <strong>Range slider</strong> to look at a part of a long series: drag its ends, or use + and −. Sort the query from old to new.</p>
+    </div>
+  </div>
+  <div class="two wide">
+    <div>
+      <h3>Breakdown: where does it come from</h3>
+      <p>Takes a total apart step by step. Return one row per combination, such as <code>region, channel, product, SUM(sales)</code>. It starts with the column in which one part stands out most; click a part to split it further, or choose another column above it. Choose <strong>Amount before</strong> to see what explains a change. Use it for amounts that add up, not for averages or rates.</p>
+    </div>
+    <div>
+      <h3>Influencers: what goes together with it</h3>
+      <p>Return one row per record: the outcome, such as resigned or not, and the columns that may explain it. The chart shows the groups that differ clearly from all other rows and leaves out what may be chance. Things that go together are not proven to cause each other. Leave out ids and columns that only repeat the outcome.</p>
+    </div>
+  </div>
+  <div class="two wide">
+    <div>
+      <h3>Network and chord</h3>
+      <p>Both need three columns: from, to and an amount. <strong>Network</strong> shows who is linked to whom, freely placed or on a circle. Zoom with the buttons and drag to move. <strong>Chord</strong> shows how much goes back and forth between a few groups, such as transfers between departments.</p>
+    </div>
+    <div>
+      <h3>States, parallel and rose</h3>
+      <p><strong>States</strong> shows which state each machine, ticket or person was in and when: return the item, the start and the state. Without an end a state lasts until the next one. <strong>Parallel</strong> draws a line per row across an axis per number; drag along an axis to select lines. <strong>Rose</strong> shows a cycle, such as months, as petals whose area is the value.</p>
     </div>
   </div>
   <div class="two wide">

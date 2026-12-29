@@ -47,6 +47,13 @@ export const CHART_TYPES: ChartType[] = [
   "candlestick",
   "cohort",
   "tree",
+  "decomposition",
+  "drivers",
+  "network",
+  "chord",
+  "statetimeline",
+  "parallel",
+  "rose",
   "mermaid",
   "filter",
 ];
@@ -90,6 +97,13 @@ const SAMPLE_SQL: Record<ChartType, string> = {
   candlestick: "SELECT '2026-01-05' AS date, 100 AS open, 108 AS close, 97 AS low, 111 AS high UNION ALL SELECT '2026-01-06', 108, 104, 101, 110 UNION ALL SELECT '2026-01-07', 104, 113, 103, 115",
   cohort: "SELECT '2026-01' AS cohort, 0 AS month, 40 AS active UNION ALL SELECT '2026-01', 1, 36 UNION ALL SELECT '2026-02', 0, 25",
   tree: "SELECT 1 AS id, NULL AS manager_id, 'Ani' AS name, 'Director' AS title UNION ALL SELECT 2, 1, 'Budi', 'Manager'",
+  decomposition: "SELECT 'West' AS region, 'Online' AS channel, 120 AS sales UNION ALL SELECT 'West', 'Store', 80 UNION ALL SELECT 'East', 'Online', 45 UNION ALL SELECT 'East', 'Store', 70",
+  drivers: "SELECT 'yes' AS late, 'JNE' AS courier, 12 AS distance",
+  network: "SELECT 'Ani' AS source, 'Budi' AS target, 5 AS messages UNION ALL SELECT 'Budi', 'Citra', 3 UNION ALL SELECT 'Citra', 'Ani', 2",
+  chord: "SELECT 'Sales' AS source, 'Finance' AS target, 12 AS moves UNION ALL SELECT 'Finance', 'Sales', 5 UNION ALL SELECT 'Sales', 'IT', 4",
+  statetimeline: "SELECT 'Machine 1' AS machine, '2026-01-05 08:00' AS since, 'Running' AS state UNION ALL SELECT 'Machine 1', '2026-01-05 11:30', 'Down' UNION ALL SELECT 'Machine 1', '2026-01-05 12:15', 'Running' UNION ALL SELECT 'Machine 2', '2026-01-05 08:00', 'Idle' UNION ALL SELECT 'Machine 2', '2026-01-05 14:00', 'Running'",
+  parallel: "SELECT 'Bandung' AS branch, 120 AS sales, 14 AS margin, 4.5 AS rating UNION ALL SELECT 'Bogor', 90, 19, 4.1 UNION ALL SELECT 'Depok', 150, 9, 3.8",
+  rose: "SELECT 'Jan' AS month, 12 AS value UNION ALL SELECT 'Feb', 19 UNION ALL SELECT 'Mar', 8",
   mermaid: "SELECT 'Cart' AS source, 'Paid' AS target, 420 AS orders",
   filter: "SELECT 1 AS value",
 };
@@ -182,6 +196,20 @@ export function defaultConfig(chartType: ChartType): PanelConfig {
       return { categoryColumn: 0, periodColumn: 1, valueColumn: 2, padding: 4, titlePosition: "top" };
     case "tree":
       return { nodeColumn: 0, parentColumn: 1, nameColumn: 2, detailColumn: 3, padding: 4, titlePosition: "top" };
+    case "decomposition":
+      // The amount is the last column unless it is chosen.
+      return { padding: 4, titlePosition: "top" };
+    case "drivers":
+      return { valueColumn: 0, padding: 4, titlePosition: "top" };
+    case "network":
+    case "chord":
+      return { sourceColumn: 0, targetColumn: 1, valueColumn: 2, padding: 4, titlePosition: "top" };
+    case "statetimeline":
+      return { categoryColumn: 0, startColumn: 1, stateColumn: 2, endColumn: -1, padding: 4, titlePosition: "top" };
+    case "parallel":
+      return { xColumn: 0, padding: 4, titlePosition: "top" };
+    case "rose":
+      return { xColumn: 0, yColumn: 1, yAgg: "sum", padding: 4, titlePosition: "top" };
     case "mermaid":
       return { diagram: DEFAULT_DIAGRAM, padding: 4, titlePosition: "top" };
     case "mixed":

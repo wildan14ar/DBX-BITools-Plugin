@@ -21,9 +21,11 @@ export function configForType(type: ChartType, config: PanelConfig): PanelConfig
   return next;
 }
 
+/** These charts have no axis, so without labels their categories are anonymous. */
+const LABELLED: ChartType[] = ["pie", "funnel", "treemap", "sunburst", "wordcloud", "cohort", "network", "chord", "statetimeline", "rose"];
+
 export function showsLabels(type: ChartType, config: PanelConfig): boolean {
-  // These charts have no axis, so without labels their categories are anonymous.
-  return config.showLabels ?? (type === "pie" || type === "funnel" || type === "treemap" || type === "sunburst" || type === "wordcloud" || type === "cohort");
+  return config.showLabels ?? LABELLED.includes(type);
 }
 
 export function showsLegend(type: ChartType, config: PanelConfig, seriesCount = 1): boolean {

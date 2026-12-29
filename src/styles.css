@@ -237,6 +237,32 @@ body {
   .visual { @apply flex min-h-0 flex-1 items-center justify-center overflow-hidden; }
   .visual > * { @apply w-full min-w-0; }
   .top-items { @apply ml-auto h-5 shrink-0 rounded border-0 px-1 text-[11px]; background: var(--color-muted, #f0f3f8); color: var(--bi-muted-foreground); cursor: pointer; }
+  /* The webview of DBX draws text on a canvas for LCD pixels, which leaves colored edges around every label. */
+  .bi-echart canvas, .bi-echart-pictures canvas { -webkit-font-smoothing: antialiased; }
+  .bi-echart-pictures { @apply invisible fixed left-0 top-0 size-0 overflow-hidden; }
+  .bi-split { @apply flex h-full items-stretch gap-1.5 overflow-x-auto p-1 text-xs; }
+  .bi-split-root { @apply flex w-28 shrink-0 flex-col justify-center gap-1 text-center; }
+  .bi-split-root > b { @apply text-base tabular-nums; }
+  .bi-split-arrow { @apply self-center text-lg leading-none; color: var(--bi-muted-foreground); }
+  .bi-split-level { @apply flex min-w-36 max-w-60 flex-1 flex-col gap-1.5; }
+  .bi-split-level > select { @apply h-6 w-full shrink-0 truncate rounded border-0 px-1 text-[11px] font-semibold; background: var(--color-muted, #f0f3f8); color: var(--color-foreground); cursor: pointer; }
+  .bi-split-parts { @apply flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto; }
+  .bi-split-part { @apply flex w-full shrink-0 flex-col gap-1 rounded border border-transparent bg-transparent px-1.5 py-1 text-left; color: inherit; font: inherit; cursor: pointer; }
+  .bi-split-part:hover { background: var(--dbx-bi-hover); }
+  .bi-split-part.picked { border-color: var(--color-primary, #2b6ef2); background: color-mix(in srgb, var(--color-primary, #2b6ef2) 8%, transparent); }
+  .bi-split-line { @apply flex items-baseline justify-between gap-2; }
+  .bi-split-line b { @apply shrink-0 tabular-nums; }
+  .bi-split-name { @apply min-w-0 truncate; }
+  .bi-split-track { @apply block h-1.5 w-full overflow-hidden rounded-full; background: var(--color-muted, #f0f3f8); }
+  .bi-split-track > span { @apply block h-full rounded-full; background: var(--bi-muted-foreground); }
+  .bi-split-track.good > span { background: var(--color-success, #16803c); }
+  .bi-split-track.bad > span { background: var(--color-destructive, #dc2626); }
+  .bi-split-change { @apply text-[11px] tabular-nums; color: var(--bi-muted-foreground); }
+  .bi-split-change.good { color: color-mix(in srgb, var(--color-success, #16803c) 75%, var(--color-foreground)); }
+  .bi-split-change.bad { color: color-mix(in srgb, var(--color-destructive, #dc2626) 75%, var(--color-foreground)); }
+  .bi-split-more { @apply px-1.5 py-1 text-[11px]; color: var(--bi-muted-foreground); }
+  .bi-split-reset { @apply mx-auto rounded border-0 bg-transparent px-2 py-0.5 text-[11px]; color: var(--bi-muted-foreground); cursor: pointer; }
+  .bi-split-reset:hover { background: var(--dbx-bi-hover); color: var(--color-foreground); }
   .top-items:hover { color: var(--color-foreground); }
   .card-head .top-items + .run-meta { @apply ml-0; }
   .run-meta { @apply inline-flex shrink-0 items-center gap-1 rounded px-1.5 py-0.5 text-[10px]; background: var(--color-muted, #f0f3f8); color: var(--bi-muted-foreground); }

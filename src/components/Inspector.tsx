@@ -45,7 +45,9 @@ const CHART_LABELS: Record<ChartType, string> = {
   bullet: "Bullet", sankey: "Sankey", calendar: "Calendar",
   wordcloud: "Word Cloud", gantt: "Gantt", packedbubble: "Bubbles",
   sparkline: "Sparkline", map: "Map", mixed: "Mixed",
-  pareto: "Pareto", candlestick: "Candlestick", cohort: "Cohort", tree: "Org Chart", mermaid: "Diagram",
+  pareto: "Pareto", candlestick: "Candlestick", cohort: "Cohort", tree: "Org Chart",
+  decomposition: "Breakdown", drivers: "Influencers", network: "Network", chord: "Chord",
+  statetimeline: "States", parallel: "Parallel", rose: "Rose", mermaid: "Diagram",
 };
 const ALIGNMENTS = [
   { value: "left", label: "Left" }, { value: "center", label: "Center" }, { value: "right", label: "Right" },
@@ -92,6 +94,32 @@ function ColumnSelect({
         {columns.length === 0 && <option value={value}>Run query to load columns</option>}
         {columns.map((name, index) => <option key={`${name}-${index}`} value={index}>{name || `Column ${index + 1}`}</option>)}
       </select>
+    </Field>
+  );
+}
+
+/** Several columns, in the order they are picked; none leaves the choice to the chart. */
+function ColumnsField({ columns, value = [], onChange, label, hint }: {
+  columns: string[];
+  value?: number[];
+  onChange: (value: number[] | undefined) => void;
+  label: string;
+  hint: string;
+}) {
+  return (
+    <Field label={label}>
+      <div className="flex flex-wrap gap-1">
+        {columns.map((name, index) => {
+          const place = value.indexOf(index);
+          return (
+            <button
+              key={`${name}-${index}`} type="button" className={`ed-option${place >= 0 ? " active" : ""}`} aria-pressed={place >= 0}
+              onClick={() => { const next = place >= 0 ? value.filter((item) => item !== index) : [...value, index]; onChange(next.length ? next : undefined); }}
+            >{place >= 0 && `${place + 1}. `}{name || `Column ${index + 1}`}</button>
+          );
+        })}
+      </div>
+      <p className="bi-hint">{columns.length ? hint : "Run query to load columns"}</p>
     </Field>
   );
 }
@@ -350,7 +378,7 @@ function ConfigFields({
       {(supports("legend") || supports("showLabels")) && (
         <div className="ed-style-row">
           {supports("legend") && (
-            <Toggle label="Legend" value={showsLegend(chartType, config, config.stacked || (config.colorColumn ?? -1) >= 0 ? 2 : 1)} onChange={(value) => patchConfig({ legend: value })} />
+            <Toggle label="Legend" value={showsLegend(chartType, config, config.stacked || (config.colorColumn ?? -1) >= 0 || chartType === "statetimeline" ? 2 : 1)} onChange={(value) => patchConfig({ legend: value })} />
           )}
           {supports("showLabels") && (
             <Toggle label="Labels" value={showsLabels(chartType, config)} onChange={(value) => patchConfig({ showLabels: value })} />
@@ -378,8 +406,8 @@ function ConfigFields({
         </Field>
       )}
       {supports("limit") && !defaultLimit(chartType) && (
-        <Field label="Row limit">
-          <input type="number" min={1} max={2000} value={config.limit ?? ""} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({
+        <Field label={chartType === "drivers" ? "Influencers to show" : chartType === "network" || chartType === "chord" ? "Links to show" : "Row limit"}>
+          <input type="number" min={1} max={2000} placeholder={chartType === "drivers" ? "10" : chartType === "network" || chartType === "chord" ? "300" : undefined} value={config.limit ?? ""} onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({
             limit: Number(e.currentTarget.value) || undefined,
           })} />
         </Field>
@@ -1021,6 +1049,82 @@ function ConfigFields({
           <div className="ed-style-row">
             <Toggle label="Zoom and move" value={config.roam ?? true} onChange={(roam) => patchConfig({ roam })} />
           </div>
+        </>
+      )}
+
+      {chartType === "decomposition" && (
+        <>
+          <ColumnSelect columns={columns} value={config.valueColumn ?? columns.length - 1} onChange={(valueColumn) => patchConfig({ valueColumn })} label="Amount" />
+          <ColumnSelect columns={columns} value={config.compareColumn ?? -1} allowNone onChange={(compareColumn) => patchConfig({ compareColumn: compareColumn < 0 ? undefined : compareColumn })} label="Amount before" />
+          <ColumnsField columns={columns} value={config.splitColumns} onChange={(splitColumns) => patchConfig({ splitColumns })} label="Split by" hint="Without a choice: every column with text, the strongest one first." />
+          <Field label="Open levels">
+            <NumberField value={config.treeDepth} placeholder="2" onChange={(treeDepth) => patchConfig({ treeDepth })} />
+          </Field>
+          <div className="ed-style-row">
+            <Toggle label="Lower is better" value={config.lowerIsBetter ?? false} onChange={(lowerIsBetter) => patchConfig({ lowerIsBetter })} />
+          </div>
+        </>
+      )}
+
+      {chartType === "drivers" && (
+        <>
+          <ColumnSelect columns={columns} value={config.valueColumn ?? 0} onChange={(valueColumn) => patchConfig({ valueColumn })} label="Outcome to explain" />
+          <Field label="Outcome is">
+            <TextField value={config.outcomeValue ?? ""} onChange={(outcomeValue) => patchConfig({ outcomeValue: outcomeValue || undefined })} />
+            <p className="bi-hint">For a column with text, such as <code>resigned</code>. Leave it empty for numbers and yes/no.</p>
+          </Field>
+          <ColumnsField columns={columns} value={config.factorColumns} onChange={(factorColumns) => patchConfig({ factorColumns })} label="Explained by" hint="Without a choice: every other column." />
+          <Field label="Raises the outcome"><ColorField value={config.positiveColor ?? ""} fallback={colors.series[0]} onChange={(value) => patchConfig({ positiveColor: value || undefined })} /></Field>
+          <Field label="Lowers the outcome"><ColorField value={config.negativeColor ?? ""} fallback={colors.series[1]} onChange={(value) => patchConfig({ negativeColor: value || undefined })} /></Field>
+        </>
+      )}
+
+      {(chartType === "network" || chartType === "chord") && (
+        <>
+          <ColumnSelect columns={columns} value={config.sourceColumn ?? 0} onChange={(sourceColumn) => patchConfig({ sourceColumn })} label="From" />
+          <ColumnSelect columns={columns} value={config.targetColumn ?? 1} onChange={(targetColumn) => patchConfig({ targetColumn })} label="To" />
+          <ColumnSelect columns={columns} value={(config.valueColumn ?? 2) < columns.length ? config.valueColumn ?? 2 : -1} allowNone onChange={(valueColumn) => patchConfig({ valueColumn })} label="Amount" />
+        </>
+      )}
+      {chartType === "network" && (
+        <>
+          <ColumnSelect columns={columns} value={config.colorColumn ?? -1} allowNone onChange={(colorColumn) => patchConfig({ colorColumn })} label="Group of the from column" />
+          <Field label="Layout">
+            <Segmented value={config.networkLayout ?? "force"} onChange={(networkLayout) => patchConfig({ networkLayout })} options={[{ value: "force", label: "Free" }, { value: "circular", label: "Circle" }]} />
+          </Field>
+          <div className="ed-style-row">
+            <Toggle label="Arrows" value={config.directed ?? true} onChange={(directed) => patchConfig({ directed })} />
+            <Toggle label="Zoom and move" value={config.roam ?? true} onChange={(roam) => patchConfig({ roam })} />
+          </div>
+        </>
+      )}
+
+      {chartType === "statetimeline" && (
+        <>
+          <ColumnSelect columns={columns} value={config.categoryColumn ?? 0} onChange={(categoryColumn) => patchConfig({ categoryColumn })} label="Item" />
+          <ColumnSelect columns={columns} value={config.startColumn ?? 1} onChange={(startColumn) => patchConfig({ startColumn })} label="Start" />
+          <ColumnSelect columns={columns} value={config.stateColumn ?? 2} onChange={(stateColumn) => patchConfig({ stateColumn })} label="State" />
+          <ColumnSelect columns={columns} value={config.endColumn ?? -1} allowNone onChange={(endColumn) => patchConfig({ endColumn })} label="End" />
+          <p className="bi-hint">Without an end, a state lasts until the next one of the same item.</p>
+        </>
+      )}
+
+      {chartType === "parallel" && (
+        <>
+          <ColumnSelect columns={columns} value={config.xColumn ?? 0} onChange={(xColumn) => patchConfig({ xColumn })} label="Name of a line" />
+          <ColumnSelect columns={columns} value={config.colorColumn ?? -1} allowNone onChange={(colorColumn) => patchConfig({ colorColumn })} label="Color by" />
+          <ColumnsField columns={columns} value={config.axisColumns} onChange={(axisColumns) => patchConfig({ axisColumns })} label="Axes" hint="Without a choice: every column with numbers, up to 10." />
+        </>
+      )}
+
+      {chartType === "rose" && (
+        <>
+          <ColumnSelect columns={columns} value={config.xColumn ?? 0} onChange={(xColumn) => patchConfig({ xColumn })} label="Category" />
+          <ColumnSelect columns={columns} value={config.yColumn ?? 1} onChange={(yColumn) => patchConfig({ yColumn })} label="Value" />
+          <AggSelect value={config.yAgg ?? "sum"} onChange={(yAgg) => patchConfig({ yAgg })} />
+          <Field label="Labels show">
+            <Segmented value={config.labelMode ?? "name"} onChange={(labelMode) => patchConfig({ labelMode })} options={[{ value: "name", label: "Name" }, { value: "value", label: "Value" }, { value: "percent", label: "Percent" }]} />
+          </Field>
         </>
       )}
 

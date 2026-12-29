@@ -1,3 +1,5 @@
+#![recursion_limit = "256"] // The notes for agents are one large json!.
+
 mod core;
 mod tools;
 

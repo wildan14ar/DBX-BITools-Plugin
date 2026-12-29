@@ -33,6 +33,9 @@ const SAMPLE_ROWS: Partial<Record<ChartType, unknown[][]>> = {
   gantt: [["A", "2026-01-01", "2026-01-09"], ["B", "2026-01-03", "2026-02-01"]],
   sankey: [["A", "B", 5], ["B", "C", 3]],
   map: [["Jawa Barat", 5], ["Bali", 3]],
+  network: [["A", "B", 5], ["B", "C", 3]],
+  chord: [["A", "B", 5], ["B", "A", 3]],
+  statetimeline: [["A", "2026-01-01 08:00", "On"], ["A", "2026-01-01 09:00", "Off"]],
 };
 // The word cloud measures its words on a canvas, which only a browser has.
 for (const type of CHART_TYPES.filter((kind) => kind !== "wordcloud")) {
