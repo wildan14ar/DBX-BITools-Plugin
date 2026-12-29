@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useEffect, useRef, useState } from "react";
 
 interface TablePagerProps {
   page: number;
@@ -18,29 +18,63 @@ export default function TablePager({ page, pageCount, start, end, total, pageSiz
 
   const sizeOptions = useMemo(() => {
     const sizes = [...new Set([...PAGE_SIZES, pageSize])].sort((a, b) => a - b);
-    return sizes.map((size) => {
-      const cap = Math.min(size, total);
-      const label = cap === total ? `All (${total})` : `1–${cap}`;
-      return { size, label };
-    });
+    const seen = new Set<string>();
+    return sizes
+      .map((size) => {
+        const cap = Math.min(size, total);
+        const label = cap === total ? `All (${total})` : `1–${cap}`;
+        if (seen.has(label)) return null;
+        seen.add(label);
+        return { size, label };
+      })
+      .filter((opt): opt is { size: number; label: string } => opt !== null);
   }, [pageSize, total]);
 
   const currentCap = Math.min(pageSize, total);
   const rangeLabel = currentCap === total ? `All (${total})` : `${start + 1}–${end}`;
 
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [open]);
+
+  const handleSelect = (size: number) => {
+    setOpen(false);
+    onPageSizeChange?.(size);
+  };
+
   return (
     <div className="bi-pager">
       <div className="bi-pager-info">
         {onPageSizeChange ? (
-          <select
-            className="bi-pager-range"
-            value={pageSize}
-            onChange={(event) => onPageSizeChange(Number(event.currentTarget.value))}
-            title="Rows per page"
-          >
-            <option value={pageSize} hidden>{rangeLabel}</option>
-            {sizeOptions.map((opt) => <option key={opt.size} value={opt.size}>{opt.label}</option>)}
-          </select>
+          <div className="bi-pager-dropdown" ref={ref}>
+            <button
+              type="button"
+              className="bi-pager-dropdown-btn"
+              onClick={() => setOpen((v) => !v)}
+              title="Rows per page"
+            >
+              {rangeLabel} ▾
+            </button>
+            {open && (
+              <ul className="bi-pager-dropdown-menu">
+                {sizeOptions.map((opt) => (
+                  <li
+                    key={opt.size}
+                    className={opt.size === pageSize ? "bi-pager-dropdown-item active" : "bi-pager-dropdown-item"}
+                    onMouseDown={(e) => { e.preventDefault(); handleSelect(opt.size); }}
+                  >
+                    {opt.label}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         ) : (
           <span>{start + 1}–{end}</span>
         )}

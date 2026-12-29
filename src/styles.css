@@ -489,7 +489,13 @@ body {
   .bi-table tfoot th, .bi-table tfoot td { @apply sticky bottom-0; background: var(--color-muted, #f6f8fa); }
   .bi-pager { @apply flex shrink-0 items-center justify-between gap-2 border-t px-2 py-1 text-[11px]; border-color: var(--color-border, #eef1f5); color: var(--bi-muted-foreground); }
   .bi-pager-info { @apply flex items-center gap-1.5; }
-  .bi-pager-range { @apply h-5 rounded border px-1 text-[11px]; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); cursor: pointer; }
+  .bi-pager-dropdown { @apply relative; }
+  .bi-pager-dropdown-btn { @apply h-5 rounded border px-1.5 text-[11px] tabular-nums; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); cursor: pointer; }
+  .bi-pager-dropdown-btn:hover { background: var(--dbx-bi-hover); }
+  .bi-pager-dropdown-menu { @apply absolute left-0 bottom-full z-50 mb-0.5 min-w-[72px] rounded border py-0.5; border-color: var(--color-border, #d9dee8); background: var(--color-card, #fff); box-shadow: 0 4px 12px rgb(0 0 0 / 15%); }
+  .bi-pager-dropdown-item { @apply px-2 py-1 text-[11px] tabular-nums; color: var(--color-foreground); cursor: pointer; white-space: nowrap; }
+  .bi-pager-dropdown-item:hover { background: var(--dbx-bi-hover); }
+  .bi-pager-dropdown-item.active { color: var(--color-primary, #2b6ef2); font-weight: 600; }
   .bi-pager-total { @apply text-[11px]; }
   .bi-pager-actions { @apply flex items-center gap-1.5; }
   .bi-pager button { @apply rounded border px-1.5 py-0.5; border-color: var(--color-border, #d9dee8); color: var(--color-foreground); cursor: pointer; }
