@@ -142,7 +142,8 @@ export function usePanelQueries({
       }
       const validated = checked.data as QueryResult;
       setResults((prev) => ({ ...prev, [panel.id]: validated }));
-      report(validated);
+      // Rows alone do not make a diagram: it reports for itself once it was drawn.
+      if (panel.chartType !== "mermaid" || !validated.rows.length) report(validated);
     } catch (e: unknown) {
       if (!isLatest()) return;
       const message = errorText(e);

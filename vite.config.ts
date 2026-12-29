@@ -15,10 +15,23 @@ export default defineConfig({
   plugins: [
     tailwindcss(),
     react(),
+    {
+      name: "dbx-no-preload",
+      // After Vite has written its lists of files to preload into the code.
+      writeBundle(_options, bundle) {
+        for (const file of Object.values(bundle)) {
+          if (file.type === "chunk" && /__vite__mapDeps\(\[\d/.test(file.code)) this.error(`${file.fileName} preloads files, which DBX refuses.`);
+        }
+      },
+    },
     { name: "dbx-build-signal", closeBundle() { console.log("DBX_UI_BUILD_SUCCESS"); } },
   ],
   build: {
     outDir: "ui",
+    // DBX refuses the link elements with which lazy parts would load the stylesheet
+    // again ("Unable to preload CSS"). One stylesheet and no preloads avoids them.
+    cssCodeSplit: false,
+    modulePreload: false,
     // Emptying ui/ on every watch rebuild deletes the directory the watcher
     // is scanning, which crashes with ENOENT.
     emptyOutDir: !watching,

@@ -18,6 +18,7 @@ For hundreds of people who report to each other use chartType `tree`; its branch
 ## 2. Write it
 - Put every text in double quotes: `A["Order (paid)"] -->|"yes"| B["Ship"]`. Ids are plain letters, digits and underscores.
 - Keep it to about 25 boxes. Split a larger process into two panels.
+- A diagram shrinks until it fits, so its shape decides whether the text can be read. With more than about 8 boxes beside or below each other a flowchart becomes too long: use `mindmap` for groups with their parts, because it spreads to both sides, or show fewer rows.
 - Leave out `style`, `classDef`, colors and themes: the panel follows the DBX light or dark theme, and config.palette picks the color.
 - Links, `click` and HTML tags do nothing in a panel. `<br>` is allowed for a line break.
 - Give the panel w=6 to 12 and h=5 or more. A diagram is made to fit; readers zoom with buttons and drag.
