@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { DARK_COLORS, LIGHT_COLORS } from "./chart-colors";
 import type { ChartColors } from "./chart-colors";
+import { besidePointer } from "./tooltip-place";
 
 type Rgb = [number, number, number];
 
@@ -52,8 +53,8 @@ export function useTextColor(): string {
   return color;
 }
 
-/** ECharts theme built from the DBX design tokens that are active right now. */
-export function chartTheme(): Record<string, unknown> {
+/** ECharts theme built from the DBX design tokens that are active right now, for the chart in `host`. */
+export function chartTheme(host: HTMLElement): Record<string, unknown> {
   const text = css(resolveColor("var(--color-foreground, #262d3d)"));
   const muted = css(resolveColor("var(--color-muted-foreground, #6b7280)"));
   const border = css(resolveColor("var(--color-border, #e4e8ee)"));
@@ -77,7 +78,16 @@ export function chartTheme(): Record<string, unknown> {
     visualMap: { textStyle: { color: muted } },
     radar: { axisName: { color: muted }, axisLine: { lineStyle: { color: border } }, splitLine: { lineStyle: { color: border } }, splitArea: { show: false } },
     gauge: { axisLabel: { color: muted }, detail: { color: text } },
-    tooltip: { backgroundColor: css(card), borderColor: border, textStyle: { color: text } },
+    tooltip: {
+      backgroundColor: css(card), borderColor: border, textStyle: { color: text, fontSize: 12 },
+      // In the body, because a panel cuts off what does not fit in it.
+      appendTo: "body",
+      position: (point: number[], _params: unknown, _box: unknown, _mark: unknown, size: { contentSize: number[] }) => {
+        const { left, top } = host.getBoundingClientRect();
+        const [x, y] = besidePointer([left + point[0], top + point[1]], size.contentSize, [window.innerWidth, window.innerHeight]);
+        return [x - left, y - top];
+      },
+    },
   };
 }
 

@@ -63,12 +63,12 @@ export default function EChart({ option, onSelect, onReady }: {
 
   useEffect(() => {
     if (!element.current) return;
-    chart.current = echarts.init(element.current, chartTheme());
+    const host = element.current;
+    chart.current = echarts.init(host, chartTheme(host));
     chart.current.on("click", (event) => { if (event.name) select.current?.(event.name); });
     onReady?.(chart.current);
-    const host = element.current;
     chart.current.on("finished", () => { delete host.dataset.animating; });
-    const stopThemeWatch = onThemeChange(() => chart.current?.setTheme(chartTheme()));
+    const stopThemeWatch = onThemeChange(() => chart.current?.setTheme(chartTheme(host)));
     const resize = () => chart.current?.resize();
     const unregister = registerChart({
       resize,
@@ -84,11 +84,15 @@ export default function EChart({ option, onSelect, onReady }: {
     const observer = new ResizeObserver(resize);
     observer.observe(element.current);
     window.addEventListener("resize", resize);
+    // Scrolling moves the chart away from under its tooltip.
+    const hideTip = () => chart.current?.dispatchAction({ type: "hideTip" });
+    window.addEventListener("scroll", hideTip, true);
     return () => {
       unregister();
       stopThemeWatch();
       observer.disconnect();
       window.removeEventListener("resize", resize);
+      window.removeEventListener("scroll", hideTip, true);
       chart.current?.dispose();
       chart.current = null;
     };

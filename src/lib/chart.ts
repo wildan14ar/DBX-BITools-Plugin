@@ -409,7 +409,7 @@ function heatmapOption(config: PanelConfig, rows: unknown[][], colors: ChartColo
   const values = rows.map((row) => num(row[valueIdx]));
   return {
     ...BASE,
-    tooltip: { position: "top" },
+    tooltip: {},
     grid: { left: 60, right: 10, top: 6, bottom: 62 },
     xAxis: axisTitle({ type: "category", data: xCats, axisLabel: { fontSize: 9 } }, config.axisTitleX),
     yAxis: axisTitle({ type: "category", data: yCats, inverse: readsDown(yCats), axisLabel: { fontSize: 9 } }, config.axisTitleY),
@@ -683,7 +683,7 @@ function calendarOption(config: PanelConfig, rows: unknown[][], colors: ChartCol
   const cellSize = config.calendarCellSize ?? 14;
   return {
     ...BASE,
-    tooltip: { position: "top" },
+    tooltip: {},
     visualMap: {
       min, max, calculable: true,
       orient: "horizontal", left: "center", bottom: 0, itemWidth: 10, itemHeight: 120, textStyle: { fontSize: 8 },
