@@ -5,7 +5,7 @@ use crate::core::storage::{dashboards, dashboards_mut, folders, mutate_state, re
 use crate::core::util::{optional_str, required_str, tool_text, tool_value};
 use crate::tools::check::{check_config, check_sql};
 use crate::tools::metric::metric_id;
-use crate::tools::panel::{bi_connection, new_panel, starting_config, CHART_TYPES};
+use crate::tools::panel::{bi_connection, fills_text, new_panel, starting_config, CHART_TYPES, TEXT_NEEDS_SQL};
 use crate::tools::settings::REFRESH_INTERVALS;
 
 const MAX_PANELS: usize = 100;
@@ -142,7 +142,8 @@ fn plan(state: &Value, args: &Value) -> Result<Value, Vec<String>> {
 
         let mut target = String::new();
         let sql = optional_str(item, "sql");
-        if chart_type != "text" {
+        let live_text = chart_type == "text" && fills_text(item.get("config").and_then(Value::as_object));
+        if chart_type != "text" || live_text {
             let mut binding = item.clone();
             if optional_str(item, "targetConnection").is_none() { binding["targetConnection"] = json!(shared); }
             match bi_connection(state, &binding) {
@@ -153,6 +154,7 @@ fn plan(state: &Value, args: &Value) -> Result<Value, Vec<String>> {
             match sql {
                 Some(sql) => problems.extend(check_sql(sql).err()),
                 // A filter with fixed options, a date or a text needs no query of its own.
+                None if live_text => problems.push(TEXT_NEEDS_SQL.into()),
                 None if chart_type != "filter" => problems.push("sql is missing.".into()),
                 _ => {}
             }

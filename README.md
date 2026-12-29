@@ -3,7 +3,7 @@
   <h1>BITools</h1>
   <p><strong>Business Intelligence dashboards built inside DBX — powered by your existing connections.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.20.80-blue.svg" alt="version" />
+    <img src="https://img.shields.io/badge/version-0.20.81-blue.svg" alt="version" />
     <img src="https://img.shields.io/badge/license-Apache--2.0-green.svg" alt="license" />
     <img src="https://img.shields.io/badge/DBX-%3E%3D0.6-orange.svg" alt="DBX version" />
     <img src="https://img.shields.io/badge/stack-React%20%7C%20Rust-575fc9.svg" alt="stack" />
@@ -85,7 +85,7 @@ bun run build
 npx @dbx-app/plugin-cli package .
 ```
 
-Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.80-linux-x64.dbxp`.
+Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.81-linux-x64.dbxp`.
 
 To install a downloaded or self-built package:
 
@@ -163,8 +163,8 @@ Agents should read `bitools://layout-guide` before building a dashboard: it defi
 - Use `mapNote` in `bitools://chart-config` for detailed map usage (choropleth, bubble, effect, flow, heatmap)
 - Use `mixedNote` in `bitools://chart-config` for mixed chart configuration (combining bar/line/area with dual axes)
 - Skills documentation (`bitools://skills/data-analyst` and `bitools://skills/business-analyst`) includes when to use these chart types
-- Map charts support custom GeoJSON URLs for country/state maps (default: world map from CDN)
-- Coordinate-based maps need latitude/longitude columns (WGS84 decimal degrees)
+- Maps are bundled and work offline: Indonesia by its 38 provinces or 514 regencies and cities, and the world or a part of it by country
+- Bubble, effect, heatmap and flow maps take latitude/longitude (WGS84 decimal degrees) or region names (`placeBy`)
 - Mixed charts support unlimited series, each configurable: column, type, axis, colors, labels
 
 On the external `dbx-mcp` server the tools are named `dbx_bitools__<tool>`. They appear directly only when **Settings → MCP → Capabilities → Advanced settings → External plugin tool delivery** is set to **List directly (default)**. With **Lazy discovery**, only the meta tools `dbx_plugin_list`, `dbx_plugin_tools` and `dbx_plugin_call` are advertised.

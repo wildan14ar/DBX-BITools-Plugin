@@ -67,6 +67,7 @@ export function TextFields({ config, onChange }: { config: PanelConfig; onChange
       </Field>
       {style === "callout" && <Field label="Meaning"><Segmented value={config.tone ?? "info"} onChange={(tone) => onChange({ tone })} options={TONES} /></Field>}
       <ContentField value={config.content ?? ""} rich={!!style} onChange={(content) => onChange({ content })} />
+      <small className="text-hint">{"Write {column} to show a value from the first row of a query. The query field appears below once the text has one."}</small>
       {style === "section" && <small className="text-hint">The first line is the title. Lines below it become the description.</small>}
       {style
         ? <Field label="Size"><Segmented value={config.textSize ?? "medium"} onChange={(textSize) => onChange({ textSize })} options={SIZES} /></Field>

@@ -1,5 +1,5 @@
 import { dashboardFilters, filterKey, valueKeys } from "./filters";
-import { filterLabel, filterText } from "./filter-text";
+import { filterLabel, filterText, isPlainText } from "./filter-text";
 import { reachesChart } from "./sql";
 import { ALL_TABS, tabOf, tabPanels } from "./tabs";
 import type { Dashboard, Panel, PanelFilterDef } from "../types";
@@ -21,7 +21,7 @@ export function waitingPanels(dashboard: Dashboard, values: Record<string, strin
   if (!missing.length) return waiting;
   const has = (panel: Panel, key: string) => (panel.config.filters ?? []).some((filter) => filterKey(filter) === key);
   for (const panel of dashboard.panels) {
-    if (panel.chartType === "filter" || panel.chartType === "text") continue;
+    if (panel.chartType === "filter" || isPlainText(panel)) continue;
     const names = missing.filter((filter) => {
       const key = filterKey(filter);
       const tabs = dashboard.panels.filter((item) => item.chartType === "filter" && has(item, key)).map((item) => tabOf(dashboard, item));

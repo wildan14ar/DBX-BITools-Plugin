@@ -64,9 +64,9 @@ Do not present a number that fails a check. Fix it, or show it with the problem 
 | Project timeline | gantt |
 | Size comparison without axes | packedbubble |
 | Quick trend at a glance | sparkline |
-| Geographic distribution (regions) | map (choropleth, bundled: world or indonesia) |
-| Geographic distribution (coordinates) | map (bubble, effect, heatmap — needs lat/lon columns) |
-| Geographic flow between locations | map (flow — needs from/to lat/lon columns) |
+| Geographic distribution (regions) | map (choropleth, by province or country) |
+| Geographic distribution (coordinates) | map (bubble, effect, heatmap — lat/lon columns, or region names with placeBy) |
+| Geographic flow between locations | map (flow — from/to lat/lon columns, or region names with placeBy) |
 | Frequent terms or tags | wordcloud |
 | Compare metrics with different scales | mixed (dual Y-axis) |
 | Compare multiple metrics (3-5) | mixed (bar/line/area combination) |

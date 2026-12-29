@@ -1,9 +1,10 @@
 import { dependentFilters, filterKey, formatList, isIsoDate, parseList, resultColumnName, valueKeys } from "./filters";
 import { toNumber } from "./format";
+import { mapColumns } from "./map-option";
 import type { ChartType, PanelConfig, PanelFilterDef } from "../types";
 
 /** Charts whose marks each stand for one category in `xColumn`. */
-const CLICKABLE: ChartType[] = ["bar", "line", "area", "pie", "combo", "funnel", "treemap", "waterfall", "sunburst", "radar", "packedbubble"];
+const CLICKABLE: ChartType[] = ["bar", "line", "area", "pie", "combo", "funnel", "treemap", "waterfall", "sunburst", "radar", "packedbubble", "map", "mixed"];
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -16,10 +17,13 @@ function filterForColumn(filters: PanelFilterDef[], column = ""): PanelFilterDef
 
 /** The filter a click on a chart sets; by default the one named like its category column. */
 export function chartClickFilter(type: ChartType, config: PanelConfig, filters: PanelFilterDef[], columns: string[]): PanelFilterDef | null {
-  if (!CLICKABLE.includes(type) || config.clickFilter === "none") return null;
+  if (!CLICKABLE.includes(type) || (type === "map" && config.mapType === "flow") || config.clickFilter === "none") return null;
   if (config.clickFilter) return filters.find((filter) => filterKey(filter) === config.clickFilter) ?? null;
-  return filterForColumn(filters, columns[config.xColumn ?? 0]);
+  return filterForColumn(filters, columns[markColumn(type, config)]);
 }
+
+/** The column that names the marks of a chart. */
+export const markColumn = (type: ChartType, config: PanelConfig) => (type === "map" ? mapColumns(config).name : config.xColumn ?? 0);
 
 /** The filter a click on a table cell sets. */
 export function cellClickFilter(config: PanelConfig, filters: PanelFilterDef[], column?: string): PanelFilterDef | null {

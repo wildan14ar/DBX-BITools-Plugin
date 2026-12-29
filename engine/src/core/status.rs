@@ -58,10 +58,15 @@ pub fn report(params: &Value) -> Result<(), String> {
     write_atomic(&file(), &serde_json::to_string(&runs).map_err(|error| error.to_string())?)
 }
 
-/// Text has no query, and neither has a filter with only dates, numbers, text or fixed options.
+/// Whether a text has a `{column}` placeholder; the workbench fills those from the panel's query.
+pub fn has_placeholders(content: &str) -> bool {
+    content.split('{').skip(1).any(|rest| rest.find(['{', '}']).is_some_and(|end| end > 0 && rest[end..].starts_with('}')))
+}
+
+/// Text without placeholders has no query, and neither has a filter with only dates, numbers, text or fixed options.
 fn has_query(panel: &Value) -> bool {
     match text(panel, "chartType") {
-        "text" => false,
+        "text" => has_placeholders(panel.pointer("/config/content").and_then(Value::as_str).unwrap_or("")),
         "filter" => panel.pointer("/config/filters").and_then(Value::as_array).into_iter().flatten().any(|filter| {
             let listed = filter.get("options").and_then(Value::as_array).is_some_and(|options| !options.is_empty());
             !listed && !["date_range", "number_range", "text_contains"].contains(&text(filter, "type"))
@@ -125,6 +130,16 @@ mod tests {
         assert!(filter(json!({ "type": "enum", "options": [] })));
         assert!(!filter(json!({ "type": "enum", "options": ["a"] })));
         assert!(!filter(json!({ "type": "date_range" })));
+    }
+
+    #[test]
+    fn only_text_with_placeholders_has_a_query() {
+        let note = |content: &str| has_query(&json!({ "chartType": "text", "config": { "content": content } }));
+        assert!(note("Total {total} orang"));
+        assert!(note("a {{b} c"));
+        assert!(!note("Tanpa angka"));
+        assert!(!note("kosong {} dan { terbuka"));
+        assert!(!has_query(&json!({ "chartType": "text" })));
     }
 
     #[test]

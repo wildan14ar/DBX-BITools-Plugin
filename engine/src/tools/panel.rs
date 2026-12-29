@@ -1,5 +1,6 @@
 use serde_json::{json, Map, Value};
 
+use crate::core::status::has_placeholders;
 use crate::core::storage::{find_dashboard_mut, mutate_state, uid};
 use crate::core::util::{arg_i64, optional_str, required_str, tool_text, tool_value};
 use crate::tools::build::{dashboard_tabs, linked_config, tab_id};
@@ -44,7 +45,7 @@ pub fn default_config(chart_type: &str) -> Value {
         "gantt" => json!({ "categoryColumn": 0, "startColumn": 1, "endColumn": 2, "padding": 4, "titlePosition": "top" }),
         "packedbubble" => json!({ "xColumn": 0, "yColumn": 1, "sizeColumn": 2, "padding": 4, "titlePosition": "top" }),
         "sparkline" => json!({ "xColumn": 0, "yColumn": 1, "padding": 4, "titlePosition": "top" }),
-        "map" => json!({ "regionColumn": 0, "yColumn": 1, "mapType": "choropleth", "mapRegion": "indonesia", "mapRegionName": "name", "padding": 4, "titlePosition": "top" }),
+        "map" => json!({ "mapType": "choropleth", "mapRegion": "indonesia", "padding": 4, "titlePosition": "top" }),
         "mixed" => json!({
             "xColumn": 0,
             "mixedConfig": [
@@ -83,6 +84,13 @@ pub fn new_panel(chart_type: &str, title: &str, sql: Option<&str>, index: usize,
     })
 }
 
+pub const TEXT_NEEDS_SQL: &str = "sql is missing: the {column} placeholders in content are filled by the first row of a query.";
+
+/// Whether the content of a text panel has placeholders that a query must fill.
+pub fn fills_text(config: Option<&Map<String, Value>>) -> bool {
+    config.and_then(|config| config.get("content")).and_then(Value::as_str).is_some_and(has_placeholders)
+}
+
 pub fn add_panel(args: &Value) -> Value {
     let dashboard_id = match required_str(args, "dashboardId") { Ok(value) => value.to_string(), Err(e) => return tool_text(&e, true) };
     let chart_type = match required_str(args, "chartType") {
@@ -95,20 +103,22 @@ pub fn add_panel(args: &Value) -> Value {
     let patch = args.get("config").and_then(Value::as_object);
     let mut problems = patch.map(|patch| check_config(&chart_type, patch, None)).unwrap_or_default();
     match sql.as_deref() {
-        Some(sql) if chart_type != "text" => problems.extend(check_sql(sql).err()),
+        Some(sql) => problems.extend(check_sql(sql).err()),
         None if !["text", "filter"].contains(&chart_type.as_str()) => problems.push("sql is missing.".into()),
         _ => {}
     }
     if chart_type == "filter" && patch.and_then(|patch| patch.get("filters")).and_then(Value::as_array).is_none_or(Vec::is_empty) {
         problems.push("a filter panel needs config.filters.".into());
     }
+    let live_text = chart_type == "text" && fills_text(patch);
+    if live_text && sql.is_none() { problems.push(TEXT_NEEDS_SQL.into()); }
     if !problems.is_empty() { return tool_text(&format!("Nothing was saved. {}", problems.join(" ")), true); }
     let mut config = starting_config(&chart_type, patch);
     for (key, value) in patch.into_iter().flatten().filter(|(_, value)| !value.is_null()) { config.insert(key.clone(), value.clone()); }
     match mutate_state(|state| {
         let config = Value::Object(linked_config(state, &dashboard_id, &config)?);
         let target = bi_connection(state, args)?;
-        if target.is_none() && chart_type != "text" {
+        if target.is_none() && (chart_type != "text" || live_text) {
             return Err("Missing targetConnection: the name of a BITools connection. See bitools_get_settings, or create one with bitools_save_connection.".to_string());
         }
         let target = target.unwrap_or_default();
@@ -212,7 +222,7 @@ pub fn update_panel(args: &Value) -> Value {
         if !CHART_TYPES.contains(&chart_type.as_str()) { return Err(format!("Unsupported chart type: {chart_type}")); }
         let mut problems = args.get("config").and_then(Value::as_object).map(|given| check_config(&chart_type, given, panel.get("config"))).unwrap_or_default();
         if let Some(sql) = optional_str(args, "sql") {
-            if chart_type != "text" && panel["sql"] != json!(sql) { problems.extend(check_sql(sql).err()); }
+            if panel["sql"] != json!(sql) { problems.extend(check_sql(sql).err()); }
             panel["sql"] = json!(sql);
         }
         if !problems.is_empty() { return Err(format!("Nothing was saved. {}", problems.join(" "))); }

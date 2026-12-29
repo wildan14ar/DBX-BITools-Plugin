@@ -18,6 +18,12 @@ BITools depends on the following open-source packages. Licenses below were read 
 | dbx-plugin-sdk | 0.1.0 | Apache-2.0 |
 | @dbx-app/plugin-cli (build tool) | 0.1.11 | Apache-2.0 |
 
+## Map data
+
+- **World:** [Natural Earth](https://www.naturalearthdata.com/) 1:50m countries, public domain. Simplified, without Antarctica.
+- **Indonesia, regencies and cities:** 514 districts from [dmxsan/indonesia-admin-boundaries](https://github.com/dmxsan/indonesia-admin-boundaries) v2026.06, © Badan Informasi Geospasial (BIG). Simplified. BIG asks for attribution and does not allow paid resale of the raw data. *"Data batas yang berstatus indikatif tidak dapat dijadikan referensi hukum."*
+- **Indonesia:** 38 provinces from [ardian28/GeoJson-Indonesia-38-Provinsi](https://github.com/ardian28/GeoJson-Indonesia-38-Provinsi) (MIT), based on data of Badan Informasi Geospasial (BIG). Simplified. The boundaries are indicative and are no legal reference.
+
 The full Apache License 2.0 text used by this project is in [LICENSE](LICENSE).
 
 ## MIT license text

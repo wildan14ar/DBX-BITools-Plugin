@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
 import { applyTemplate, templateColumns } from "../src/lib/template";
+import { createPanel } from "../src/dashboard";
+import { needsQuery } from "../src/lib/filter-text";
+import { waitingPanels } from "../src/lib/required";
+import type { Dashboard } from "../src/types";
 
 const result = {
   columns: [{ name: "kota" }, { name: "Jumlah" }, { name: "PERIODE" }],
@@ -40,4 +44,16 @@ test("templateColumns lists non-empty column names", () => {
 test("handles empty values", () => {
   const empty = { columns: [{ name: "a" }], rows: [[null]] };
   expect(applyTemplate("x{a}y", empty)).toBe("xy");
+});
+
+test("text with placeholders queries, waits for required filters and keeps its connection", () => {
+  const live = createPanel("text", { id: "live", config: { content: "Total {total}" }, sql: "SELECT count(*) AS total FROM t WHERE {{?dept:d.dept}}" });
+  const plain = createPanel("text", { id: "plain", config: { content: "Tanpa angka" } });
+  expect(needsQuery(live)).toBe(true);
+  expect(needsQuery(live)).toBe(true); // the pattern keeps no position between calls
+  expect(needsQuery(plain)).toBe(false);
+  const bar = createPanel("filter", { id: "f", config: { filters: [{ key: "dept", column: "d.dept", type: "enum", required: true }] } });
+  const dashboard = { id: "d", title: "D", folderId: "", order: 0, panels: [bar, live, plain] } as Dashboard;
+  expect(Object.keys(waitingPanels(dashboard, {}))).toEqual(["live"]);
+  expect(waitingPanels(dashboard, { dept: "IT" })).toEqual({});
 });

@@ -1,6 +1,6 @@
 import * as echarts from 'echarts';
-import type { PanelConfig } from '../types';
-import type { QueryResult } from '../types';
+import type { PanelConfig } from '../../types';
+import type { QueryResult } from '../../types';
 
 export function buildMixedOption(
   result: QueryResult,

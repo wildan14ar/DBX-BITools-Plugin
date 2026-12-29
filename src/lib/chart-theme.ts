@@ -66,6 +66,7 @@ export function chartTheme(): Record<string, unknown> {
     funnel: { label: { color: text, textBorderWidth: 0 } },
     legend: { textStyle: { color: text }, pageIconColor: text, pageIconInactiveColor: border, pageIconSize: 9, pageTextStyle: { color: muted, fontSize: 9 } },
     visualMap: { textStyle: { color: muted } },
+    radar: { axisName: { color: muted }, axisLine: { lineStyle: { color: border } }, splitLine: { lineStyle: { color: border } }, splitArea: { show: false } },
     gauge: { axisLabel: { color: muted }, detail: { color: text } },
     tooltip: { backgroundColor: css(card), borderColor: border, textStyle: { color: text } },
   };

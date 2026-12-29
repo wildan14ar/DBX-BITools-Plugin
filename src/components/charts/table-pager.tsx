@@ -14,8 +14,6 @@ interface TablePagerProps {
 const PAGE_SIZES = [10, 15, 20, 25, 50, 100, 200];
 
 export default function TablePager({ page, pageCount, start, end, total, pageSize, onPageSizeChange, onChange }: TablePagerProps) {
-  if (!total) return null;
-
   const sizeOptions = useMemo(() => {
     const sizes = [...new Set([...PAGE_SIZES, pageSize])].sort((a, b) => a - b);
     const seen = new Set<string>();
@@ -39,14 +37,21 @@ export default function TablePager({ page, pageCount, start, end, total, pageSiz
   useEffect(() => {
     if (!open) return;
     const handler = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const escape = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("mousedown", handler);
+      document.removeEventListener("keydown", escape);
+    };
   }, [open]);
 
   const handleSelect = (size: number) => {
     setOpen(false);
     onPageSizeChange?.(size);
   };
+
+  if (!total) return null;
 
   return (
     <div className="bi-pager">
@@ -56,17 +61,23 @@ export default function TablePager({ page, pageCount, start, end, total, pageSiz
             <button
               type="button"
               className="bi-pager-dropdown-btn"
+              aria-haspopup="listbox"
+              aria-expanded={open}
               onClick={() => setOpen((v) => !v)}
               title="Rows per page"
             >
               {rangeLabel} ▾
             </button>
             {open && (
-              <ul className="bi-pager-dropdown-menu">
+              <ul className="bi-pager-dropdown-menu" role="listbox" aria-label="Rows per page">
                 {sizeOptions.map((opt) => (
                   <li
                     key={opt.size}
-                    className={opt.size === pageSize ? "bi-pager-dropdown-item active" : "bi-pager-dropdown-item"}
+                    role="option"
+                    tabIndex={0}
+                    aria-selected={Math.min(opt.size, total) === currentCap}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleSelect(opt.size); } }}
+                    className={Math.min(opt.size, total) === currentCap ? "bi-pager-dropdown-item active" : "bi-pager-dropdown-item"}
                     onMouseDown={(e) => { e.preventDefault(); handleSelect(opt.size); }}
                   >
                     {opt.label}

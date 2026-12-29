@@ -59,18 +59,19 @@ Implemented 5 different map visualization types for BITools, all using ECharts w
 
 ## Configuration
 
-### Map Source URL
-Default: `https://cdn.jsdelivr.net/npm/echarts/map/json/world.json`
+### Map region
+`mapRegion`: `indonesia` (38 provinces), `indonesia-districts` (514 regencies and cities; `mapProvince` shows those of one province), `world`, `asean`, `asia`, `middle-east`, `africa`, `europe`, `north-america`, `south-america` or `oceania`. All are bundled and work offline.
 
-Alternative sources:
-- Indonesia: `https://cdn.jsdelivr.net/npm/echarts/map/json/province/world.json` (need to verify)
-- US States: `https://cdn.jsdelivr.net/npm/echarts/map/json/usa.json`
-- China: `https://cdn.jsdelivr.net/npm/echarts/map/json/china.json`
+Region names ignore case, accents and punctuation, and common short forms and codes work (Jabar, DIY, 32, USA). Names that are not on the map are listed on the panel.
 
-### Region Property Name
-- Default: `name`
-- Must match the property name in the GeoJSON file
-- For some maps it might be `NAME`, `admin`, etc.
+### Without coordinates
+`placeBy: "region"` puts bubbles, ripples, heat and arrows in the middle of the regions that the data names.
+
+### Zoom
+`mapZoom` (start), `minZoom`, `maxZoom`, `mapCenter` ([longitude, latitude]), `mapRoam` (`both`, `zoom`, `move`, `none`) and `mapControls` (buttons). Ctrl + scroll zooms; plain scrolling moves the dashboard. The view survives a refresh.
+
+### Colors
+`mapScale: "steps"` makes up to 5 classes with about as many values each. `legend: false` hides the scale.
 
 ## Implementation Details
 
@@ -97,7 +98,7 @@ All tests pass (167 tests).
 Build successful, no errors.
 
 ## Notes
-- All map types use the same GeoJSON source
+- All map types use the bundled maps
 - Effect Scatter and Bubble Map use similar columns but different visual representation
 - Flow Map requires 7 columns (can be complex to configure)
 - Heatmap has additional pointSize and blurSize controls

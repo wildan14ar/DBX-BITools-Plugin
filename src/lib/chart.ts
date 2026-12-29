@@ -3,6 +3,7 @@ import type { ChartColors } from "./chart-colors";
 import { showsLabels, showsLegend, supportsConfig } from "./chart-config";
 import { formatNumber, hasFormat } from "./format";
 import { naturalOrder, readsDown } from "./natural-order";
+import { mapOption } from "./map-option";
 import { topItems } from "./top-items";
 import type { Aggregation, ChartType, NumberFormat, PanelConfig, QueryResult } from "../types";
 
@@ -476,7 +477,29 @@ function sunburstOption(config: PanelConfig, rows: unknown[][], colors: ChartCol
   };
 }
 
-function radarOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
+function radarOption(config: PanelConfig, rows: unknown[][], columns: string[], colors: ChartColors) {
+  if (config.radarColumns?.length) {
+    // One axis per column, each with its own scale, and one shape per row.
+    const axes = config.radarColumns;
+    const shapes = rows.slice(0, config.limit || 6);
+    return {
+      ...BASE,
+      color: palette(config, colors),
+      tooltip: { trigger: "item" },
+      legend: legend(shapes.length > 1),
+      radar: {
+        indicator: axes.map((column) => ({ name: columns[column] ?? `Column ${column + 1}`, max: config.max ?? (Math.max(...shapes.map((row) => num(row[column])), 0) || 1) })),
+        radius: "60%",
+      },
+      series: [{
+        type: "radar",
+        data: shapes.map((row) => ({ name: text(row[config.xColumn ?? 0]), value: axes.map((column) => num(row[column])) })),
+        label: labels(config, undefined, config.showLabels ?? false),
+        areaStyle: { opacity: config.areaOpacity ?? 0.2 },
+        ...animation,
+      }],
+    };
+  }
   const xIdx = config.xColumn ?? 0;
   const yIdx = config.yColumn ?? 1;
   const aggRows = aggregateRows(rows, xIdx, yIdx, config.yAgg ?? "sum");
@@ -775,156 +798,54 @@ function sparklineOption(config: PanelConfig, rows: unknown[][], colors: ChartCo
   };
 }
 
-function mapOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
-  const regionIdx = config.regionColumn ?? 0;
-  const valIdx = config.yColumn ?? 1;
-  const latIdx = config.latitudeColumn != null && config.latitudeColumn >= 0 ? config.latitudeColumn : undefined;
-  const lonIdx = config.longitudeColumn != null && config.longitudeColumn >= 0 ? config.longitudeColumn : undefined;
-  const sizeIdx = config.sizeColumn != null && config.sizeColumn >= 0 ? config.sizeColumn : undefined;
-  const values = rows.map((row) => num(row[valIdx]));
-  const min = config.min ?? Math.min(...values);
-  const max = config.max ?? Math.max(...values);
-  if (latIdx != null && lonIdx != null) {
-    const data = rows.map((row) => [num(row[lonIdx]), num(row[latIdx]), num(row[valIdx]), text(row[regionIdx])]);
+function mixedOption(config: PanelConfig, allRows: unknown[][], columns: string[], colors: ChartColors) {
+  const items = config.mixedConfig ?? [];
+  const xIdx = config.xColumn ?? 0;
+  const { rows } = topItems(config, "mixed", allRows, xIdx, items[0]?.column ?? 1);
+  const shown = palette(config, colors);
+  const hasLegend = config.legend ?? true;
+  const right = items.some((item) => item.axis === "secondary");
+  const axis = { type: "value", axisLabel: { fontSize: 9 } };
+  const series = items.map((item, index) => {
+    const isBar = item.type === "bar";
+    const color = item.color || shown[index % shown.length];
+    // Older panels hold the width without its percent sign.
+    const width = item.barWidth && /^[\d.]+$/.test(item.barWidth) ? `${item.barWidth}%` : item.barWidth;
     return {
-      ...BASE,
-      tooltip: { trigger: "item", formatter: (p: { value: unknown[] }) => `${p.value[3]}: ${p.value[2]}` },
-      grid: { left: 30, right: 10, top: 6, bottom: 30 },
-      xAxis: axisTitle({ type: "value", axisLabel: { fontSize: 9 } }, config.axisTitleX),
-      yAxis: axisTitle({ type: "value", axisLabel: { fontSize: 9 } }, config.axisTitleY),
-      visualMap: {
-        min, max, calculable: true, orient: "horizontal", left: "center", bottom: 0,
-        itemWidth: 10, itemHeight: 120, textStyle: { fontSize: 8 },
-        inRange: { color: config.colorRange?.length ? config.colorRange : colors.ramp },
-      },
-      series: [{
-        type: "scatter",
-        data,
-        symbolSize: sizeIdx != null ? (v: number[]) => Math.max(6, Math.min(30, num(v[sizeIdx]) / 2)) : 12,
-        encode: { tooltip: [0, 1, 2] },
-      }],
-    };
-  }
-  const sorted = [...rows].sort((a, b) => num(b[valIdx]) - num(a[valIdx]));
-  return {
-    ...BASE,
-    tooltip: { trigger: "axis" },
-    grid: { left: 80, right: 10, top: 6, bottom: 6 },
-    xAxis: axisTitle({ type: "value", axisLabel: { fontSize: 9 } }, config.axisTitleX),
-    yAxis: { type: "category", data: sorted.map((row) => text(row[regionIdx])), inverse: true, axisLabel: { fontSize: 9 } },
-    visualMap: {
-      min, max, calculable: true, orient: "horizontal", left: "center", bottom: 0,
-      itemWidth: 10, itemHeight: 120, textStyle: { fontSize: 8 },
-      inRange: { color: config.colorRange?.length ? config.colorRange : colors.ramp },
-    },
-    series: [{
-      type: "bar",
-      data: sorted.map((row) => num(row[valIdx])),
-      itemStyle: { borderRadius: [0, 4, 4, 0] },
-      label: labels(config),
+      name: columns[item.column] ?? `Series ${index + 1}`,
+      type: isBar ? "bar" : "line",
+      yAxisIndex: item.axis === "secondary" ? 1 : 0,
+      // A missing value is a gap, not zero.
+      data: rows.map((row) => { const value = parseFloat(text(row[item.column])); return Number.isNaN(value) ? null : value; }),
       ...animation,
-    }],
-  };
-}
-
-function mixedOption(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
-  const mixedConfig = config.mixedConfig || [];
-  const xColumn = config.xColumn ?? 0;
-
-  // Extract x-axis data
-  const xData = rows.map(row => String(row[xColumn] ?? ''));
-
-  // Build series array
-  const series: any[] = [];
-  const yAxisConfigs: any[] = [];
-
-  mixedConfig.forEach((seriesConfig, index) => {
-    const column = seriesConfig.column;
-    const type = seriesConfig.type;
-    const axis = seriesConfig.axis || 'primary';
-    const color = seriesConfig.color;
-
-    // Extract data for this series
-    const data = rows.map(row => {
-      const value = row[column];
-      return typeof value === 'number' ? value : parseFloat(String(value)) || 0;
-    });
-
-    const seriesItem: any = {
-      name: `Series ${index + 1}`,
-      type: type === 'area' ? 'line' : type,
-      data: data,
-      smooth: seriesConfig.smooth ?? false,
-      showSymbol: seriesConfig.showSymbols ?? true,
-      symbolSize: seriesConfig.symbolSize ?? 6,
-      itemStyle: color ? { color } : { color: palette(config, colors)[index % palette(config, colors).length] },
-      label: {
-        show: seriesConfig.showLabels ?? false,
-        position: 'top',
-      },
-      areaStyle: type === 'area' ? { opacity: seriesConfig.opacity ?? 0.3 } : undefined,
-      lineStyle: type === 'line' || type === 'area' ? { width: 2 } : undefined,
-      barWidth: seriesConfig.barWidth ?? '60%',
+      itemStyle: { color, ...(isBar ? { borderRadius: [4, 4, 0, 0], opacity: item.opacity ?? config.opacity ?? 1 } : {}) },
+      label: { ...labels(config, undefined, item.showLabels ?? config.showLabels ?? false), position: "top" },
+      ...(isBar ? { barWidth: width || undefined, barMaxWidth: 60 } : {
+        smooth: item.smooth ?? false,
+        showSymbol: item.showSymbols ?? true,
+        symbolSize: item.symbolSize ?? 6,
+        lineStyle: { width: 2 },
+        areaStyle: item.type === "area" ? { opacity: item.opacity ?? 0.3 } : undefined,
+      }),
     };
-
-    // Assign to yAxisIndex
-    if (axis === 'secondary') {
-      seriesItem.yAxisIndex = 1;
-      // Ensure we have a secondary y-axis config
-      if (yAxisConfigs.length < 2) {
-        yAxisConfigs[1] = {
-          type: 'value',
-          position: 'right',
-          axisLine: { show: true },
-          axisLabel: { show: true },
-        };
-      }
-    } else {
-      seriesItem.yAxisIndex = 0;
-    }
-
-    series.push(seriesItem);
   });
-
-  // Build y-axis configs
-  if (yAxisConfigs.length === 0) {
-    yAxisConfigs.push({
-      type: 'value',
-      axisLine: { show: true },
-      axisLabel: { show: true },
-    });
-  }
-
   return {
     ...BASE,
-    tooltip: {
-      trigger: 'axis',
-      axisPointer: { type: 'shadow' },
-    },
-    legend: {
-      show: true,
-      top: 0,
-    },
-    grid: {
-      left: '3%',
-      right: '4%',
-      bottom: '3%',
-      top: '15%',
-      containLabel: true,
-    },
-    xAxis: {
-      type: 'category',
-      data: xData,
-      axisLine: { show: true },
-      axisLabel: { show: true },
-    },
-    yAxis: yAxisConfigs,
-    series: series,
+    tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
+    legend: legend(hasLegend),
+    grid: { left: 8, right: 8, bottom: 4, top: plotTop(hasLegend), containLabel: true },
+    xAxis: axisTitle({ type: "category", data: rows.map((row) => text(row[xIdx])), axisLabel: { fontSize: 9 } }, config.axisTitleX),
+    // The left axis is always there: series refer to the axes by number.
+    yAxis: [axisTitle(axis, config.axisTitleY), ...(right ? [{ ...axis, position: "right", splitLine: { show: false } }] : [])],
+    series,
   };
 }
 
 type Axis = Record<string, unknown> & { type?: string; axisLabel?: object };
 type Series = Record<string, unknown> & { label?: { formatter?: unknown }; tooltip?: object };
+
+/** The classes of a stepped scale come with their two ends. */
+const scaleFormatter = (write: (value: unknown) => string) => (from: number, to?: number) => (to === undefined ? write(from) : `${write(from)} – ${write(to)}`);
 
 /** Applies the number format to value axes, labels and tooltips. */
 function formatted(option: Record<string, unknown>, config: PanelConfig, chartType: ChartType): Record<string, unknown> {
@@ -947,7 +868,7 @@ function formatted(option: Record<string, unknown>, config: PanelConfig, chartTy
   const next: Record<string, unknown> = { ...option };
   if (option.yAxis) next.yAxis = onAxis(option.yAxis);
   if (option.xAxis && chartType !== "scatter") next.xAxis = onAxis(option.xAxis);
-  if (option.visualMap) next.visualMap = { ...option.visualMap, formatter: writer({ ...config.format, compact: true }) };
+  if (option.visualMap) next.visualMap = { ...option.visualMap, formatter: scaleFormatter(writer({ ...config.format, compact: true })) };
   if (chartType !== "combo") next.tooltip = { ...(option.tooltip as object), valueFormatter: writer(config.format) };
   next.series = (option.series as Series[]).map((series, index) => {
     const write = writer(formatOf(index));
@@ -1006,7 +927,7 @@ function chartOption(
     case "progress":
       return progressOption(config, rows, colors);
     case "sunburst": return sunburstOption(config, rows, colors);
-    case "radar": return radarOption(config, rows, colors);
+    case "radar": return radarOption(config, rows, resultColumns(result), colors);
     case "boxplot": return boxplotOption(config, rows, colors);
     case "bullet": return bulletOption(config, rows, colors);
     case "sankey": return sankeyOption(config, rows, colors);
@@ -1015,8 +936,8 @@ function chartOption(
     case "gantt": return ganttOption(config, rows, colors);
     case "packedbubble": return packedbubbleOption(config, rows, colors);
     case "sparkline": return sparklineOption(config, rows, colors);
-    case "map": return mapOption(config, rows, colors);
-    case "mixed": return mixedOption(config, rows, colors);
+    case "map": return mapOption(config, rows, resultColumns(result), colors);
+    case "mixed": return mixedOption(config, rows, resultColumns(result), colors);
     case "pie": {
       const mode = config.pieMode || "donut";
       const thickness = Number(config.donutThickness) || 45;

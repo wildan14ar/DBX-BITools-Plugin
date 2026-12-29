@@ -29,7 +29,7 @@
     "gantt": ["palette", "showLabels", "axisTitleX", "axisTitleY", "categoryColumn", "startColumn", "endColumn", "format"],
     "packedbubble": ["palette", "colors", "showLabels", "xColumn", "yColumn", "sizeColumn", "colorColumn", "colorScale", "symbolSizeRange", "format"],
     "sparkline": ["palette", "colors", "xColumn", "yColumn", "smooth", "areaOpacity", "format"],
-    "map": ["palette", "colorRange", "regionColumn", "yColumn", "latitudeColumn", "longitudeColumn", "sizeColumn", "mapType", "mapRegion", "mapRegionName", "showLabels", "fromLatColumn", "fromLonColumn", "toLatColumn", "toLonColumn", "pointSize", "blurSize", "min", "max", "format"],
+    "map": ["palette", "colorRange", "regionColumn", "yColumn", "latitudeColumn", "longitudeColumn", "sizeColumn", "mapType", "mapRegion", "mapProvince", "placeBy", "mapZoom", "minZoom", "maxZoom", "mapCenter", "mapRoam", "mapControls", "mapScale", "symbolSizeRange", "legend", "clickFilter", "drill", "showLabels", "fromLatColumn", "fromLonColumn", "toLatColumn", "toLonColumn", "toNameColumn", "pointSize", "blurSize", "min", "max", "format"],
     "mixed": ["palette", "colors", "legend", "showLabels", "sort", "limit", "axisTitleX", "axisTitleY", "opacity", "xColumn", "mixedConfig", "format", "clickFilter", "drill"],
     "filter": []
   }

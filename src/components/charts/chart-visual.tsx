@@ -1,7 +1,8 @@
 import { useMemo } from "react";
 import { buildChartOption, resultColumns, resultRows } from "../../lib/chart";
-import { chartClickFilter, clickValues } from "../../lib/click-filter";
+import { chartClickFilter, clickValues, markColumn } from "../../lib/click-filter";
 import { useChartColors } from "../../lib/chart-theme";
+import { rowOfMark } from "../../lib/map-option";
 import type { Panel, PanelFilterDef, QueryResult } from "../../types";
 import EChart from "./echart";
 import EmptyState from "./empty-state";
@@ -38,7 +39,7 @@ export default function ChartVisual({
 } & Omit<ClickFilterProps, "filterValues">) {
   const colors = useChartColors();
   const option = useMemo(
-    () => panel.chartType !== "map" && CHART_TYPES_WITH_DATA.includes(panel.chartType)
+    () => CHART_TYPES_WITH_DATA.includes(panel.chartType)
       ? buildChartOption(panel.config, panel.chartType, result, colors)
       : null,
     [panel.config, panel.chartType, result, colors]
@@ -47,12 +48,15 @@ export default function ChartVisual({
   const clickFilter = onFilter ? chartClickFilter(panel.chartType, panel.config, filters, resultColumns(result)) : null;
   function selectCategory(name: string) {
     // Skip marks that are not data, such as the total of a waterfall.
-    const row = resultRows(result).find((item) => String(item[panel.config.xColumn ?? 0] ?? "") === name);
+    const rows = resultRows(result);
+    const row = panel.chartType === "map"
+      ? rowOfMark(panel.config, rows, name)
+      : rows.find((item) => String(item[panel.config.xColumn ?? 0] ?? "") === name);
     if (onDrill) {
       if (row) onDrill(row);
       return;
     }
-    const next = row && clickFilter && clickValues(clickFilter, filters, name, filterValues);
+    const next = row && clickFilter && clickValues(clickFilter, filters, row[markColumn(panel.chartType, panel.config)], filterValues);
     if (next) onFilter?.(next);
   }
 
@@ -60,7 +64,7 @@ export default function ChartVisual({
     case "text": return <TextChart config={panel.config} result={result} />;
     case "kpi": return <KpiChart config={panel.config} result={result} onDrill={onDrill && (() => onDrill())} />;
     case "table": return <TableChart config={panel.config} result={result} filters={filters} filterValues={filterValues} onFilter={onFilter} onDrill={onDrill} />;
-    case "map": return <MapChart config={panel.config} result={result} />;
+    case "map": return option ? <MapChart config={panel.config} option={option} result={result} onSelect={(clickFilter || onDrill) && panel.config.mapType !== "flow" ? selectCategory : undefined} /> : <EmptyState />;
     case "filter":
       return (
         <div className="filter-preview">

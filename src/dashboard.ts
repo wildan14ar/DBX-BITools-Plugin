@@ -160,7 +160,8 @@ export function defaultConfig(chartType: ChartType): PanelConfig {
     case "sparkline":
       return { xColumn: 0, yColumn: 1, padding: 4, titlePosition: "top" };
     case "map":
-      return { regionColumn: 0, yColumn: 1, mapType: "choropleth", mapRegion: "indonesia", mapRegionName: "name", padding: 4, titlePosition: "top" };
+      // Which columns are used by default depends on the map type.
+      return { mapType: "choropleth", mapRegion: "indonesia", padding: 4, titlePosition: "top" };
     case "mixed":
       return {
         xColumn: 0,

@@ -6,6 +6,7 @@ import {
   BarChart as EBar,
   BoxplotChart,
   CustomChart,
+  EffectScatterChart,
   FunnelChart,
   GaugeChart,
   GraphChart,
@@ -33,19 +34,24 @@ import {
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 import "echarts-wordcloud";
+import { BUNDLED_MAPS } from "../../lib/bundled-maps";
+import { mapName } from "../../lib/map-option";
 
 echarts.use([
   EBar, ELine, EPie, ScatterChart, GaugeChart, FunnelChart, TreemapChart, HeatmapChart,
-  SunburstChart, RadarChart, BoxplotChart, SankeyChart, GraphChart, LinesChart, MapChart, CustomChart,
+  SunburstChart, RadarChart, BoxplotChart, SankeyChart, GraphChart, LinesChart, MapChart, CustomChart, EffectScatterChart,
   GridComponent, TitleComponent, TooltipComponent, LegendComponent, VisualMapComponent, MarkLineComponent,
   MarkPointComponent, CalendarComponent, GeoComponent,
   CanvasRenderer,
 ]);
+for (const [region, map] of Object.entries(BUNDLED_MAPS)) echarts.registerMap(mapName(region), map as unknown as Parameters<typeof echarts.registerMap>[1]);
 
-export default function EChart({ option, onSelect }: {
+export default function EChart({ option, onSelect, onReady }: {
   option: Record<string, unknown>;
   /** Called with the category of a clicked mark. */
   onSelect?: (name: string) => void;
+  /** Called once with the chart itself. */
+  onReady?: (chart: echarts.EChartsType) => void;
 }) {
   const select = useRef(onSelect);
   useLayoutEffect(() => { select.current = onSelect; });
@@ -56,6 +62,7 @@ export default function EChart({ option, onSelect }: {
     if (!element.current) return;
     chart.current = echarts.init(element.current, chartTheme());
     chart.current.on("click", (event) => { if (event.name) select.current?.(event.name); });
+    onReady?.(chart.current);
     const host = element.current;
     chart.current.on("finished", () => { delete host.dataset.animating; });
     const stopThemeWatch = onThemeChange(() => chart.current?.setTheme(chartTheme()));
@@ -80,8 +87,12 @@ export default function EChart({ option, onSelect }: {
 
   useEffect(() => {
     if (!chart.current || !element.current) return;
-    element.current.dataset.animating = "";
+    const host = element.current;
+    host.dataset.animating = "";
+    // Ripples and moving arrows never finish, but an export need not wait for them.
+    const timer = window.setTimeout(() => { delete host.dataset.animating; }, 1500);
     chart.current.setOption(option as Parameters<echarts.EChartsType["setOption"]>[0], true);
+    return () => window.clearTimeout(timer);
   }, [option]);
 
   return <div className={`bi-echart${onSelect ? " clickable" : ""}`} ref={element} />;

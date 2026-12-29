@@ -1,3 +1,4 @@
+import { hasPlaceholders } from "./template";
 import { presetLabel, presetOf, presetRange, resolveDates } from "./dates";
 import { defaultValues, filterKey, isIsoDate, parseList, valueKeys } from "./filters";
 import type { Panel, PanelFilterDef } from "../types";
@@ -63,9 +64,17 @@ export function toDefault(filter: PanelFilterDef, values: Record<string, string>
 /** Whether a filter lists values that its own query has to provide. */
 export const listsFromQuery = (filter: PanelFilterDef) => filter.type.endsWith("enum") && !filter.options?.length;
 
-/** A filter panel with only dates, numbers, text or fixed options has nothing to query. */
-export const needsQuery = (panel: Panel) =>
-  panel.chartType !== "text" && (panel.chartType !== "filter" || (panel.config.filters ?? []).some(listsFromQuery));
+/**
+ * Text without `{column}` placeholders has nothing to query, and neither has a
+ * filter panel with only dates, numbers, text or fixed options.
+ */
+export function needsQuery(panel: Panel): boolean {
+  if (panel.chartType === "text") return hasPlaceholders(panel.config.content);
+  return panel.chartType !== "filter" || (panel.config.filters ?? []).some(listsFromQuery);
+}
+
+/** Text that only shows what was typed: it has no connection and waits for no filter. */
+export const isPlainText = (panel: Panel) => panel.chartType === "text" && !needsQuery(panel);
 
 /** Filter panels in the order of the bar. */
 export const inBarOrder = (panels: Panel[]) =>

@@ -59,6 +59,13 @@ fn is_color_rule(rule: &Value) -> bool {
         && (is_column(&rule["compareColumn"]) || rule["value"].is_number() || rule["value"].is_string())
 }
 
+/// One series of a mixed chart; without an axis it uses the primary one.
+fn is_series(series: &Value) -> bool {
+    is_column(&series["column"])
+        && ["bar", "line", "area"].iter().any(|kind| series["type"] == *kind)
+        && (series["axis"].is_null() || ["primary", "secondary"].iter().any(|axis| series["axis"] == *axis))
+}
+
 /// What a value of this option must be, when it is not.
 fn fault(value: &Value, option: &Value) -> Option<String> {
     let all = |test: fn(&Value) -> bool| value.as_array().is_some_and(|items| items.iter().all(test));
@@ -86,6 +93,8 @@ fn fault(value: &Value, option: &Value) -> Option<String> {
         "columnFormats" => (value.as_object().is_some_and(|formats| formats.iter().all(|(column, format)| column.parse::<u32>().is_ok() && is_format(format))),
             "{ '<column number>': format }, with format as in numberNote".to_string()),
         "colorRules" => (all(is_color_rule), "a list of { column, op: <|<=|>|>=|=|!=, value or compareColumn, color: good|warning|critical }, with column numbers".to_string()),
+        "series" => (value.as_array().is_some_and(|items| !items.is_empty() && items.iter().all(is_series)),
+            "a list of { column: number, type: bar|line|area, axis: primary|secondary }; see mixedNote".to_string()),
         "drill" => (value.is_object(), "an object; see drillNote".to_string()),
         _ => (true, String::new()),
     };
@@ -200,6 +209,9 @@ mod tests {
     #[test]
     fn wrong_values_are_named_with_what_is_allowed() {
         for (kind, config, part) in [
+            ("map", json!({ "mapType": "globe" }), "one of choropleth, bubble, effect, flow, heatmap"),
+            ("map", json!({ "mapRegion": "japan" }), "one of indonesia, indonesia-districts, world"),
+            ("mixed", json!({ "mixedConfig": [{ "column": "sales", "type": "bar" }] }), "a list of { column: number"),
             ("bar", json!({ "colour": "red" }), "config.colour does not exist for bar"),
             ("bar", json!({ "xColumn": "month" }), "zero-based column number, not a name"),
             ("bar", json!({ "sort": "down" }), "one of none, asc, desc"),

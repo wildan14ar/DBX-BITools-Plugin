@@ -25,6 +25,8 @@ import { useChartColors } from "../lib/chart-theme";
 import { configForType, DEFAULT_MAX_ROWS, hasOwnColors, MAX_ROWS, showsLabels, showsLegend, supportsConfig, withPalette } from "../lib/chart-config";
 import { resultRows } from "../lib/chart";
 import { needsQuery } from "../lib/filter-text";
+import { MAP_REGIONS, mapRegionOf, PROVINCES } from "../lib/bundled-maps";
+import { mapColumns, placedByRegion } from "../lib/map-option";
 import { defaultLimit, limitChoices } from "../lib/top-items";
 import { dashboardFilters, filterKey } from "../lib/filters";
 import { TextFields } from "./editor/text-fields";
@@ -805,48 +807,46 @@ function ConfigFields({
             />
           </Field>
           
-          {(config.mapType ?? "choropleth") === "choropleth" && (
-            <>
-              <ColumnSelect columns={columns} value={config.regionColumn ?? 0} onChange={(value) => patchConfig({ regionColumn: value })} label="Region" />
-              <ColumnSelect columns={columns} value={config.yColumn ?? 1} onChange={(value) => patchConfig({ yColumn: value })} label="Value" />
-              <Field label="Region property name">
-                <input
-                  type="text"
-                  value={config.mapRegionName ?? "name"}
-                  onChange={(e: ChangeEvent<HTMLInputElement>) => patchConfig({ mapRegionName: e.currentTarget.value })}
-                  placeholder="name"
-                />
-                <p className="bi-hint">Property in GeoJSON that matches your region column values.</p>
-              </Field>
-            </>
+          {(config.mapType ?? "choropleth") !== "choropleth" && (
+            <Field label="Place by">
+              <Segmented value={config.placeBy ?? "coordinates"} onChange={(placeBy) => patchConfig({ placeBy })} options={[{ value: "coordinates", label: "Coordinates" }, { value: "region", label: "Region name" }]} />
+            </Field>
           )}
-          
-          {(config.mapType === "bubble" || config.mapType === "effect") && (
+          {!placedByRegion(config) && config.mapType !== "flow" && (
             <>
               <ColumnSelect columns={columns} value={config.latitudeColumn ?? 0} onChange={(value) => patchConfig({ latitudeColumn: value })} label="Latitude" />
               <ColumnSelect columns={columns} value={config.longitudeColumn ?? 1} onChange={(value) => patchConfig({ longitudeColumn: value })} label="Longitude" />
-              <ColumnSelect columns={columns} value={config.sizeColumn ?? 2} onChange={(value) => patchConfig({ sizeColumn: value })} label="Size" />
-              <ColumnSelect columns={columns} value={config.regionColumn ?? 3} onChange={(value) => patchConfig({ regionColumn: value })} label="Name" />
             </>
           )}
-          
-          {config.mapType === "flow" && (
+          {!placedByRegion(config) && config.mapType === "flow" && (
             <>
-              <ColumnSelect columns={columns} value={config.fromLatColumn ?? 0} onChange={(value) => patchConfig({ fromLatColumn: value })} label="From Latitude" />
-              <ColumnSelect columns={columns} value={config.fromLonColumn ?? 1} onChange={(value) => patchConfig({ fromLonColumn: value })} label="From Longitude" />
-              <ColumnSelect columns={columns} value={config.toLatColumn ?? 2} onChange={(value) => patchConfig({ toLatColumn: value })} label="To Latitude" />
-              <ColumnSelect columns={columns} value={config.toLonColumn ?? 3} onChange={(value) => patchConfig({ toLonColumn: value })} label="To Longitude" />
-              <ColumnSelect columns={columns} value={config.yColumn ?? 4} onChange={(value) => patchConfig({ yColumn: value })} label="Value" />
-              <ColumnSelect columns={columns} value={config.regionColumn ?? 5} onChange={(value) => patchConfig({ regionColumn: value })} label="From Name" />
-              <ColumnSelect columns={columns} value={(config as any).toNameColumn ?? 6} onChange={(value) => patchConfig({ ...config, toNameColumn: value } as any)} label="To Name" />
+              <ColumnSelect columns={columns} value={config.fromLatColumn ?? 0} onChange={(value) => patchConfig({ fromLatColumn: value })} label="From latitude" />
+              <ColumnSelect columns={columns} value={config.fromLonColumn ?? 1} onChange={(value) => patchConfig({ fromLonColumn: value })} label="From longitude" />
+              <ColumnSelect columns={columns} value={config.toLatColumn ?? 2} onChange={(value) => patchConfig({ toLatColumn: value })} label="To latitude" />
+              <ColumnSelect columns={columns} value={config.toLonColumn ?? 3} onChange={(value) => patchConfig({ toLonColumn: value })} label="To longitude" />
             </>
           )}
-          
+          {(config.mapType !== "heatmap" || placedByRegion(config)) && (
+            <ColumnSelect columns={columns} value={mapColumns(config).name} onChange={(value) => patchConfig({ regionColumn: value })} label={config.mapType === "flow" ? "From name" : placedByRegion(config) ? "Region" : "Name"} />
+          )}
+          {config.mapType === "flow" && (
+            <ColumnSelect columns={columns} value={mapColumns(config).toName} onChange={(value) => patchConfig({ toNameColumn: value })} label="To name" />
+          )}
+          <ColumnSelect columns={columns} value={mapColumns(config).value} onChange={(value) => patchConfig(config.mapType === "bubble" || config.mapType === "effect" ? { sizeColumn: value } : { yColumn: value })} label="Value" />
+
+          {(config.mapType === "bubble" || config.mapType === "effect") && (
+            <Field label="Symbol size (min, max)">
+              <TextField
+                value={`${config.symbolSizeRange?.[0] ?? 8}, ${config.symbolSizeRange?.[1] ?? 34}`}
+                onChange={(text) => {
+                  const [min, max] = text.split(",").map((item) => Number(item.trim()) || 0);
+                  if (min > 0 && max >= min) patchConfig({ symbolSizeRange: [min, max] });
+                }}
+              />
+            </Field>
+          )}
           {config.mapType === "heatmap" && (
             <>
-              <ColumnSelect columns={columns} value={config.latitudeColumn ?? 0} onChange={(value) => patchConfig({ latitudeColumn: value })} label="Latitude" />
-              <ColumnSelect columns={columns} value={config.longitudeColumn ?? 1} onChange={(value) => patchConfig({ longitudeColumn: value })} label="Longitude" />
-              <ColumnSelect columns={columns} value={config.yColumn ?? 2} onChange={(value) => patchConfig({ yColumn: value })} label="Value" />
               <Field label="Point size">
                 <input
                   type="number"
@@ -870,13 +870,39 @@ function ConfigFields({
           
           <Field label="Map region">
             <select
-              value={config.mapRegion ?? "world"}
+              value={mapRegionOf(config.mapRegion)}
               onChange={(e: ChangeEvent<HTMLSelectElement>) => patchConfig({ mapRegion: e.currentTarget.value })}
             >
-              <option value="world">World</option>
-              <option value="indonesia">Indonesia</option>
+              {Object.entries(MAP_REGIONS).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
             </select>
           </Field>
+          {mapRegionOf(config.mapRegion) === "indonesia-districts" && (
+            <Field label="Province">
+              <select value={config.mapProvince ?? ""} onChange={(e: ChangeEvent<HTMLSelectElement>) => patchConfig({ mapProvince: e.currentTarget.value || undefined })}>
+                <option value="">All provinces</option>
+                {PROVINCES.map((province) => <option key={province} value={province}>{province}</option>)}
+              </select>
+            </Field>
+          )}
+          <Field label="Zoom and move">
+            <Segmented value={config.mapRoam ?? "both"} onChange={(mapRoam) => patchConfig({ mapRoam })} options={[{ value: "both", label: "Both" }, { value: "zoom", label: "Zoom" }, { value: "move", label: "Move" }, { value: "none", label: "Off" }]} />
+          </Field>
+          <Field label="Start zoom">
+            <NumberField value={config.mapZoom} placeholder="1" onChange={(mapZoom) => patchConfig({ mapZoom })} />
+          </Field>
+          <Field label="Smallest zoom">
+            <NumberField value={config.minZoom} placeholder="1" onChange={(minZoom) => patchConfig({ minZoom })} />
+          </Field>
+          <Field label="Largest zoom">
+            <NumberField value={config.maxZoom} placeholder="20" onChange={(maxZoom) => patchConfig({ maxZoom })} />
+          </Field>
+          <Field label="Color scale">
+            <Segmented value={config.mapScale ?? "continuous"} onChange={(mapScale) => patchConfig({ mapScale })} options={[{ value: "continuous", label: "Smooth" }, { value: "steps", label: "Steps" }]} />
+          </Field>
+          <div className="ed-style-row">
+            <Toggle label="Zoom buttons" value={config.mapControls ?? true} onChange={(mapControls) => patchConfig({ mapControls })} />
+            <Toggle label="Color legend" value={config.legend ?? true} onChange={(legend) => patchConfig({ legend })} />
+          </div>
           
           <div className="ed-style-row">
             <Toggle label="Show labels" value={config.showLabels ?? false} onChange={(value) => patchConfig({ showLabels: value })} />
@@ -901,12 +927,12 @@ function ConfigFields({
           <Field label="Series Configuration">
             <div className="space-y-2">
               {(config.mixedConfig ?? []).map((seriesConfig, index) => (
-                <div key={index} className="border rounded p-2 bg-gray-50">
+                <div key={index} className="border rounded p-2" style={{ borderColor: "var(--color-border, #d9dee8)", background: "var(--color-muted, #f6f8fa)" }}>
                   <div className="flex gap-2 mb-2">
                     <span className="text-sm font-medium">Series {index + 1}</span>
                     <button
                       type="button"
-                      className="ml-auto text-red-600 hover:text-red-800 text-sm"
+                      className="btn subtle small ml-auto"
                       onClick={() => {
                         const newConfig = [...(config.mixedConfig ?? [])];
                         newConfig.splice(index, 1);
@@ -1021,7 +1047,7 @@ function ConfigFields({
                           value={parseInt(seriesConfig.barWidth ?? "60")}
                           onChange={(e: ChangeEvent<HTMLInputElement>) => {
                             const newConfig = [...(config.mixedConfig ?? [])];
-                            newConfig[index] = { ...newConfig[index], barWidth: e.currentTarget.value };
+                            newConfig[index] = { ...newConfig[index], barWidth: `${e.currentTarget.value}%` };
                             patchConfig({ mixedConfig: newConfig });
                           }}
                         />
@@ -1033,7 +1059,7 @@ function ConfigFields({
               
               <button
                 type="button"
-                className="btn btn-sm btn-primary w-full"
+                className="btn subtle small w-full"
                 onClick={() => {
                   const newConfig = [
                     ...(config.mixedConfig ?? []),

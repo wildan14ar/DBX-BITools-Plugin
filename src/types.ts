@@ -61,6 +61,10 @@ export interface MixedSeriesConfig {
   showLabels?: boolean;
   opacity?: number;
   smooth?: boolean;
+  showSymbols?: boolean;
+  symbolSize?: number;
+  /** CSS width of the bars, such as "60%". */
+  barWidth?: string;
 }
 
 export interface PanelFilterDef {
@@ -204,12 +208,34 @@ export interface PanelConfig {
   latitudeColumn?: number;
   longitudeColumn?: number;
   regionColumn?: number;
+  /** Map flow: start and end of each arrow. */
+  fromLatColumn?: number;
+  fromLonColumn?: number;
+  toLatColumn?: number;
+  toLonColumn?: number;
+  toNameColumn?: number;
+  /** Map heatmap: dot and blur in pixels. */
+  pointSize?: number;
+  blurSize?: number;
   /** Sunburst label depth; calendar cell shape; bullet orientation. */
   levelsDeep?: number;
   calendarCellSize?: number;
-  /** Map: URL to GeoJSON, region property name, and projection. */
-  mapRegionName?: string;
+  /** Map: a key of MAP_REGIONS. */
   mapRegion?: string;
+  /** Map: shows the districts of one province only. */
+  mapProvince?: string;
+  /** Map: whether points and arrows are placed by coordinates or by the name of a region. */
+  placeBy?: "coordinates" | "region";
+  /** Map: zoom to start with and its limits, where 1 shows the whole area. */
+  mapZoom?: number;
+  minZoom?: number;
+  maxZoom?: number;
+  /** Map: [longitude, latitude] in the middle at the start. */
+  mapCenter?: [number, number];
+  mapRoam?: "both" | "zoom" | "move" | "none";
+  mapControls?: boolean;
+  /** Map: a smooth color scale, or classes with about as many values each. */
+  mapScale?: "continuous" | "steps";
   /** Map visualization type: choropleth (colored regions), bubble (sized circles), effect (ripple), flow (arrows), or heatmap (density). */
   mapType?: "choropleth" | "bubble" | "effect" | "flow" | "heatmap";
   showRegionLabels?: boolean;

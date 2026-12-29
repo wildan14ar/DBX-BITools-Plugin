@@ -1,3 +1,4 @@
+import { isPlainText } from "./filter-text";
 import { normalizeState } from "../dashboard";
 import type { BiConnection, DbConnection, Panel, PluginState } from "../types";
 
@@ -153,7 +154,7 @@ export function connectionSources(state: PluginState, known: ConnectionInfo[]): 
   }
   for (const dashboard of state.dashboards) {
     for (const panel of dashboard.panels) {
-      if (panel.chartType === "text" || !panel.sql.trim()) continue;
+      if (isPlainText(panel) || !panel.sql.trim()) continue;
       const found = sourceOf(panel, known, state.defaultQueryConnectionId ?? "", state.biConnections);
       if (!found.id && !found.name && !("alias" in found)) continue;
       const source = sources.get(found.key) ?? { ...found, databases: [], sharedDatabase: panel.database ?? "", dashboards: [], panels: 0 };
@@ -212,7 +213,7 @@ export function applyConnectionMap(
     dashboards: state.dashboards.map((dashboard) => ({
       ...dashboard,
       panels: dashboard.panels.map((panel) => {
-        if (panel.chartType === "text" || biConnectionOf(panel, state.biConnections)) return panel;
+        if (isPlainText(panel) || biConnectionOf(panel, state.biConnections)) return panel;
         const source = sourceOf(panel, known, defaultId);
         const choice = choices[source.key];
         if (choice) return bindPanel(panel, choice, connections);
@@ -269,7 +270,7 @@ export function applyConnectionEdits(
   const saved = edits.map(({ from: _from, ...edit }) => ({ ...edit, name: edit.name.trim(), database: edit.database.trim() }));
 
   const moved = mapPanels(state, (panel) => {
-    if (panel.chartType === "text") return panel;
+    if (isPlainText(panel)) return panel;
     const bi = biConnectionOf(panel, before);
     if (bi) {
       if (removedIds.includes(bi.id)) {

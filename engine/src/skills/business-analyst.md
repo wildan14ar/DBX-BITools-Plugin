@@ -77,10 +77,11 @@ Usual definitions; the company's own in bitools://metrics always win.
 - Heatmap: Show density patterns (customer concentration, incident hotspots). Use when clustering matters.
 
 **Map regions**
-- Two bundled maps (offline, no CDN): `world` (180 countries) and `indonesia` (32 provinces).
-- Set `config.mapRegion` to "world" or "indonesia".
-- Region names in SQL must match GeoJSON property values exactly (case-sensitive for most maps). Default property name: "name".
-- Coordinate-based maps (bubble, effect, flow, heatmap) need latitude and longitude columns. Use WGS84 (decimal degrees).
+- `config.mapRegion`: `indonesia` (38 provinces), `indonesia-districts` (514 kabupaten and kota, or those of one province with `mapProvince`), `world`, or a part of the world such as `asean`, `asia` or `europe`. All are bundled and work offline.
+- Region names ignore case and accents, and common short forms and codes work (Jabar, DIY, 32, USA). Names that are not on the map are listed on the panel: check it, because their numbers are missing from the picture.
+- No coordinates in the data? Set `placeBy: "region"` and bubble, effect, heatmap and flow use the middle of each region. Otherwise they need latitude and longitude in decimal degrees (WGS84).
+- Large regions catch the eye whatever their value. Put a sorted bar chart beside a map when the ranking matters, and color by a rate rather than a total when regions differ much in size.
+- When one region dwarfs the rest, use `mapScale: "steps"`.
 
 **When to use mixed charts**
 - Comparing metrics with different scales: Volume (bars, left axis) + Rate (line, right axis). Never force different scales onto one axis.

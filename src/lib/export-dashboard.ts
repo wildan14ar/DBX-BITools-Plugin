@@ -35,7 +35,7 @@ async function capture(node: HTMLElement): Promise<HTMLCanvasElement> {
   const options = {
     pixelRatio: 2,
     backgroundColor: backdrop(node),
-    filter: (element: HTMLElement) => !(element instanceof HTMLCanvasElement),
+    filter: (element: HTMLElement) => !(element instanceof HTMLCanvasElement) && !element.classList?.contains("no-export"),
   };
   const canvas = await toCanvas(node, options).catch(() => toCanvas(node, { ...options, skipFonts: true }));
   const context = canvas.getContext("2d");
