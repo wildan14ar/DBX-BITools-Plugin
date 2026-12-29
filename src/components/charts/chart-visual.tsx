@@ -57,7 +57,7 @@ export default function ChartVisual({
   }
 
   switch (panel.chartType) {
-    case "text": return <TextChart config={panel.config} />;
+    case "text": return <TextChart config={panel.config} result={result} />;
     case "kpi": return <KpiChart config={panel.config} result={result} onDrill={onDrill && (() => onDrill())} />;
     case "table": return <TableChart config={panel.config} result={result} filters={filters} filterValues={filterValues} onFilter={onFilter} onDrill={onDrill} />;
     case "map": return <MapChart config={panel.config} result={result} />;

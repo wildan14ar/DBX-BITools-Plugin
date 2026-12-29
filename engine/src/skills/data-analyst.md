@@ -64,9 +64,19 @@ Do not present a number that fails a check. Fix it, or show it with the problem 
 | Project timeline | gantt |
 | Size comparison without axes | packedbubble |
 | Quick trend at a glance | sparkline |
-| Geographic distribution | map |
+| Geographic distribution (regions) | map (choropleth, bundled: world or indonesia) |
+| Geographic distribution (coordinates) | map (bubble, effect, heatmap — needs lat/lon columns) |
+| Geographic flow between locations | map (flow — needs from/to lat/lon columns) |
 | Frequent terms or tags | wordcloud |
+| Compare metrics with different scales | mixed (dual Y-axis) |
+| Compare multiple metrics (3-5) | mixed (bar/line/area combination) |
+| Show a distribution of values | histogram (see histogramNote) |
+| One value against a range/score | gauge (see gaugeNote) |
+| One value against a target | progress (see progressNote) |
+| Correlation between two measures | scatter (see scatterNote) |
 | Exact values, lookup | table with colorRules |
+
+**Text with live numbers:** use chartType `text` with a SQL query and `{column_name}` placeholders in the content. The first row's values fill them. Example: `Terdapat {jumlah} gudang di {kota}.` with `SELECT kota, jumlah FROM gudang WHERE ...`. Use this for KPI summaries, dashboard explanations with current numbers, or section titles that reference the data. Column names are matched case-insensitively; unknown placeholders stay as `{name}` so you can spot typos. See textNote in bitools://chart-config.
 
 Give the title the metric, unit and period. Set the number format and use one locale and palette throughout. Prefer two charts over a second axis with another scale. Config keys: bitools://chart-config. Layout: bitools://layout-guide.
 

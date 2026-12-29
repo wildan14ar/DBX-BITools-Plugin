@@ -488,9 +488,10 @@ body {
   .bi-table th, .bi-table td { @apply max-w-[260px] overflow-hidden text-ellipsis; }
   .bi-table tfoot th, .bi-table tfoot td { @apply sticky bottom-0; background: var(--color-muted, #f6f8fa); }
   .bi-pager { @apply flex shrink-0 items-center justify-between gap-2 border-t px-2 py-1 text-[11px]; border-color: var(--color-border, #eef1f5); color: var(--bi-muted-foreground); }
+  .bi-pager-info { @apply flex items-center gap-1.5; }
+  .bi-pager-range { @apply h-5 rounded border px-1 text-[11px]; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); cursor: pointer; }
+  .bi-pager-total { @apply text-[11px]; }
   .bi-pager-actions { @apply flex items-center gap-1.5; }
-  .bi-pager-size { @apply flex items-center gap-1; }
-  .bi-pager-size select { @apply h-5 rounded border px-1 text-[10px]; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
   .bi-pager button { @apply rounded border px-1.5 py-0.5; border-color: var(--color-border, #d9dee8); color: var(--color-foreground); cursor: pointer; }
   .bi-pager button:disabled { @apply cursor-default opacity-40; }
   .bi-strong { @apply font-semibold; }

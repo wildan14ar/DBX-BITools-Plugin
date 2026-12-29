@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { notify } from "../../lib/notify";
 import { parseInline, parseText, splitSection } from "../../lib/rich-text";
 import type { Inline } from "../../lib/rich-text";
-import type { PanelConfig } from "../../types";
+import type { PanelConfig, QueryResult } from "../../types";
+import { applyTemplate } from "../../lib/template";
 import { AlertIcon, CheckIcon, InfoIcon } from "../icons";
 import Heading from "./heading";
 
@@ -46,8 +47,8 @@ function RichText({ source }: { source: string }) {
   });
 }
 
-export default function TextChart({ config }: { config: PanelConfig }) {
-  const content = config.content ?? "";
+export default function TextChart({ config, result }: { config: PanelConfig; result?: QueryResult }) {
+  const content = useMemo(() => applyTemplate(config.content ?? "", result), [config.content, result]);
   const valign = (config.valign as keyof typeof VALIGN) ?? "top";
   const style = {
     color: config.color || undefined,
