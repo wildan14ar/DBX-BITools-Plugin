@@ -51,7 +51,7 @@ gantt
 
 ## Looking around
 
-A diagram is made to fit its panel. Zoom with **+**, **−** and **⟲** and drag to move; the mouse wheel scrolls the dashboard. *Zoom and move* turns the buttons off. Exports show what is visible in the panel.
+A diagram is made to fit its panel. Zoom with **+**, **−** and **⟲** and drag to move; the mouse wheel scrolls the dashboard. *Zoom and move* turns the buttons off. Exports (PNG, PDF and HTML) wait until every diagram is drawn and show what is visible in the panel; in an HTML page a diagram stays sharp at any size.
 
 ## Limits
 

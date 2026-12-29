@@ -3,7 +3,7 @@
   <h1>BITools</h1>
   <p><strong>Business Intelligence dashboards built inside DBX — powered by your existing connections.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.20.88-blue.svg" alt="version" />
+    <img src="https://img.shields.io/badge/version-0.20.89-blue.svg" alt="version" />
     <img src="https://img.shields.io/badge/license-Apache--2.0-green.svg" alt="license" />
     <img src="https://img.shields.io/badge/DBX-%3E%3D0.6-orange.svg" alt="DBX version" />
     <img src="https://img.shields.io/badge/stack-React%20%7C%20Rust-575fc9.svg" alt="stack" />
@@ -43,7 +43,7 @@ BITools is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds 
 - ⏱️ **Auto-refresh** per dashboard, from every 5 seconds to every hour, or off.
 - 💾 **Portable backup**: save one dashboard from its `⋮` menu in the sidebar or all of them under *Backup and import*, and import either there or from `+`.
 - 📄 **Table pagination**: plain and pivot tables show 50 rows per page with `Prev`/`Next` controls; the page survives auto-refresh.
-- 🖼️ **Full-dashboard export**: *Export* in the topbar saves a PNG image or a PDF (not while editing) and captures the whole canvas; DBX's native save dialog lets you choose the local destination, with a browser download fallback. Per-panel image, XLSX and CSV downloads are in the card menu, also only outside edit mode.
+- 🖼️ **Full-dashboard export**: *Export* in the topbar saves a PNG image, a PDF or an HTML page (not while editing) and captures the whole canvas; DBX's native save dialog lets you choose the local destination, with a browser download fallback. Per-panel image, HTML, XLSX and CSV downloads are in the card menu, also only outside edit mode.
 - ⚡ **Near-instant MCP sync**: workbench state is re-read every second, so tool writes show up without a manual reload.
 - 🎨 **Color palettes** per chart or for a whole dashboard, matched to the DBX light and dark themes, plus custom colors.
 - 📅 **Relative dates**: *This month*, *Last 7 days* and more, in the filter or as its default.
@@ -85,7 +85,7 @@ bun run build
 npx @dbx-app/plugin-cli package .
 ```
 
-Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.88-linux-x64.dbxp`.
+Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.89-linux-x64.dbxp`.
 
 To install a downloaded or self-built package:
 

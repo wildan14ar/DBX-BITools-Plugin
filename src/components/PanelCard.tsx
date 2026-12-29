@@ -6,7 +6,7 @@ import ChartVisual from "./charts/chart-visual";
 import EmptyState from "./charts/empty-state";
 import PanelTitle from "./charts/panel-title";
 import RunMeta from "./charts/run-meta";
-import { CopyIcon, ExportIcon, ImageDownIcon, MoreVertical, PencilIcon, TrashIcon } from "./icons";
+import { CodeIcon, CopyIcon, ExportIcon, ImageDownIcon, MoreVertical, PencilIcon, TrashIcon } from "./icons";
 import SideMenu from "./SideMenu";
 
 /** Must be stable across renders, otherwise every card re-renders with the app. */
@@ -14,6 +14,8 @@ export interface PanelActions {
   edit: (panel: Panel) => void;
   remove: (panel: Panel) => void;
   downloadImage: (panel: Panel) => void;
+  /** Saves the panel as a web page. */
+  downloadHtml: (panel: Panel) => void;
   downloadData: (panel: Panel, format: DataFormat) => void;
   setFilterValues: (values: Record<string, string>) => void;
   duplicate: (panel: Panel) => void;
@@ -79,7 +81,7 @@ export default memo(function PanelCard({
 
   return (
     <article className={classes} data-panel-id={panel.id}>
-      <div className="card-menu">
+      <div className="card-menu no-export">
         <button
           type="button"
           className="card-menu-trigger"
@@ -94,8 +96,11 @@ export default memo(function PanelCard({
             {!editable && (
               <>
                 <button type="button" onClick={() => choose(() => actions.downloadImage(panel))}><ImageDownIcon /> Download Image</button>
+                <button type="button" onClick={() => choose(() => actions.downloadHtml(panel))}><CodeIcon /> Download HTML</button>
+                {result && <>
                 <button type="button" onClick={() => choose(() => actions.downloadData(panel, "xlsx"))}><ExportIcon /> Download XLSX</button>
                 <button type="button" onClick={() => choose(() => actions.downloadData(panel, "csv"))}><ExportIcon /> Download CSV</button>
+                </>}
               </>
             )}
             {editable && <button type="button" className="danger" onClick={() => choose(() => actions.remove(panel))}><TrashIcon /> Delete</button>}

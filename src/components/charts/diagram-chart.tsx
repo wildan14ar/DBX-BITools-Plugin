@@ -60,10 +60,16 @@ export default function DiagramChart({ config, result, onDrawn }: {
   return <Picture drawn={outcome.drawn} settled={outcome.key === key} buttons={config.roam ?? true} />;
 }
 
+const loadPicture = (source: string) => new Promise<HTMLImageElement | undefined>((resolve) => {
+  const picture = new Image();
+  picture.onload = () => resolve(picture);
+  picture.onerror = () => resolve(undefined);
+  picture.src = source;
+});
+
 /** An SVG shown as a picture cannot run scripts, open links or load anything. */
 function Picture({ drawn, settled, buttons }: { drawn: DrawnDiagram; settled: boolean; buttons: boolean }) {
   const box = useRef<HTMLDivElement>(null);
-  const image = useRef<HTMLImageElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [view, setView] = useState(CENTERED);
@@ -98,22 +104,24 @@ function Picture({ drawn, settled, buttons }: { drawn: DrawnDiagram; settled: bo
     return place({ zoom, x: shown.x * zoom / shown.zoom, y: shown.y * zoom / shown.zoom });
   });
 
-  const frame = useRef({ left, top, width, height });
-  frame.current = { left, top, width, height };
+  const frame = useRef({ left, top, width, height, source });
+  frame.current = { left, top, width, height, source };
   useEffect(() => {
     const element = box.current;
     if (!element) return;
     return registerChart({
       element,
       resize: () => undefined,
-      render: (pixelRatio) => {
-        const picture = image.current;
+      vector: true,
+      render: async (pixelRatio) => {
+        // A picture of its own: the one on the page may just be loading again.
+        const at = frame.current;
+        const picture = await loadPicture(at.source);
         const canvas = document.createElement("canvas");
         canvas.width = Math.max(1, Math.round(element.clientWidth * pixelRatio));
         canvas.height = Math.max(1, Math.round(element.clientHeight * pixelRatio));
         const context = canvas.getContext("2d");
-        if (!context || !picture?.complete || !picture.naturalWidth) return undefined;
-        const at = frame.current;
+        if (!context || !picture) return undefined;
         context.drawImage(picture, at.left * pixelRatio, at.top * pixelRatio, at.width * pixelRatio, at.height * pixelRatio);
         return canvas;
       },
@@ -142,7 +150,7 @@ function Picture({ drawn, settled, buttons }: { drawn: DrawnDiagram; settled: bo
         onPointerUp={stop}
         onPointerCancel={stop}
       >
-        <img ref={image} className="no-export" src={source} alt="Diagram" draggable={false} style={{ left, top, width, height }} onLoad={() => setLoaded(source)} />
+        <img className="no-export" src={source} alt="Diagram" draggable={false} style={{ left, top, width, height }} onLoad={() => setLoaded(source)} />
       </div>
       {buttons && (
         <div className="bi-map-controls no-export" role="group" aria-label="Zoom the diagram">

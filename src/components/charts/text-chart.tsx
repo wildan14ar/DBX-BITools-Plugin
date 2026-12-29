@@ -26,7 +26,7 @@ function Line({ parts }: { parts: Inline[] }) {
     if (part.type === "bold") return <strong key={index}><Line parts={parseInline(part.text)} /></strong>;
     if (part.type === "italic") return <em key={index}>{part.text}</em>;
     if (part.type === "link") {
-      return <button key={index} type="button" className="bi-text-link" title={`Copy ${part.url}`} onClick={(event) => { event.stopPropagation(); void copyLink(part.url); }}>{part.text}</button>;
+      return <button key={index} type="button" className="bi-text-link" data-url={part.url} title={`Copy ${part.url}`} onClick={(event) => { event.stopPropagation(); void copyLink(part.url); }}>{part.text}</button>;
     }
     return part.text;
   });

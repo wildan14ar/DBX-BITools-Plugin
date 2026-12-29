@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { jpegToPdf, saveExport } from "../src/lib/export-dashboard";
+import { fileSlug, jpegToPdf, saveExport } from "../src/lib/export-dashboard";
 
 describe("dashboard pdf export", () => {
   it("writes a single-page PDF that embeds the whole JPEG", async () => {
@@ -46,5 +46,35 @@ describe("dashboard save dialog", () => {
     } finally {
       (globalThis as Record<string, unknown>).window = previous;
     }
+  });
+});
+
+describe("export files", () => {
+  it("reports a file that DBX stopped writing instead of calling it saved", async () => {
+    const previous = (globalThis as Record<string, unknown>).window;
+    let cancelled = false;
+    (globalThis as Record<string, unknown>).window = {
+      dbxPlugin: {
+        capabilities: { fileTransfer: { beginSave: true } },
+        fileTransfer: {
+          beginSave: async () => ({ handleId: "h", chunkBytes: 2 }),
+          write: async () => ({ nextOffset: 0 }),
+          finish: async () => undefined,
+          cancel: async () => { cancelled = true; },
+        },
+      },
+    };
+    try {
+      await expect(saveExport("x.png", new Uint8Array(4), "image/png")).rejects.toThrow("stopped writing");
+      expect(cancelled).toBe(true);
+    } finally {
+      (globalThis as Record<string, unknown>).window = previous;
+    }
+  });
+
+  it("names files after titles in any script", () => {
+    expect(fileSlug("Omzet / Cabang: 2026", "x")).toBe("omzet-cabang-2026");
+    expect(fileSlug("上证指数", "x")).toBe("上证指数");
+    expect(fileSlug("***", "panel")).toBe("panel");
   });
 });

@@ -51,7 +51,7 @@ export default function MapChart({ config, option, result, onSelect, onBack }: {
   }
 
   if (is3d && state3d !== "ready") {
-    return <p className="bi-map-message">{state3d === "failed" ? "This window cannot show 3D maps. Choose another map type." : "Loading the 3D map…"}</p>;
+    return <p className="bi-map-message" data-animating={state3d === "loading" ? "" : undefined}>{state3d === "failed" ? "This window cannot show 3D maps. Choose another map type." : "Loading the 3D map…"}</p>;
   }
   return (
     <ZoomChart key={is3d ? "3d" : "flat"} kind={is3d ? "map3D" : "geo"} option={shown} buttons={zooms && (config.mapControls ?? true)} onSelect={onSelect} onReady={setUp} onReset={reset}>

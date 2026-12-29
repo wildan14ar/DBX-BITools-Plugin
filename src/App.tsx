@@ -3,7 +3,7 @@ import type { ChangeEvent } from "react";
 import { flushSync } from "react-dom";
 import { GridLayout, useContainerWidth } from "react-grid-layout";
 import { Toaster } from "sonner";
-import { notify } from "./lib/notify";
+import { errorText, notify } from "./lib/notify";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
 import ConnectionMapPage from "./components/ConnectionMapPage";
@@ -30,10 +30,14 @@ import { drillTarget } from "./lib/drill";
 import { subjectTitle } from "./lib/required";
 import { ALL_TABS } from "./lib/tabs";
 import { elementPdf, elementPng, fileSlug, saveExport } from "./lib/export-dashboard";
+import type { ExportFormat } from "./lib/export-dashboard";
+import { elementHtml } from "./lib/export-html";
 import { dataFile, resultTable } from "./lib/export-data";
 import type { DataFormat } from "./lib/export-data";
 import type { Panel } from "./types";
 import "./styles.css";
+
+const FILE_TYPES: Record<ExportFormat, string> = { png: "image/png", pdf: "application/pdf", html: "text/html;charset=utf-8" };
 
 export default function App() {
   const w = useDashboardWorkspace();
@@ -91,6 +95,7 @@ export default function App() {
     edit: (panel: Panel) => w.editPanel(panel.id),
     remove: w.removePanelById,
     downloadImage: (panel: Panel) => void handleDownloadPanel(panel),
+    downloadHtml: (panel: Panel) => void handleDownloadPanel(panel, "html"),
     downloadData: handleDownloadData,
     setFilterValues: w.setActiveFilters,
     duplicate: (panel: Panel) => w.copyPanel(panel.id),
@@ -103,6 +108,7 @@ export default function App() {
     edit: (panel) => latestHandlers.current.edit(panel),
     remove: (panel) => latestHandlers.current.remove(panel),
     downloadImage: (panel) => latestHandlers.current.downloadImage(panel),
+    downloadHtml: (panel) => latestHandlers.current.downloadHtml(panel),
     downloadData: (panel, format) => latestHandlers.current.downloadData(panel, format),
     setFilterValues: (values) => latestHandlers.current.setFilterValues(values),
     duplicate: (panel) => latestHandlers.current.duplicate(panel),
@@ -132,8 +138,8 @@ export default function App() {
   async function saveFile(name: string, type: string, create: () => Promise<Uint8Array>, done: string) {
     try {
       if (await saveExport(name, await create(), type)) notify.success(done);
-    } catch {
-      notify.error(`${name} could not be saved.`);
+    } catch (error) {
+      notify.error(`${name} could not be saved. ${errorText(error)}`);
     }
   }
 
@@ -150,27 +156,41 @@ export default function App() {
     void saveJson(w.exportData(), `bitools-backup-${new Date().toISOString().slice(0, 10)}.json`);
   }
 
-  async function handleExportImage(format: "png" | "pdf") {
+  /** The element as a file of this kind. */
+  function drawFile(node: HTMLElement, format: ExportFormat, heading: string): Promise<Uint8Array> {
+    if (format === "png") return elementPng(node);
+    return format === "pdf" ? elementPdf(node) : elementHtml(node, heading);
+  }
+
+  async function handleExport(format: ExportFormat) {
     const node = containerRef.current;
     if (!node || !w.activeDashboard) return;
+    const heading = [title, activeTab?.title].filter(Boolean).join(" · ");
+    const done = `${activeTab ? `Tab "${activeTab.title}"` : "Dashboard"} exported as ${format.toUpperCase()}.`;
     // Drawn at once, because the file also says how the dashboard is filtered.
     flushSync(() => setExporting(true));
-    // Panels that were never scrolled to have not been loaded yet.
-    await w.loadPanels(activePanels.map((panel) => panel.id));
-    const name = `${fileSlug([title, activeTab?.title].filter(Boolean).join(" "), "dashboard")}.${format}`;
-    const done = `${activeTab ? `Tab "${activeTab.title}"` : "Dashboard"} exported as ${format.toUpperCase()}.`;
-    if (format === "png") await saveFile(name, "image/png", () => elementPng(node), done);
-    else await saveFile(name, "application/pdf", () => elementPdf(node), done);
-    setExporting(false);
+    try {
+      await saveFile(`${fileSlug(heading, "dashboard")}.${format}`, FILE_TYPES[format], async () => {
+        // Panels that were never scrolled to have not been loaded yet.
+        await w.loadPanels(activePanels.map((panel) => panel.id));
+        return drawFile(node, format, heading);
+      }, done);
+    } finally {
+      setExporting(false);
+    }
   }
 
   async function handleImport(file: File) {
     await w.importData(await file.text());
   }
 
-  async function handleDownloadPanel(panel: Panel) {
+  async function handleDownloadPanel(panel: Panel, format: ExportFormat = "png") {
     const node = document.querySelector<HTMLElement>(`[data-panel-id="${panel.id}"]`);
-    if (node) await saveFile(`${fileSlug(panel.title, "panel")}.png`, "image/png", () => elementPng(node), "Image saved.");
+    if (!node) return;
+    await saveFile(`${fileSlug(panel.title, "panel")}.${format}`, FILE_TYPES[format], async () => {
+      await w.loadPanels([panel.id]);
+      return drawFile(node, format, panel.title || title);
+    }, format === "html" ? "Page saved." : "Image saved.");
   }
 
   function handleDownloadData(panel: Panel, format: DataFormat) {
@@ -314,7 +334,7 @@ export default function App() {
                 </>
               ) : (
                 <>
-                  <ExportMenu scope={exportScope} disabled={!w.ready} exporting={exporting} onExport={(format) => void handleExportImage(format)} />
+                  <ExportMenu scope={exportScope} disabled={!w.ready} exporting={exporting} onExport={(format) => void handleExport(format)} />
                   <PresentMenu dashboards={dashboardsInTree(sidebarTree(w.folders, w.dashboards))} current={w.activeDashboard} disabled={!w.ready} onStart={startPresenting} />
                   <button type="button" className="btn subtle" onClick={w.startEdit} disabled={!w.ready}>Edit</button>
                   <RefreshMenu

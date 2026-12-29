@@ -19,7 +19,9 @@ export function toCsv(table: string[][]): string {
 const encoder = new TextEncoder();
 
 function escapeXml(value: string): string {
-  return value.replace(/[<>&"']/g, (char) => ({
+  // One control character would make Excel call the whole file damaged.
+  // eslint-disable-next-line no-control-regex
+  return value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "").replace(/[<>&"']/g, (char) => ({
     "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;",
   })[char] ?? char);
 }
@@ -41,14 +43,21 @@ function crc32(bytes: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
+/** What Excel takes in one cell. */
+const MAX_CELL = 32_767;
+
+/** Codes such as 007 or a number of 16 digits stay text: as a number Excel would change them. */
+const isNumber = (cell: string) =>
+  /^-?(0|[1-9]\d*)(\.\d+)?(e[+-]?\d+)?$/i.test(cell) && Number.isFinite(Number(cell)) && !/^\d{16,}$/.test(cell.replace(/^-|\..*$|e.*$/gi, ""));
+
 /** Minimal XLSX: an uncompressed ZIP of the few parts Excel requires. */
 function toXlsx(table: string[][]): Blob {
   const rows = table.map((row, index) => `<row r="${index + 1}">${row.map((cell, col) => {
     const ref = `${columnName(col)}${index + 1}`;
-    if (index > 0 && cell !== "" && Number.isFinite(Number(cell))) {
+    if (index > 0 && isNumber(cell)) {
       return `<c r="${ref}"><v>${cell}</v></c>`;
     }
-    return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(cell)}</t></is></c>`;
+    return `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(cell.slice(0, MAX_CELL))}</t></is></c>`;
   }).join("")}</row>`).join("");
   const sitemap = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rows}</sheetData></worksheet>`;
   const files: Array<[string, string]> = [
@@ -115,5 +124,6 @@ function toXlsx(table: string[][]): Blob {
 
 export function dataFile(table: string[][], format: DataFormat): Blob {
   if (format === "xlsx") return toXlsx(table);
-  return new Blob([toCsv(table)], { type: "text/csv;charset=utf-8" });
+  // The mark at the start tells Excel that this is UTF-8.
+  return new Blob(["\ufeff", toCsv(table)], { type: "text/csv;charset=utf-8" });
 }

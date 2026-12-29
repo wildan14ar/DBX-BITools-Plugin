@@ -1,7 +1,9 @@
 export type ChartHandle = {
   resize: () => void;
   /** Draws the chart, without a background, on a new canvas. */
-  render: (pixelRatio: number) => HTMLCanvasElement | undefined;
+  render: (pixelRatio: number) => HTMLCanvasElement | undefined | Promise<HTMLCanvasElement | undefined>;
+  /** The element already holds a sharp picture that an HTML file can take as it is. */
+  vector?: boolean;
   element: HTMLElement;
 };
 

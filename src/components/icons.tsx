@@ -46,6 +46,14 @@ export function ImageDownIcon() {
   );
 }
 
+export function CodeIcon() {
+  return (
+    <Icon size={14}>
+      <path d="m8 7-5 5 5 5M16 7l5 5-5 5" />
+    </Icon>
+  );
+}
+
 export function ExportIcon() {
   return (
     <Icon size={14}>

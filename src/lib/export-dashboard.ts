@@ -1,21 +1,69 @@
 import { toCanvas } from "html-to-image";
 import { chartsIn } from "./chart-registry";
+import type { ChartHandle } from "./chart-registry";
+
+export type ExportFormat = "png" | "pdf" | "html";
 
 const encoder = new TextEncoder();
 
-function backdrop(node: HTMLElement): string {
+export function backdrop(node: HTMLElement): string {
   const own = getComputedStyle(node).backgroundColor;
   if (own !== "rgba(0, 0, 0, 0)" && own !== "transparent") return own;
   return getComputedStyle(document.body).backgroundColor || "#ffffff";
 }
 
-/** Waits until charts have been set up and numbers and marks have stopped moving, so that no half-way value is exported. */
-async function settled(node: HTMLElement): Promise<void> {
-  const deadline = Date.now() + 3000;
-  do {
-    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-  } while (node.querySelector("[data-animating], .bi-echart:empty") && Date.now() < deadline);
+const MAX_WAIT_MS = 30_000;
+const PENDING = "[data-animating], .bi-echart:empty";
+
+/** The next frame, or a moment later in a window that is not drawn at all. */
+const nextFrame = () => new Promise<void>((resolve) => {
+  const timer = setTimeout(resolve, 200);
+  requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(timer); resolve(); }));
+});
+
+/** The panel something belongs to, as people know it. */
+function panelName(element: Element): string {
+  const title = element.closest("[data-panel-id]")?.querySelector(".bi-panel-title")?.textContent?.trim();
+  return title ? `"${title}"` : "A chart";
 }
+
+/** True while rows and texts still fade in. */
+function fading(node: HTMLElement): boolean {
+  return !!node.getAnimations?.({ subtree: true }).some((animation) =>
+    animation.playState === "running" && Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)));
+}
+
+/**
+ * Waits until charts have been set up and numbers and marks have stopped moving,
+ * so that no half-way value is exported. The first diagram or 3D map also loads
+ * its library, which can take a while: a file without it would look finished.
+ */
+async function settled(node: HTMLElement): Promise<void> {
+  const deadline = Date.now() + MAX_WAIT_MS;
+  do await nextFrame();
+  while ((node.querySelector(PENDING) || fading(node)) && Date.now() < deadline);
+  const pending = node.querySelector(PENDING);
+  if (pending) throw new Error(`${panelName(pending)} is still loading. Try again in a moment.`);
+}
+
+export interface ChartPicture { chart: ChartHandle; box: DOMRect; picture: HTMLCanvasElement }
+
+/** The charts of `node`, drawn once all of it is ready. Better no file than a file with blank charts. */
+export async function chartPictures(node: HTMLElement, wanted: (chart: ChartHandle) => boolean = () => true): Promise<ChartPicture[]> {
+  for (const chart of chartsIn(node)) chart.resize();
+  await settled(node);
+  // Started together, because a refresh may replace a chart while others are drawn.
+  return Promise.all(chartsIn(node).filter(wanted).map(async (chart) => {
+    const box = chart.element.getBoundingClientRect();
+    const name = panelName(chart.element);
+    const picture = await chart.render(2);
+    if (!picture) throw new Error(`${name} could not be drawn.`);
+    return { chart, box, picture };
+  }));
+}
+
+/** What only works in the app. */
+const LEFT_OUT = ["no-export", "react-resizable-handle"];
 
 /**
  * Draws the page through an SVG, then the charts straight onto the result.
@@ -23,29 +71,21 @@ async function settled(node: HTMLElement): Promise<void> {
  * have loaded, so a chart must never go through the SVG as a picture.
  */
 async function capture(node: HTMLElement): Promise<HTMLCanvasElement> {
-  for (const chart of chartsIn(node)) chart.resize();
-  await settled(node);
-
-  // Taken now, because a refresh may replace a chart while the page is drawn.
+  const pictures = await chartPictures(node);
   const page = node.getBoundingClientRect();
-  const pictures = chartsIn(node).map((chart) => ({ box: chart.element.getBoundingClientRect(), picture: chart.render(2) }));
-  // Better no file than a file with blank charts.
-  if (pictures.length < node.querySelectorAll(".bi-echart").length) throw new Error("Some charts are not ready.");
-
   const options = {
     pixelRatio: 2,
     backgroundColor: backdrop(node),
-    filter: (element: HTMLElement) => !(element instanceof HTMLCanvasElement) && !element.classList?.contains("no-export"),
+    filter: (element: HTMLElement) => !(element instanceof HTMLCanvasElement) && !LEFT_OUT.some((name) => element.classList?.contains(name)),
   };
   const canvas = await toCanvas(node, options).catch(() => toCanvas(node, { ...options, skipFonts: true }));
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("Dashboard capture failed.");
+  if (!context) throw new Error("The image could not be created.");
 
   // A very tall dashboard is scaled down to the largest canvas a browser allows.
   const scaleX = canvas.width / page.width;
   const scaleY = canvas.height / page.height;
   for (const { box, picture } of pictures) {
-    if (!picture) throw new Error("A chart could not be drawn.");
     context.drawImage(
       picture,
       (box.left - page.left) * scaleX, (box.top - page.top) * scaleY,
@@ -123,7 +163,7 @@ export function jpegToPdf(jpeg: Uint8Array, width: number, height: number): Blob
 }
 
 export function fileSlug(title: string, fallback: string): string {
-  return title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || fallback;
+  return title.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 100) || fallback;
 }
 
 /** Uses DBX's native save dialog when available; returns false when the user cancels. */
@@ -140,7 +180,8 @@ export async function saveExport(name: string, bytes: Uint8Array, contentType: s
         const slice = bytes.subarray(offset, offset + chunkBytes);
         const result = await transfer.write(target.handleId, offset, slice);
         const next = result?.nextOffset ?? offset + slice.length;
-        if (next <= offset) break;
+        // A part that was not written would leave a broken file.
+        if (next <= offset) throw new Error("DBX stopped writing the file.");
         offset = next;
       }
       await transfer.finish(target.handleId);
