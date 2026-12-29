@@ -4,7 +4,7 @@ import { mapColumns } from "./map-option";
 import type { ChartType, PanelConfig, PanelFilterDef } from "../types";
 
 /** Charts whose marks each stand for one category in `xColumn`. */
-const CLICKABLE: ChartType[] = ["bar", "line", "area", "pie", "combo", "funnel", "treemap", "waterfall", "sunburst", "radar", "packedbubble", "map", "mixed"];
+const CLICKABLE: ChartType[] = ["bar", "line", "area", "pie", "combo", "funnel", "treemap", "waterfall", "sunburst", "radar", "packedbubble", "map", "mixed", "pareto"];
 
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 

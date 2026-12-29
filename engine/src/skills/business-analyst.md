@@ -81,6 +81,8 @@ Usual definitions; the company's own in bitools://metrics always win.
 - Region names ignore case and accents, and common short forms and codes work (Jabar, DIY, 32, USA). Names that are not on the map are listed on the panel: check it, because their numbers are missing from the picture.
 - No coordinates in the data? Set `placeBy: "region"` and bubble, effect, heatmap and flow use the middle of each region. Otherwise they need latitude and longitude in decimal degrees (WGS84).
 - Large regions catch the eye whatever their value. Put a sorted bar chart beside a map when the ranking matters, and color by a rate rather than a total when regions differ much in size.
+- From province to district in one panel: `mapDrill: true` with `indonesia-districts`. A click opens the province.
+- Readers zoom with the buttons on the map; scrolling moves the dashboard.
 - When one region dwarfs the rest, use `mapScale: "steps"`.
 
 **When to use mixed charts**

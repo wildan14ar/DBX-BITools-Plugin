@@ -58,6 +58,10 @@ export function areaOf({ mapRegion, mapProvince }: { mapRegion?: string; mapProv
   return province ? { ...frame, map: districtsOf(province) } : frame;
 }
 
+const provinces = new Map(districtMap.features.map(({ properties }) => [properties.name, properties.province!]));
+/** The province of a regency or city, by its name on the map. */
+export const provinceOf = (district: string) => provinces.get(district);
+
 const mapOf = (key: string) => (BUNDLED_MAPS[key] ? key : MAP_REGIONS[mapRegionOf(key)].map);
 
 export const mapRegionOf = (region = "world") => (MAP_REGIONS[region.toLowerCase()] ? region.toLowerCase() : "world");

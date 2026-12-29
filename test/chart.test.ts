@@ -96,7 +96,7 @@ test("applies chart-specific config options", () => {
   const funnel = buildChartOption({ gap: 4 }, "funnel", multi) as Record<string, unknown>;
   expect(JSON.stringify(funnel)).toContain('"gap":4');
   const treemap = buildChartOption({ levels: 3, roam: true }, "treemap", multi) as Record<string, unknown>;
-  expect(JSON.stringify(treemap)).toContain('"roam":true');
+  expect(JSON.stringify(treemap)).toContain('"roam":"move"');
   const waterfall = buildChartOption({ showTotal: true }, "waterfall", multi) as Record<string, unknown>;
   expect(JSON.stringify(waterfall)).toContain("Total");
   const heatmap = buildChartOption({ colorRange: ["#000000"], cellLabels: true }, "heatmap", multi) as Record<string, unknown>;

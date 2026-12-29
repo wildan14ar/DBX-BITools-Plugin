@@ -42,8 +42,8 @@ export function topItems(config: PanelConfig, type: ChartType, rows: unknown[][]
   const direction = config.sort === "asc" ? 1 : -1;
   const sorted = sorts ? [...rows].sort((a, b) => (amount(a[valueIdx]) - amount(b[valueIdx])) * direction) : rows;
   const names = [...new Set(sorted.map((row) => text(row[nameIdx])))];
-  // Slices have no axis, so even hours are easier to read as a few large ones.
-  const sequence = type !== "pie" && type !== "treemap" && !sorts && isSequence(names);
+  // Slices have no axis, and a pareto chart is about the largest, so even hours are cut there.
+  const sequence = type !== "pie" && type !== "treemap" && type !== "pareto" && !sorts && isSequence(names);
   const own = Number(config.limit);
   const limit = config.limit != null && Number.isFinite(own) && own >= 0 ? Math.min(own, 2000) : sequence ? 0 : defaultLimit(type);
   const all = { rows: sorted, rest: [], shown: names.length, total: names.length };

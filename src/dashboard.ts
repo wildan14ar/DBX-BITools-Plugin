@@ -42,6 +42,9 @@ export const CHART_TYPES: ChartType[] = [
   "sparkline",
   "map",
   "mixed",
+  "pareto",
+  "cohort",
+  "tree",
   "filter",
 ];
 const FILTER_TYPES: PanelFilterDef["type"][] = ["enum", "multi_enum", "date_range", "number_range", "text_contains"];
@@ -80,6 +83,9 @@ const SAMPLE_SQL: Record<ChartType, string> = {
   sparkline: "SELECT 'Jan' AS month, 12 AS value UNION ALL SELECT 'Feb', 19",
   map: "SELECT 'Indonesia' AS region, 100 AS value UNION ALL SELECT 'Japan', 80",
   mixed: "SELECT 'Jan' AS month, 12 AS sales, 10 AS target, 8 AS forecast UNION ALL SELECT 'Feb', 19, 20, 15",
+  pareto: "SELECT 'Late' AS cause, 120 AS n UNION ALL SELECT 'Damaged', 60 UNION ALL SELECT 'Lost', 20",
+  cohort: "SELECT '2026-01' AS cohort, 0 AS month, 40 AS active UNION ALL SELECT '2026-01', 1, 36 UNION ALL SELECT '2026-02', 0, 25",
+  tree: "SELECT 1 AS id, NULL AS manager_id, 'Ani' AS name, 'Director' AS title UNION ALL SELECT 2, 1, 'Budi', 'Manager'",
   filter: "SELECT 1 AS value",
 };
 
@@ -162,6 +168,12 @@ export function defaultConfig(chartType: ChartType): PanelConfig {
     case "map":
       // Which columns are used by default depends on the map type.
       return { mapType: "choropleth", mapRegion: "indonesia", padding: 4, titlePosition: "top" };
+    case "pareto":
+      return { xColumn: 0, yColumn: 1, yAgg: "sum", padding: 4, titlePosition: "top" };
+    case "cohort":
+      return { categoryColumn: 0, periodColumn: 1, valueColumn: 2, padding: 4, titlePosition: "top" };
+    case "tree":
+      return { nodeColumn: 0, parentColumn: 1, nameColumn: 2, detailColumn: 3, padding: 4, titlePosition: "top" };
     case "mixed":
       return {
         xColumn: 0,

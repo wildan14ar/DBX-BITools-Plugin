@@ -1,6 +1,6 @@
 {
     "name": "BITools",
-    "description": "BI dashboards inside DBX: 29 chart types, shared filters, tabs and drill-down on the connections you already have. Read-only queries, PNG/PDF export, and tools for AI assistants.",
+    "description": "BI dashboards inside DBX: 32 chart types, shared filters, tabs and drill-down on the connections you already have. Read-only queries, PNG/PDF export, and tools for AI assistants.",
     "icon": "assets/plugin.svg",
     "tags": [
         "bi",
@@ -16,7 +16,7 @@
     "localizations": {
         "zh-CN": {
             "name": "BITools",
-            "description": "DBX 内的 BI 仪表板：基于现有连接，提供 29 种图表、共享筛选器、标签页和下钻。仅执行只读查询，支持导出 PNG/PDF，并为 AI 助手提供工具。"
+            "description": "DBX 内的 BI 仪表板：基于现有连接，提供 32 种图表、共享筛选器、标签页和下钻。仅执行只读查询，支持导出 PNG/PDF，并为 AI 助手提供工具。"
         }
     }
 }

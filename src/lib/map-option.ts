@@ -1,4 +1,5 @@
-import { areaOf, regionCenter, regionOnMap } from "./bundled-maps";
+import { aggregate } from "./aggregate";
+import { areaOf, MAP_REGIONS, mapRegionOf, provinceOf, regionCenter, regionOnMap } from "./bundled-maps";
 import type { ChartColors } from "./chart-colors";
 import type { PanelConfig } from "../types";
 
@@ -17,7 +18,28 @@ function numeric(value: unknown): number | null {
 export const mapTypeOf = (config: PanelConfig) => config.mapType ?? "choropleth";
 
 /** True when the data names regions instead of giving coordinates. */
-export const placedByRegion = (config: PanelConfig) => mapTypeOf(config) === "choropleth" || config.placeBy === "region";
+export const placedByRegion = (config: PanelConfig) => ["choropleth", "3d"].includes(mapTypeOf(config)) || config.placeBy === "region";
+
+/** True when the map starts at the provinces, and a click on one opens its regencies and cities. */
+export const drillsDown = (config: PanelConfig) =>
+  !!config.mapDrill && mapRegionOf(config.mapRegion) === "indonesia-districts" && placedByRegion(config) && !["flow", "heatmap"].includes(mapTypeOf(config));
+
+/** The config of a map that drills down, with this province open or, without one, all of them. */
+export const openProvince = (config: PanelConfig, province: string): PanelConfig =>
+  ({ ...config, mapProvince: province || undefined, ...(province ? { mapZoom: undefined, mapCenter: undefined } : {}) });
+
+const frameOf = (config: PanelConfig) => (drillsDown(config) && !config.mapProvince ? MAP_REGIONS.indonesia : areaOf(config));
+
+/** The region of the map that a name in the data belongs to. */
+function regionOf(config: PanelConfig, name: string): string | undefined {
+  if (!drillsDown(config)) return regionOnMap(areaOf(config).map, name);
+  const district = regionOnMap("districts", name);
+  if (!district) return undefined;
+  return config.mapProvince ? regionOnMap(areaOf(config).map, district) : provinceOf(district);
+}
+
+/** A name that no part of the map has; one in another province than the open one is fine. */
+const isUnknown = (config: PanelConfig, name: string) => (drillsDown(config) ? !regionOnMap("districts", name) : !regionOf(config, name));
 
 /** The columns a map reads; the defaults follow the usual order for its type. */
 export function mapColumns(config: PanelConfig) {
@@ -39,19 +61,18 @@ export function zoomRange(config: PanelConfig) {
 
 /** Values per region of the map, and the names in the data that it does not have. */
 export function regionValues(config: PanelConfig, rows: unknown[][]) {
-  const { map } = areaOf(config);
   const columns = mapColumns(config);
-  const totals = new Map<string, number>();
+  const values = new Map<string, number[]>();
   const unknown = new Set<string>();
   for (const row of rows) {
     const name = text(row[columns.name]);
     const value = numeric(row[columns.value]);
     if (!name || value === null) continue;
-    const own = regionOnMap(map, name);
-    if (own) totals.set(own, (totals.get(own) ?? 0) + value);
-    else unknown.add(name);
+    const own = regionOf(config, name);
+    if (own) values.set(own, [...(values.get(own) ?? []), value]);
+    else if (isUnknown(config, name)) unknown.add(name);
   }
-  return { data: [...totals].map(([name, value]) => ({ name, value })), unknown: [...unknown] };
+  return { data: [...values].map(([name, items]) => ({ name, value: aggregate(items, config.yAgg ?? "sum") })), unknown: [...unknown] };
 }
 
 /** The names in the data that the map cannot place. */
@@ -67,12 +88,12 @@ export function unknownRegions(config: PanelConfig, rows: unknown[][]): string[]
 export function rowOfMark(config: PanelConfig, rows: unknown[][], mark: string): unknown[] | undefined {
   const { name } = mapColumns(config);
   const byRegion = placedByRegion(config);
-  return rows.find((row) => (byRegion ? regionOnMap(areaOf(config).map, text(row[name])) : text(row[name])) === mark);
+  return rows.find((row) => (byRegion ? regionOf(config, text(row[name])) : text(row[name])) === mark);
 }
 
 function points(config: PanelConfig, rows: unknown[][]) {
   if (placedByRegion(config)) {
-    return regionValues(config, rows).data.map(({ name, value }) => ({ name, value: [...regionCenter(areaOf(config).map, name)!, value] }));
+    return regionValues(config, rows).data.map(({ name, value }) => ({ name, value: [...regionCenter(frameOf(config).map, name)!, value] }));
   }
   const columns = mapColumns(config);
   return rows.flatMap((row) => {
@@ -120,7 +141,7 @@ function steps(values: number[]) {
 }
 
 export function mapOption(config: PanelConfig, rows: unknown[][], columns: string[], colors: ChartColors): Record<string, unknown> {
-  const frame = areaOf(config);
+  const frame = frameOf(config);
   const type = mapTypeOf(config);
   const ramp = config.colorRange?.length ? config.colorRange : colors.ramp;
   const zoom = zoomRange(config);
@@ -136,7 +157,8 @@ export function mapOption(config: PanelConfig, rows: unknown[][], columns: strin
     ...(frame.bounds ? { boundingCoords: frame.bounds } : {}),
     aspectScale: frame.aspect ?? 0.75,
     left: 8, right: 8, top: 8, bottom: 8, preserveAspect: true,
-    roam: { both: true, zoom: "scale", move: "move", none: false }[config.mapRoam ?? "both"] ?? true,
+    // Zooming is for the buttons, which work whatever this says.
+    roam: ["both", "move"].includes(config.mapRoam ?? "both") ? "move" : false,
     roamTrigger: "global",
     zoom: zoom.start,
     ...(config.mapCenter?.length === 2 ? { center: config.mapCenter } : {}),
@@ -164,6 +186,29 @@ export function mapOption(config: PanelConfig, rows: unknown[][], columns: strin
     return option(data.map((item) => item.value), { color: ramp }, [{ type: "map", name, map: geo.map, geoIndex: 0, data }],
       // Only regions with data get a name, or a world map would be full of them.
       showLabels ? data.map((item) => ({ name: item.name, label: { ...label, show: true } })) : []);
+  }
+  if (type === "3d") {
+    const { data } = regionValues(config, rows);
+    const values = data.map((item) => item.value);
+    const most = Math.max(...values.map(Math.abs), 0) || 1;
+    return {
+      tooltip: { trigger: "item" }, visualMap: scale(values, { color: ramp }),
+      series: [{
+        // The height starts at zero, so that twice the value is twice as high.
+        type: "map3D", name, map: geo.map, data: data.map((item) => ({ ...item, height: (8 * Math.max(0, item.value)) / most })), regionHeight: 0.3,
+        boxWidth: 100, top: 0, bottom: 0, left: 0, right: 0,
+        itemStyle: { color: colors.surface, borderColor: colors.muted, borderWidth: 0.5 },
+        label: { show: showLabels, textStyle: { fontSize: 9, color: colors.muted } },
+        emphasis: { label: { show: true, textStyle: { fontSize: 10, color: colors.muted } }, itemStyle: { color: colors.series[0] } },
+        shading: "lambert", light: { main: { intensity: 0.8, alpha: 45, beta: 30 }, ambient: { intensity: 0.45 } },
+        viewControl: {
+          distance: 68, alpha: 55, minDistance: 25, maxDistance: 250, animationDurationUpdate: 0,
+          rotateSensitivity: ["both", "move"].includes(config.mapRoam ?? "both") ? 1 : 0,
+          panSensitivity: ["both", "move"].includes(config.mapRoam ?? "both") ? 1 : 0,
+          zoomSensitivity: 0,
+        },
+      }],
+    };
   }
   if (type === "flow") {
     const { lines, ends } = arrows(config, rows);

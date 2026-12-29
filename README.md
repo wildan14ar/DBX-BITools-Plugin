@@ -3,7 +3,7 @@
   <h1>BITools</h1>
   <p><strong>Business Intelligence dashboards built inside DBX — powered by your existing connections.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.20.81-blue.svg" alt="version" />
+    <img src="https://img.shields.io/badge/version-0.20.82-blue.svg" alt="version" />
     <img src="https://img.shields.io/badge/license-Apache--2.0-green.svg" alt="license" />
     <img src="https://img.shields.io/badge/DBX-%3E%3D0.6-orange.svg" alt="DBX version" />
     <img src="https://img.shields.io/badge/stack-React%20%7C%20Rust-575fc9.svg" alt="stack" />
@@ -33,7 +33,7 @@ BITools is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds 
 ## ✨ Features
 
 - 📊 **Multiple dashboards** at the root or inside a folder tree. Drag to sort or nest them, search in closed folders, and widen the sidebar for long names.
-- 📈 **29 chart types**: Text, KPI, Table (plain/pivot), Bar, Line, Area, Pie, Combo (bar + line, dual axis), Scatter, Gauge, Funnel, Treemap, Waterfall, Heatmap, Histogram, Progress (value vs target), Filter, Sunburst, Radar, Box Plot, Bullet, Sankey, Calendar Heatmap, Word Cloud, Gantt, Packed Bubble, Sparkline, Map, and Mixed (combine bar/line/area with dual axes). Bar/Line/Area support stacking by a series column.
+- 📈 **32 chart types**: Text, KPI, Table (plain/pivot), Bar, Line, Area, Pie, Combo (bar + line, dual axis), Scatter, Gauge, Funnel, Treemap, Waterfall, Heatmap, Histogram, Progress (value vs target), Filter, Sunburst, Radar, Box Plot, Bullet, Sankey, Calendar Heatmap, Word Cloud, Gantt, Packed Bubble, Sparkline, Map, Mixed (combine bar/line/area with dual axes), Pareto, Cohort (retention), and Org Chart. Bar/Line/Area support stacking by a series column.
 - 🔎 **Filter bar** above the charts: searchable lists, a calendar with quick periods, number ranges and text, added to the SQL for you.
 - 🥧 **Readable by default**: a pie shows its 5 largest items and joins the rest into *Other*; bars show 10.
 - 🧱 **12-column canvas** with `react-grid-layout` — drag and resize panels in edit mode; view mode keeps the same static layout.
@@ -85,7 +85,7 @@ bun run build
 npx @dbx-app/plugin-cli package .
 ```
 
-Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.81-linux-x64.dbxp`.
+Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.82-linux-x64.dbxp`.
 
 To install a downloaded or self-built package:
 
@@ -267,7 +267,7 @@ Changing a filter re-runs the panels it affects automatically. MCP can drive the
 
 <img src="docs/images/chart-config.webp" alt="Chart Config beside a dashboard in Edit mode" />
 
-**Items to show:** pie shows the 5 largest items, bar, combo and funnel 10, treemap 20. Pie and treemap join the rest into *Other*, so shares stay right. Hours, dates and other sequences are shown in full. Change it for good under **Items to show** in Chart Config (`limit`, 0 for all; `groupOther`), or just for now with the *Top 5* list in the card header, which appears when something is left out.
+**Items to show:** pie shows the 5 largest items, bar, combo and funnel 10, treemap and pareto 20. Pie, treemap and pareto join the rest into *Other*, so shares stay right. Hours, dates and other sequences are shown in full. Change it for good under **Items to show** in Chart Config (`limit`, 0 for all; `groupOther`), or just for now with the *Top 5* list in the card header, which appears when something is left out.
 
 <img src="docs/images/text-styles.webp" alt="Text panels as a section title, a note and callouts" />
 

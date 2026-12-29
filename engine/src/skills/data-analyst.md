@@ -60,6 +60,9 @@ Do not present a number that fails a check. Fix it, or show it with the problem 
 | Multi-dimensional comparison | radar |
 | Distribution with outliers | boxplot |
 | Actual vs target by category | bullet |
+| Which few causes or products make up most of the total | pareto (see paretoNote) |
+| How many of a group stay over time (employees, customers) | cohort (see cohortNote) |
+| Who reports to whom, or another hierarchy of records | tree (see treeNote) |
 | Flow between stages | sankey |
 | Project timeline | gantt |
 | Size comparison without axes | packedbubble |

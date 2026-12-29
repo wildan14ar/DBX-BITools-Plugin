@@ -27,6 +27,9 @@ export type ChartType =
   | "sparkline"
   | "map"
   | "mixed"
+  | "pareto"
+  | "cohort"
+  | "tree"
   | "filter";
 
 export type Aggregation = "sum" | "avg" | "count" | "min" | "max" | "last";
@@ -236,8 +239,23 @@ export interface PanelConfig {
   mapControls?: boolean;
   /** Map: a smooth color scale, or classes with about as many values each. */
   mapScale?: "continuous" | "steps";
-  /** Map visualization type: choropleth (colored regions), bubble (sized circles), effect (ripple), flow (arrows), or heatmap (density). */
-  mapType?: "choropleth" | "bubble" | "effect" | "flow" | "heatmap";
+  /** Map visualization type: choropleth (colored regions), bubble (sized circles), effect (ripple), flow (arrows), heatmap (density) or 3d (raised regions). */
+  mapType?: "choropleth" | "bubble" | "effect" | "flow" | "heatmap" | "3d";
+  /** Map of the districts: starts at the provinces, and a click opens one. */
+  mapDrill?: boolean;
+  /** Pareto: the share in percent that the most important items make up. */
+  cutoff?: number;
+  /** Cohort: the column with the number of the period, and what a cell says. */
+  periodColumn?: number;
+  cohortMode?: "percent" | "value";
+  /** Tree: id of a row, id of the row above it, and its texts; -1 for none. */
+  nodeColumn?: number;
+  parentColumn?: number;
+  nameColumn?: number;
+  detailColumn?: number;
+  treeLayout?: "horizontal" | "vertical";
+  /** Tree: levels that are open at the start. */
+  treeDepth?: number;
   showRegionLabels?: boolean;
   titlePosition?: string;
   titleAlign?: string;

@@ -2,8 +2,11 @@ import { expect, test } from "bun:test";
 import * as echarts from "echarts";
 import { CHART_TYPES, defaultConfig } from "../src/dashboard";
 import { BUNDLED_MAPS, MAP_REGIONS, PROVINCES, regionCenter, regionOnMap } from "../src/lib/bundled-maps";
-import { buildChartOption } from "../src/lib/chart";
-import { mapName, regionValues, rowOfMark, unknownRegions, zoomRange } from "../src/lib/map-option";
+import { buildChartOption, paretoItems } from "../src/lib/chart";
+import { LIGHT_COLORS } from "../src/lib/chart-colors";
+import { cohortTable } from "../src/lib/cohort-option";
+import { openLevels, treeOf } from "../src/lib/tree-option";
+import { drillsDown, mapName, openProvince, regionValues, rowOfMark, unknownRegions, zoomRange } from "../src/lib/map-option";
 import { chartClickFilter } from "../src/lib/click-filter";
 import type { ChartType, PanelConfig } from "../src/types";
 
@@ -25,19 +28,19 @@ function draw(type: ChartType, config: PanelConfig, names: string[], rows: unkno
 const RED = { colorRange: ["#ff0000", "#ff0000"] };
 const reds = (svg: string) => (svg.match(/fill="(rgb\(255,0,0\)|#ff0000|#f00|red)"/g) ?? []).length;
 
-test("every chart type draws with its default config, also without values", () => {
-  const rows: Partial<Record<ChartType, unknown[][]>> = {
-    calendar: [["2026-01-01", 5, 1], ["2026-01-02", 9, 1]],
-    gantt: [["A", "2026-01-01", "2026-01-09"], ["B", "2026-01-03", "2026-02-01"]],
-    sankey: [["A", "B", 5], ["B", "C", 3]],
-    map: [["Jawa Barat", 5], ["Bali", 3]],
-  };
-  // The word cloud measures its words on a canvas, which only a browser has.
-  for (const type of CHART_TYPES.filter((kind) => kind !== "wordcloud")) {
-    draw(type, defaultConfig(type), ["a", "b", "c"], rows[type] ?? [["Jan", 100, 5], ["Feb", 200, null], ["Mar", 150, 8]]);
+const SAMPLE_ROWS: Partial<Record<ChartType, unknown[][]>> = {
+  calendar: [["2026-01-01", 5, 1], ["2026-01-02", 9, 1]],
+  gantt: [["A", "2026-01-01", "2026-01-09"], ["B", "2026-01-03", "2026-02-01"]],
+  sankey: [["A", "B", 5], ["B", "C", 3]],
+  map: [["Jawa Barat", 5], ["Bali", 3]],
+};
+// The word cloud measures its words on a canvas, which only a browser has.
+for (const type of CHART_TYPES.filter((kind) => kind !== "wordcloud")) {
+  test(`${type} draws with its default config, also without values`, () => {
+    draw(type, defaultConfig(type), ["a", "b", "c"], SAMPLE_ROWS[type] ?? [["Jan", 100, 5], ["Feb", 200, null], ["Mar", 150, 8]]);
     draw(type, defaultConfig(type), ["a", "b", "c"], [[null, null, null]]);
-  }
-});
+  });
+}
 
 test("mixed charts draw on both axes and use the column names", () => {
   const rows = [["Jan", 100, 5], ["Feb", 200, null]];
@@ -170,4 +173,63 @@ test("one province shows its own districts only", () => {
   const rows = [["Kota Bandung", 5], ["Garut", 2], ["Surabaya", 9]];
   expect(regionValues(config, rows).unknown).toEqual(["Surabaya"]);
   expect(reds(draw("map", config, ["kabupaten", "nilai"], rows))).toBeGreaterThanOrEqual(2);
+});
+
+const DRILL: PanelConfig = { mapRegion: "indonesia-districts", mapDrill: true };
+
+test("a map that drills down starts at the provinces and opens one", () => {
+  const rows = [["Kota Bandung", 5], ["Garut", 2], ["Surabaya", 9], ["Atlantis", 1]];
+  expect(regionValues(DRILL, rows)).toEqual({ data: [{ name: "Jawa Barat", value: 7 }, { name: "Jawa Timur", value: 9 }], unknown: ["Atlantis"] });
+  expect(regionValues({ ...DRILL, yAgg: "avg" }, rows).data[0].value).toBe(3.5);
+  expect(rowOfMark(DRILL, rows, "Jawa Timur")).toEqual(["Surabaya", 9]);
+  expect(rowOfMark(DRILL, rows, "Bali")).toBeUndefined();
+  const open = openProvince({ ...DRILL, mapZoom: 4 }, "Jawa Barat");
+  // Surabaya is elsewhere, not unknown.
+  expect(regionValues(open, rows)).toEqual({ data: [{ name: "Kota Bandung", value: 5 }, { name: "Kab. Garut", value: 2 }], unknown: ["Atlantis"] });
+  expect(zoomRange(open).start).toBe(1);
+  for (const config of [DRILL, open]) expect(reds(draw("map", { ...config, ...RED }, ["kota", "n"], rows))).toBeGreaterThanOrEqual(2);
+  for (const other of [{ mapRegion: "indonesia" }, { mapType: "heatmap" }, { mapType: "bubble" }] as PanelConfig[]) expect(drillsDown({ ...DRILL, ...other })).toBe(false);
+  expect(drillsDown({ ...DRILL, mapType: "bubble", placeBy: "region" })).toBe(true);
+});
+
+test("a 3D map is as high as its values", () => {
+  const option = buildChartOption({ mapType: "3d", mapRegion: "indonesia" }, "map", { columns: [], rows: [["Bali", 10], ["Aceh", 5], ["Papua", -5]] }) as { series: Array<{ type: string; data: Array<{ height: number }> }> };
+  expect(option.series[0].type).toBe("map3D");
+  expect(option.series[0].data.map((item) => item.height)).toEqual([8, 4, 0]);
+});
+
+test("a pareto chart shows the largest first and marks those that reach the cutoff", () => {
+  const rows = [["C", 10], ["A", 50], ["B", 20], ["A", 10], ["D", 6], ["E", 4], ["F", -3]];
+  const items = (config: PanelConfig) => paretoItems(config, rows, LIGHT_COLORS).map((item) => [item.name, Math.round(item.share), item.vital]);
+  expect(items({})).toEqual([["A", 60, true], ["B", 80, true], ["C", 90, false], ["D", 96, false], ["E", 100, false]]);
+  expect(items({ cutoff: 50 }).filter((item) => item[2])).toHaveLength(1);
+  // What is left out still counts in the shares.
+  expect(items({ limit: 2 })).toEqual([["A", 60, true], ["B", 80, true], ["Other (3)", 100, false]]);
+  expect(items({ limit: 2, groupOther: false })).toEqual([["A", 60, true], ["B", 80, true]]);
+  const svg = draw("pareto", { format: { style: "currency", currency: "IDR" } }, ["sebab", "n"], rows);
+  expect(svg).toContain("100%");
+  expect(draw("pareto", {}, ["a", "b"], [["A", 0]])).toBe("");
+});
+
+test("a cohort chart gives shares of the first period", () => {
+  const rows = [["Feb 2026", 1, 8], ["Jan 2026", 0, 40], ["Jan 2026", 10, 10], ["Jan 2026", 2, 30], ["Feb 2026", 0, 16], ["Mar 2026", 1, 5]];
+  const table = cohortTable({}, rows);
+  expect(table.cohorts).toEqual(["Jan 2026", "Feb 2026", "Mar 2026"]);
+  expect(table.periods).toEqual(["0", "1", "2", "10"]);
+  expect(table.sizes).toEqual([40, 16, null]);
+  const svg = draw("cohort", {}, ["masuk", "bulan", "aktif"], rows);
+  for (const text of ["75%", "50%", "Jan 2026 (40)"]) expect(svg).toContain(text);
+  expect(draw("cohort", { cohortMode: "value" }, ["masuk", "bulan", "aktif"], rows)).toContain(">30<");
+});
+
+test("an org chart keeps every row, also with missing managers and loops", () => {
+  const rows = [[1, 1, "Ani", "Direktur"], [2, 1, "Budi", null], [3, 2, "Citra", "Staf"], [4, 99, "Dedi", ""], [5, 6, "Eka", ""], [6, 5, "Fajar", ""], [2, 3, "Ganda", ""]];
+  const trees = treeOf({}, rows);
+  expect(trees.map((tree) => [tree.name, tree.below])).toEqual([["Ani", 2], ["Dedi", 0], ["Eka", 1]]);
+  expect(treeOf({}, [["Budi", "Ani"], ["Ani", null]])[0]).toMatchObject({ name: "Ani", children: [{ name: "Budi" }] });
+  const wide = [[1, null], ...Array.from({ length: 5 }, (_, i) => [10 + i, 1]), ...Array.from({ length: 40 }, (_, i) => [100 + i, 10 + (i % 5)])];
+  expect([openLevels(trees), openLevels(treeOf({}, wide))]).toEqual([2, 1]);
+  for (const treeLayout of ["horizontal", "vertical"] as const) {
+    expect(draw("tree", { treeLayout }, ["id", "atasan", "nama", "jabatan"], rows)).toContain("Citra");
+  }
 });

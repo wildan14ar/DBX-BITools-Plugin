@@ -12,6 +12,7 @@ pub const CHART_TYPES: &[&str] = &[
     "heatmap", "histogram", "progress", "filter",
     "sunburst", "radar", "boxplot", "bullet", "sankey", "calendar",
     "wordcloud", "gantt", "packedbubble", "sparkline", "map", "mixed",
+    "pareto", "cohort", "tree",
 ];
 
 pub fn default_config(chart_type: &str) -> Value {
@@ -46,6 +47,9 @@ pub fn default_config(chart_type: &str) -> Value {
         "packedbubble" => json!({ "xColumn": 0, "yColumn": 1, "sizeColumn": 2, "padding": 4, "titlePosition": "top" }),
         "sparkline" => json!({ "xColumn": 0, "yColumn": 1, "padding": 4, "titlePosition": "top" }),
         "map" => json!({ "mapType": "choropleth", "mapRegion": "indonesia", "padding": 4, "titlePosition": "top" }),
+        "pareto" => json!({ "xColumn": 0, "yColumn": 1, "yAgg": "sum", "padding": 4, "titlePosition": "top" }),
+        "cohort" => json!({ "categoryColumn": 0, "periodColumn": 1, "valueColumn": 2, "padding": 4, "titlePosition": "top" }),
+        "tree" => json!({ "nodeColumn": 0, "parentColumn": 1, "nameColumn": 2, "detailColumn": 3, "padding": 4, "titlePosition": "top" }),
         "mixed" => json!({
             "xColumn": 0,
             "mixedConfig": [

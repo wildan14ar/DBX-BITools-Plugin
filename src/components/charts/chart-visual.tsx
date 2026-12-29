@@ -1,8 +1,8 @@
-import { useMemo } from "react";
+import { useMemo, useRef, useState } from "react";
 import { buildChartOption, resultColumns, resultRows } from "../../lib/chart";
 import { chartClickFilter, clickValues, markColumn } from "../../lib/click-filter";
 import { useChartColors } from "../../lib/chart-theme";
-import { rowOfMark } from "../../lib/map-option";
+import { drillsDown, openProvince, rowOfMark } from "../../lib/map-option";
 import type { Panel, PanelFilterDef, QueryResult } from "../../types";
 import EChart from "./echart";
 import EmptyState from "./empty-state";
@@ -12,6 +12,7 @@ import TableChart from "./table-chart";
 import type { ClickFilterProps } from "./table-chart";
 import TextChart from "./text-chart";
 import MapChart from "./MapChart";
+import ZoomChart from "./zoom-chart";
 
 const NO_FILTERS: PanelFilterDef[] = [];
 const CHART_TYPES_WITH_DATA = [
@@ -19,11 +20,19 @@ const CHART_TYPES_WITH_DATA = [
   "funnel", "treemap", "waterfall", "heatmap", "histogram", "progress",
   "sunburst", "radar", "boxplot", "bullet", "sankey", "calendar",
   "wordcloud", "gantt", "packedbubble", "sparkline", "map", "mixed",
+  "pareto", "cohort", "tree",
 ];
+
+/** The result from before as long as the rows are the same, so that a refresh does not fold an opened tree. */
+function useSteadyResult(result: QueryResult | undefined, steady: boolean): QueryResult | undefined {
+  const kept = useRef(result);
+  if (kept.current !== result && !(steady && JSON.stringify(kept.current?.rows) === JSON.stringify(result?.rows))) kept.current = result;
+  return kept.current;
+}
 
 export default function ChartVisual({
   panel,
-  result,
+  result: latest,
   filterValues,
   onFilterValues,
   filters = NO_FILTERS,
@@ -38,11 +47,15 @@ export default function ChartVisual({
   onDrill?: (row?: unknown[]) => void;
 } & Omit<ClickFilterProps, "filterValues">) {
   const colors = useChartColors();
+  const result = useSteadyResult(latest, panel.chartType === "tree");
+  const [province, setProvince] = useState("");
+  const drillsMap = panel.chartType === "map" && drillsDown(panel.config);
+  const config = useMemo(() => (drillsMap ? openProvince(panel.config, province) : panel.config), [drillsMap, panel.config, province]);
   const option = useMemo(
     () => CHART_TYPES_WITH_DATA.includes(panel.chartType)
-      ? buildChartOption(panel.config, panel.chartType, result, colors)
+      ? buildChartOption(config, panel.chartType, result, colors)
       : null,
-    [panel.config, panel.chartType, result, colors]
+    [config, panel.chartType, result, colors]
   );
 
   const clickFilter = onFilter ? chartClickFilter(panel.chartType, panel.config, filters, resultColumns(result)) : null;
@@ -50,8 +63,12 @@ export default function ChartVisual({
     // Skip marks that are not data, such as the total of a waterfall.
     const rows = resultRows(result);
     const row = panel.chartType === "map"
-      ? rowOfMark(panel.config, rows, name)
+      ? rowOfMark(config, rows, name)
       : rows.find((item) => String(item[panel.config.xColumn ?? 0] ?? "") === name);
+    if (drillsMap && !province) {
+      if (row) setProvince(name);
+      return;
+    }
     if (onDrill) {
       if (row) onDrill(row);
       return;
@@ -64,7 +81,9 @@ export default function ChartVisual({
     case "text": return <TextChart config={panel.config} result={result} />;
     case "kpi": return <KpiChart config={panel.config} result={result} onDrill={onDrill && (() => onDrill())} />;
     case "table": return <TableChart config={panel.config} result={result} filters={filters} filterValues={filterValues} onFilter={onFilter} onDrill={onDrill} />;
-    case "map": return option ? <MapChart config={panel.config} option={option} result={result} onSelect={(clickFilter || onDrill) && panel.config.mapType !== "flow" ? selectCategory : undefined} /> : <EmptyState />;
+    case "map": return option ? <MapChart config={config} option={option} result={result} onBack={drillsMap && province ? () => setProvince("") : undefined} onSelect={(clickFilter || onDrill || (drillsMap && !province)) && panel.config.mapType !== "flow" ? selectCategory : undefined} /> : <EmptyState />;
+    case "tree": return option ? <ZoomChart kind="tree" option={option} buttons={config.roam ?? true} /> : <EmptyState />;
+    case "treemap": return option ? <ZoomChart kind="treemap" option={option} buttons={config.roam ?? false} onSelect={clickFilter || onDrill ? selectCategory : undefined} /> : <EmptyState />;
     case "filter":
       return (
         <div className="filter-preview">

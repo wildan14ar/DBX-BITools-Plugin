@@ -1,3 +1,6 @@
+import { aggregate } from "./aggregate";
+import { cohortOption } from "./cohort-option";
+import { treeOption } from "./tree-option";
 import { LIGHT_COLORS, paletteColors } from "./chart-colors";
 import type { ChartColors } from "./chart-colors";
 import { showsLabels, showsLegend, supportsConfig } from "./chart-config";
@@ -6,6 +9,8 @@ import { naturalOrder, readsDown } from "./natural-order";
 import { mapOption } from "./map-option";
 import { topItems } from "./top-items";
 import type { Aggregation, ChartType, NumberFormat, PanelConfig, QueryResult } from "../types";
+
+export { aggregate };
 
 export const TABLE_PAGE_SIZE = 50;
 
@@ -21,19 +26,6 @@ export function pageSlice<T>(items: T[], page: number, size = TABLE_PAGE_SIZE) {
     end: Math.min(start + size, items.length),
     total: items.length,
   };
-}
-
-export function aggregate(values: unknown[], agg: Aggregation | string): number {
-  const nums = values.map((value) => parseFloat(String(value))).filter((n) => !Number.isNaN(n));
-  switch (agg) {
-    case "count": return nums.length;
-    case "sum": return nums.reduce((a, b) => a + b, 0);
-    case "avg": return nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0;
-    case "min": return nums.length ? Math.min(...nums) : 0;
-    case "max": return nums.length ? Math.max(...nums) : 0;
-    case "last": return nums.at(-1) ?? 0;
-    default: return 0;
-  }
 }
 
 export function resultColumns(result?: QueryResult): string[] {
@@ -306,13 +298,67 @@ function treemapOption(config: PanelConfig, rows: unknown[][], colors: ChartColo
     tooltip: { trigger: "item" },
     series: [{
       type: "treemap",
-      roam: config.roam ?? false,
+      roam: config.roam ? "move" : false,
       // A click can filter the dashboard; it must not zoom as well.
       nodeClick: config.breadcrumb ? "zoomToNode" : false,
       breadcrumb: { show: config.breadcrumb ?? false },
       label: labels(config, undefined, showsLabels("treemap", config)),
       itemStyle: { borderColor: colors.surface, borderWidth: 0, gapWidth: 2 },
       data: parts(config, "treemap", rows, colors).map((part, i) => ({ itemStyle: { color: tiles[i % tiles.length] }, ...part })),
+    }],
+  };
+}
+
+/** The largest items first, with the share they reach together; those that make up the cutoff stand out. */
+export function paretoItems(config: PanelConfig, rows: unknown[][], colors: ChartColors) {
+  const yIdx = config.yColumn ?? 1;
+  // A share of a total means nothing for amounts below zero.
+  const joined = aggregateRows(rows, config.xColumn ?? 0, yIdx, config.yAgg ?? "sum").filter((row) => num(row[yIdx]) > 0);
+  const total = joined.reduce((sum, row) => sum + num(row[yIdx]), 0);
+  const items = parts(config, "pareto", joined, colors);
+  const isRest = (item: (typeof items)[number]) => item.itemStyle !== undefined;
+  items.sort((a, b) => Number(isRest(a)) - Number(isRest(b)) || b.value - a.value);
+  const cutoff = config.cutoff ?? 80;
+  let sum = 0;
+  return items.map((item) => {
+    const before = total ? (sum / total) * 100 : 0;
+    sum += item.value;
+    return { name: item.name, value: item.value, share: total ? (sum / total) * 100 : 0, vital: !isRest(item) && before < cutoff - 1e-9 };
+  });
+}
+
+function paretoOption(config: PanelConfig, rows: unknown[][], columns: string[], colors: ChartColors) {
+  const items = paretoItems(config, rows, colors);
+  if (!items.length) return null;
+  const cutoff = config.cutoff ?? 80;
+  // Items that are left out count in the shares, so the last share tells the whole.
+  const total = (items.reduce((sum, item) => sum + item.value, 0) / items.at(-1)!.share) * 100;
+  const [bar, line] = [config.barColor || colors.series[0], config.lineColor || colors.series[1]];
+  const percent = (value: unknown) => `${Math.round(num(value) * 10) / 10}%`;
+  const hasLegend = showsLegend("pareto", config);
+  return {
+    ...BASE,
+    color: [bar, line],
+    tooltip: { trigger: "axis" },
+    legend: legend(hasLegend),
+    grid: { left: 8, right: 14, top: plotTop(hasLegend), bottom: 4, containLabel: true },
+    xAxis: axisTitle({ type: "category", data: items.map((item) => item.name), axisLabel: { fontSize: 9 } }, config.axisTitleX),
+    yAxis: [
+      // Up to the total, so that both axes agree: a bar is as high as its share.
+      axisTitle({ type: "value", min: 0, max: total, axisLabel: { fontSize: 9, showMaxLabel: false }, splitLine: { show: false } }, config.axisTitleY),
+      { type: "value", min: 0, max: 100, axisLabel: { fontSize: 9, formatter: "{value}%" } },
+    ],
+    series: [{
+      name: columns[config.yColumn ?? 1] ?? "Value", type: "bar", barMaxWidth: 60,
+      data: items.map((item) => ({ value: item.value, itemStyle: { opacity: item.vital ? 1 : 0.35 } })),
+      itemStyle: { borderRadius: [4, 4, 0, 0] }, label: { ...labels(config), position: "top", opacity: 1 }, ...animation,
+    }, {
+      name: "Cumulative share", type: "line", yAxisIndex: 1, data: items.map((item) => item.share),
+      tooltip: { valueFormatter: percent },
+      ...(cutoff > 0 && cutoff < 100 ? { markLine: {
+        silent: true, symbol: "none", data: [{ yAxis: cutoff }],
+        lineStyle: { color: colors.muted, type: "dashed" }, label: { show: cutoff % 20 !== 0, formatter: `${cutoff}%`, position: "insideStartTop", fontSize: 9, color: colors.muted },
+      } } : {}),
     }],
   };
 }
@@ -862,8 +908,11 @@ function formatted(option: Record<string, unknown>, config: PanelConfig, chartTy
     : axis;
   const formatOf = (index: number) => (chartType === "combo" && index === 1 ? lineFormat : config.format);
   const onAxis = (axis: unknown) => Array.isArray(axis)
-    ? axis.map((item: Axis, index) => withAxis(item, formatOf(index)))
+    ? axis.map((item: Axis, index) => (isShare(index) ? item : withAxis(item, formatOf(index))))
     : axis && withAxis(axis as Axis, config.format);
+
+  // The second axis of a pareto chart is a share, which keeps its percent sign.
+  const isShare = (index: number) => chartType === "pareto" && index === 1;
 
   const next: Record<string, unknown> = { ...option };
   if (option.yAxis) next.yAxis = onAxis(option.yAxis);
@@ -871,6 +920,7 @@ function formatted(option: Record<string, unknown>, config: PanelConfig, chartTy
   if (option.visualMap) next.visualMap = { ...option.visualMap, formatter: scaleFormatter(writer({ ...config.format, compact: true })) };
   if (chartType !== "combo") next.tooltip = { ...(option.tooltip as object), valueFormatter: writer(config.format) };
   next.series = (option.series as Series[]).map((series, index) => {
+    if (isShare(index)) return series;
     const write = writer(formatOf(index));
     const showsValue = series.label && (!series.label.formatter || series.label.formatter === "{c}") && chartType !== "treemap";
     return {
@@ -890,7 +940,8 @@ export function buildChartOption(
   theme: ChartColors = LIGHT_COLORS
 ): Record<string, unknown> | null {
   const option = chartOption(config, chartType, result, theme);
-  return option && supportsConfig(chartType, "format") ? formatted(option, config, chartType) : option;
+  // A cohort writes its own numbers: most of them are shares.
+  return option && chartType !== "cohort" && supportsConfig(chartType, "format") ? formatted(option, config, chartType) : option;
 }
 
 function chartOption(
@@ -937,6 +988,9 @@ function chartOption(
     case "packedbubble": return packedbubbleOption(config, rows, colors);
     case "sparkline": return sparklineOption(config, rows, colors);
     case "map": return mapOption(config, rows, resultColumns(result), colors);
+    case "pareto": return paretoOption(config, rows, resultColumns(result), colors);
+    case "cohort": return cohortOption(config, rows, colors);
+    case "tree": return treeOption(config, rows, colors);
     case "mixed": return mixedOption(config, rows, resultColumns(result), colors);
     case "pie": {
       const mode = config.pieMode || "donut";

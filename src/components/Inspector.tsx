@@ -26,7 +26,7 @@ import { configForType, DEFAULT_MAX_ROWS, hasOwnColors, MAX_ROWS, showsLabels, s
 import { resultRows } from "../lib/chart";
 import { needsQuery } from "../lib/filter-text";
 import { MAP_REGIONS, mapRegionOf, PROVINCES } from "../lib/bundled-maps";
-import { mapColumns, placedByRegion } from "../lib/map-option";
+import { drillsDown, mapColumns, placedByRegion } from "../lib/map-option";
 import { defaultLimit, limitChoices } from "../lib/top-items";
 import { dashboardFilters, filterKey } from "../lib/filters";
 import { TextFields } from "./editor/text-fields";
@@ -42,6 +42,7 @@ const CHART_LABELS: Record<ChartType, string> = {
   bullet: "Bullet", sankey: "Sankey", calendar: "Calendar",
   wordcloud: "Word Cloud", gantt: "Gantt", packedbubble: "Bubbles",
   sparkline: "Sparkline", map: "Map", mixed: "Mixed",
+  pareto: "Pareto", cohort: "Cohort", tree: "Org Chart",
 };
 const ALIGNMENTS = [
   { value: "left", label: "Left" }, { value: "center", label: "Center" }, { value: "right", label: "Right" },
@@ -803,11 +804,12 @@ function ConfigFields({
                 { value: "effect", label: "Effect" },
                 { value: "flow", label: "Flow" },
                 { value: "heatmap", label: "Heatmap" },
+                { value: "3d", label: "3D (trial)" },
               ]}
             />
           </Field>
           
-          {(config.mapType ?? "choropleth") !== "choropleth" && (
+          {!["choropleth", "3d"].includes(config.mapType ?? "choropleth") && (
             <Field label="Place by">
               <Segmented value={config.placeBy ?? "coordinates"} onChange={(placeBy) => patchConfig({ placeBy })} options={[{ value: "coordinates", label: "Coordinates" }, { value: "region", label: "Region name" }]} />
             </Field>
@@ -876,7 +878,15 @@ function ConfigFields({
               {Object.entries(MAP_REGIONS).map(([key, { label }]) => <option key={key} value={key}>{label}</option>)}
             </select>
           </Field>
-          {mapRegionOf(config.mapRegion) === "indonesia-districts" && (
+          {mapRegionOf(config.mapRegion) === "indonesia-districts" && placedByRegion(config) && config.mapType !== "flow" && config.mapType !== "heatmap" && (
+            <div className="ed-style-row">
+              <Toggle label="Start at the provinces, click to open one" value={config.mapDrill ?? false} onChange={(value) => patchConfig({ mapDrill: value || undefined })} />
+            </div>
+          )}
+          {placedByRegion(config) && config.mapType !== "flow" && (
+            <AggSelect value={config.yAgg ?? "sum"} onChange={(yAgg) => patchConfig({ yAgg })} />
+          )}
+          {mapRegionOf(config.mapRegion) === "indonesia-districts" && !drillsDown(config) && (
             <Field label="Province">
               <select value={config.mapProvince ?? ""} onChange={(e: ChangeEvent<HTMLSelectElement>) => patchConfig({ mapProvince: e.currentTarget.value || undefined })}>
                 <option value="">All provinces</option>
@@ -917,6 +927,61 @@ function ConfigFields({
           <Field label="Max">
             <NumberField value={config.max} onChange={(max) => patchConfig({ max })} />
           </Field>
+        </>
+      )}
+
+      {chartType === "pareto" && (
+        <>
+          <ColumnSelect columns={columns} value={config.xColumn ?? 0} onChange={(xColumn) => patchConfig({ xColumn })} label="Category" />
+          <ColumnSelect columns={columns} value={config.yColumn ?? 1} onChange={(yColumn) => patchConfig({ yColumn })} label="Value" />
+          <AggSelect value={config.yAgg ?? "sum"} onChange={(yAgg) => patchConfig({ yAgg })} />
+          <Field label="Cutoff (%)">
+            <NumberField value={config.cutoff} placeholder="80" onChange={(cutoff) => patchConfig({ cutoff })} />
+          </Field>
+          <Field label="Bar color">
+            <ColorField value={config.barColor ?? ""} fallback={colors.series[0]} onChange={(value) => patchConfig({ barColor: value || undefined })} />
+          </Field>
+          <Field label="Line color">
+            <ColorField value={config.lineColor ?? ""} fallback={colors.series[1]} onChange={(value) => patchConfig({ lineColor: value || undefined })} />
+          </Field>
+        </>
+      )}
+
+      {chartType === "cohort" && (
+        <>
+          <ColumnSelect columns={columns} value={config.categoryColumn ?? 0} onChange={(categoryColumn) => patchConfig({ categoryColumn })} label="Cohort" />
+          <ColumnSelect columns={columns} value={config.periodColumn ?? 1} onChange={(periodColumn) => patchConfig({ periodColumn })} label="Period (0, 1, 2…)" />
+          <ColumnSelect columns={columns} value={config.valueColumn ?? 2} onChange={(valueColumn) => patchConfig({ valueColumn })} label="Number still there" />
+          <Field label="Cells show">
+            <Segmented value={config.cohortMode ?? "percent"} onChange={(cohortMode) => patchConfig({ cohortMode })} options={[{ value: "percent", label: "Share" }, { value: "value", label: "Number" }]} />
+          </Field>
+          <Field label="Color range">
+            <ColorListField label="Color range" value={config.colorRange} fallback={colors.ramp} onChange={(colorRange) => patchConfig({ colorRange })} />
+          </Field>
+          <Field label="Min">
+            <NumberField value={config.min} onChange={(min) => patchConfig({ min })} />
+          </Field>
+          <Field label="Max">
+            <NumberField value={config.max} onChange={(max) => patchConfig({ max })} />
+          </Field>
+        </>
+      )}
+
+      {chartType === "tree" && (
+        <>
+          <ColumnSelect columns={columns} value={config.nodeColumn ?? 0} onChange={(nodeColumn) => patchConfig({ nodeColumn })} label="Id" />
+          <ColumnSelect columns={columns} value={config.parentColumn ?? 1} onChange={(parentColumn) => patchConfig({ parentColumn })} label="Id of the one above (manager)" />
+          <ColumnSelect columns={columns} value={(config.nameColumn ?? 2) < columns.length ? config.nameColumn ?? 2 : -1} allowNone onChange={(nameColumn) => patchConfig({ nameColumn })} label="Name" />
+          <ColumnSelect columns={columns} value={(config.detailColumn ?? 3) < columns.length ? config.detailColumn ?? 3 : -1} allowNone onChange={(detailColumn) => patchConfig({ detailColumn })} label="Second line" />
+          <Field label="Layout">
+            <Segmented value={config.treeLayout ?? "horizontal"} onChange={(treeLayout) => patchConfig({ treeLayout })} options={[{ value: "horizontal", label: "Left to right" }, { value: "vertical", label: "Top down" }]} />
+          </Field>
+          <Field label="Open levels">
+            <NumberField value={config.treeDepth} placeholder="Auto" onChange={(treeDepth) => patchConfig({ treeDepth })} />
+          </Field>
+          <div className="ed-style-row">
+            <Toggle label="Zoom and move" value={config.roam ?? true} onChange={(roam) => patchConfig({ roam })} />
+          </div>
         </>
       )}
 

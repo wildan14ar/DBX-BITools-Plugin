@@ -1,5 +1,5 @@
 {
-  "defaultLimit": { "pie": 5, "bar": 10, "combo": 10, "funnel": 10, "treemap": 20, "sunburst": 20, "radar": 0, "wordcloud": 30, "packedbubble": 50 },
+  "defaultLimit": { "pie": 5, "bar": 10, "combo": 10, "funnel": 10, "treemap": 20, "sunburst": 20, "radar": 0, "wordcloud": 30, "packedbubble": 50, "pareto": 20 },
   "commonConfig": ["padding", "titlePosition", "titleAlign", "titleBold", "titleItalic", "titleStrikethrough", "titleColor", "titleSize", "filters", "maxRows", "metric"],
   "datePresets": ["today", "yesterday", "last_7_days", "last_30_days", "this_week", "last_week", "this_month", "last_month", "this_quarter", "last_quarter", "this_year", "last_year"],
   "chartConfig": {
@@ -29,8 +29,11 @@
     "gantt": ["palette", "showLabels", "axisTitleX", "axisTitleY", "categoryColumn", "startColumn", "endColumn", "format"],
     "packedbubble": ["palette", "colors", "showLabels", "xColumn", "yColumn", "sizeColumn", "colorColumn", "colorScale", "symbolSizeRange", "format"],
     "sparkline": ["palette", "colors", "xColumn", "yColumn", "smooth", "areaOpacity", "format"],
-    "map": ["palette", "colorRange", "regionColumn", "yColumn", "latitudeColumn", "longitudeColumn", "sizeColumn", "mapType", "mapRegion", "mapProvince", "placeBy", "mapZoom", "minZoom", "maxZoom", "mapCenter", "mapRoam", "mapControls", "mapScale", "symbolSizeRange", "legend", "clickFilter", "drill", "showLabels", "fromLatColumn", "fromLonColumn", "toLatColumn", "toLonColumn", "toNameColumn", "pointSize", "blurSize", "min", "max", "format"],
+    "map": ["palette", "colorRange", "regionColumn", "yColumn", "latitudeColumn", "longitudeColumn", "sizeColumn", "mapType", "mapRegion", "mapProvince", "mapDrill", "yAgg", "placeBy", "mapZoom", "minZoom", "maxZoom", "mapCenter", "mapRoam", "mapControls", "mapScale", "symbolSizeRange", "legend", "clickFilter", "drill", "showLabels", "fromLatColumn", "fromLonColumn", "toLatColumn", "toLonColumn", "toNameColumn", "pointSize", "blurSize", "min", "max", "format"],
     "mixed": ["palette", "colors", "legend", "showLabels", "sort", "limit", "axisTitleX", "axisTitleY", "opacity", "xColumn", "mixedConfig", "format", "clickFilter", "drill"],
+    "pareto": ["palette", "legend", "showLabels", "limit", "groupOther", "axisTitleX", "axisTitleY", "xColumn", "yColumn", "yAgg", "cutoff", "barColor", "lineColor", "format", "clickFilter", "drill"],
+    "cohort": ["palette", "colorRange", "showLabels", "axisTitleX", "categoryColumn", "periodColumn", "valueColumn", "cohortMode", "min", "max", "format"],
+    "tree": ["palette", "nodeColumn", "parentColumn", "nameColumn", "detailColumn", "treeLayout", "treeDepth", "roam"],
     "filter": []
   }
 }

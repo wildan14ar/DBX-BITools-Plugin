@@ -1,7 +1,7 @@
 # Map Chart Types Implementation
 
 ## Overview
-Implemented 5 different map visualization types for BITools, all using ECharts with GeoJSON support.
+Implemented 6 different map visualization types for BITools, all using ECharts with GeoJSON support.
 
 ## Map Types
 
@@ -57,7 +57,15 @@ Implemented 5 different map visualization types for BITools, all using ECharts w
   GROUP BY lat, lon
   ```
 
+### 6. 3D map (trial)
+- **Purpose**: Regions raised by value; drag to turn
+- **Columns needed**: Region name, Value
+- **Notes**: Needs WebGL. Regions in front hide those behind, so prefer a choropleth when values must be compared. A part of the world shows the whole world.
+
 ## Configuration
+
+### From provinces to districts
+`mapDrill: true` with `mapRegion: "indonesia-districts"` starts at the provinces and opens the regencies and cities of the one that is clicked. The query returns districts; their values are joined per province with `yAgg` (`sum` by default).
 
 ### Map region
 `mapRegion`: `indonesia` (38 provinces), `indonesia-districts` (514 regencies and cities; `mapProvince` shows those of one province), `world`, `asean`, `asia`, `middle-east`, `africa`, `europe`, `north-america`, `south-america` or `oceania`. All are bundled and work offline.
@@ -68,7 +76,7 @@ Region names ignore case, accents and punctuation, and common short forms and co
 `placeBy: "region"` puts bubbles, ripples, heat and arrows in the middle of the regions that the data names.
 
 ### Zoom
-`mapZoom` (start), `minZoom`, `maxZoom`, `mapCenter` ([longitude, latitude]), `mapRoam` (`both`, `zoom`, `move`, `none`) and `mapControls` (buttons). Ctrl + scroll zooms; plain scrolling moves the dashboard. The view survives a refresh.
+`mapZoom` (start), `minZoom`, `maxZoom`, `mapCenter` ([longitude, latitude]), `mapRoam` (`both`, `zoom`, `move`, `none`) and `mapControls` (buttons). Only the buttons zoom; scrolling moves the dashboard and dragging moves the map. The view survives a refresh.
 
 ### Colors
 `mapScale: "steps"` makes up to 5 classes with about as many values each. `legend: false` hides the scale.

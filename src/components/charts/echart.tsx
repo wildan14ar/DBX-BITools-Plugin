@@ -19,6 +19,7 @@ import {
   SankeyChart,
   ScatterChart,
   SunburstChart,
+  TreeChart,
   TreemapChart,
 } from "echarts/charts";
 import {
@@ -39,7 +40,7 @@ import { mapName } from "../../lib/map-option";
 
 echarts.use([
   EBar, ELine, EPie, ScatterChart, GaugeChart, FunnelChart, TreemapChart, HeatmapChart,
-  SunburstChart, RadarChart, BoxplotChart, SankeyChart, GraphChart, LinesChart, MapChart, CustomChart, EffectScatterChart,
+  SunburstChart, RadarChart, BoxplotChart, SankeyChart, GraphChart, LinesChart, MapChart, CustomChart, EffectScatterChart, TreeChart,
   GridComponent, TitleComponent, TooltipComponent, LegendComponent, VisualMapComponent, MarkLineComponent,
   MarkPointComponent, CalendarComponent, GeoComponent,
   CanvasRenderer,
@@ -69,7 +70,13 @@ export default function EChart({ option, onSelect, onReady }: {
     const resize = () => chart.current?.resize();
     const unregister = registerChart({
       resize,
-      render: (pixelRatio) => chart.current?.renderToCanvas({ pixelRatio, backgroundColor: "transparent" }),
+      render: (pixelRatio) => {
+        const instance = chart.current;
+        if (!instance) return undefined;
+        // ECharts leaves 3D layers out of a picture that is sharper than the screen.
+        const flat = !(instance.getOption() as { series?: Array<{ type?: string }> }).series?.some((series) => series.type?.endsWith("3D"));
+        return instance.renderToCanvas({ pixelRatio: flat ? pixelRatio : Math.min(pixelRatio, instance.getDevicePixelRatio()), backgroundColor: "transparent" });
+      },
       element: element.current,
     });
     const observer = new ResizeObserver(resize);

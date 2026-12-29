@@ -204,22 +204,23 @@ npx @dbx-app/plugin-cli package .</code></pre>
 
 <section id="charts"><div class="in">
   <h2>Pick the chart that answers the question</h2>
-  <p class="lead">Twenty-nine chart types are available, from simple bars to geographic maps and multi-series combinations. Fifteen are shown here.</p>
+  <p class="lead">Thirty-two chart types are available, from simple bars to geographic maps and multi-series combinations. Fifteen are shown here.</p>
   <figure><img src="images/chart-gallery.webp" width="1600" height="1427" loading="lazy" alt="Fifteen charts: line, stacked area, bar, pie, combo, scatter, funnel, treemap, waterfall, heatmap, histogram, gauge, KPI, progress and table"></figure>
   <p>Heatmaps, pivot tables and stacked charts put hours, weekdays and months in their usual order, in English and Indonesian, whatever order the query returns. Weeks start on Monday.</p>
   <div class="two wide">
     <div>
       <h3>Map charts for geographic data</h3>
-      <p>Five map types help you visualize location-based data:</p>
+      <p>Six map types help you visualize location-based data:</p>
       <ul>
         <li><strong>Choropleth:</strong> color regions by value, such as sales by province</li>
         <li><strong>Bubble:</strong> show sized circles at coordinates, like store performance by city</li>
         <li><strong>Effect:</strong> animated ripples at locations, useful for highlighting important sites</li>
         <li><strong>Flow:</strong> animated arrows between locations, showing logistics or migration</li>
         <li><strong>Heatmap:</strong> density visualization, revealing clusters and hotspots</li>
+        <li><strong>3D (trial):</strong> regions raised by value; a flat map is easier to compare</li>
       </ul>
       <p>Two maps are included and work offline: Indonesia by its 38 provinces or 514 regencies and cities (all, or those of one province), and the world, or a part of it such as Southeast Asia, by country. Names ignore case and accents, and short forms such as Jabar, DIY or USA work. Names that are not on the map are listed on the panel.</p>
-      <p>Bubble, effect, flow and heatmap maps take latitude and longitude, or just region names. Zoom with the buttons or Ctrl + scroll; the start, smallest and largest zoom are up to you. A click on a region filters the dashboard.</p>
+      <p>Bubble, effect, flow and heatmap maps take latitude and longitude, or just region names. Zoom with the buttons and drag to move; the start, smallest and largest zoom are up to you. A click on a region filters the dashboard, or opens the regencies and cities of a province when the map starts at the provinces.</p>
     </div>
     <div>
       <h3>Mixed chart for multiple metrics</h3>
@@ -235,13 +236,24 @@ npx @dbx-app/plugin-cli package .</code></pre>
   </div>
   <div class="two wide">
     <div>
+      <h3>Pareto and cohort</h3>
+      <p><strong>Pareto</strong> puts the largest items first and adds a line with the share they reach together. The items that make up the first 80% stand out; the cutoff is up to you.</p>
+      <p><strong>Cohort</strong> shows how many of each group are left after 1, 2, 3 periods, such as employees by the month they joined. Return the group, the number of the period starting at 0, and how many are still there.</p>
+    </div>
+    <div>
+      <h3>Org chart</h3>
+      <p>Draws who reports to whom from two columns: an id and the id of the manager. A name and a job title are optional. Click a dot to open or fold what is below it. People whose manager is not in the result start a branch of their own.</p>
+    </div>
+  </div>
+  <div class="two wide">
+    <div>
       <h3>How many items a chart shows</h3>
       <p>A chart with forty slices says nothing, so each type starts with its largest items:</p>
       <div class="scroll"><table>
         <thead><tr><th>Chart</th><th>Items</th><th>The rest</th></tr></thead>
         <tbody>
           <tr><td>Pie</td><td>5</td><td>Joined into "Other"</td></tr>
-          <tr><td>Treemap</td><td>20</td><td>Joined into "Other"</td></tr>
+          <tr><td>Treemap, Pareto</td><td>20</td><td>Joined into "Other"</td></tr>
           <tr><td>Bar, combo, funnel</td><td>10</td><td>Left out</td></tr>
         </tbody>
       </table></div>
