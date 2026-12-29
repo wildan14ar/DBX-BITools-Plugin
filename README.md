@@ -3,7 +3,7 @@
   <h1>BITools</h1>
   <p><strong>Business Intelligence dashboards built inside DBX — powered by your existing connections.</strong></p>
   <p>
-    <img src="https://img.shields.io/badge/version-0.20.82-blue.svg" alt="version" />
+    <img src="https://img.shields.io/badge/version-0.20.83-blue.svg" alt="version" />
     <img src="https://img.shields.io/badge/license-Apache--2.0-green.svg" alt="license" />
     <img src="https://img.shields.io/badge/DBX-%3E%3D0.6-orange.svg" alt="DBX version" />
     <img src="https://img.shields.io/badge/stack-React%20%7C%20Rust-575fc9.svg" alt="stack" />
@@ -33,7 +33,7 @@ BITools is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds 
 ## ✨ Features
 
 - 📊 **Multiple dashboards** at the root or inside a folder tree. Drag to sort or nest them, search in closed folders, and widen the sidebar for long names.
-- 📈 **32 chart types**: Text, KPI, Table (plain/pivot), Bar, Line, Area, Pie, Combo (bar + line, dual axis), Scatter, Gauge, Funnel, Treemap, Waterfall, Heatmap, Histogram, Progress (value vs target), Filter, Sunburst, Radar, Box Plot, Bullet, Sankey, Calendar Heatmap, Word Cloud, Gantt, Packed Bubble, Sparkline, Map, Mixed (combine bar/line/area with dual axes), Pareto, Cohort (retention), and Org Chart. Bar/Line/Area support stacking by a series column.
+- 📈 **33 chart types**: Text, KPI, Table (plain/pivot), Bar, Line, Area, Pie, Combo (bar + line, dual axis), Scatter, Gauge, Funnel, Treemap, Waterfall, Heatmap, Histogram, Progress (value vs target), Filter, Sunburst, Radar, Box Plot, Bullet, Sankey, Calendar Heatmap, Word Cloud, Gantt, Packed Bubble, Sparkline, Map, Mixed (combine bar/line/area with dual axes), Pareto, Cohort (retention), Org Chart, and Mermaid diagrams, typed or [filled from a query](docs/mermaid.md). Bar/Line/Area support stacking by a series column.
 - 🔎 **Filter bar** above the charts: searchable lists, a calendar with quick periods, number ranges and text, added to the SQL for you.
 - 🥧 **Readable by default**: a pie shows its 5 largest items and joins the rest into *Other*; bars show 10.
 - 🧱 **12-column canvas** with `react-grid-layout` — drag and resize panels in edit mode; view mode keeps the same static layout.
@@ -57,7 +57,7 @@ BITools is a workbench plugin for [DBX](https://github.com/t8y2/dbx). It builds 
 | --- | --- |
 | UI | React 19, TypeScript, Vite 8, Bun, Tailwind CSS v4 |
 | Canvas | react-grid-layout v2 |
-| Charts | ECharts 6 (bundled locally), html-to-image |
+| Charts | ECharts 6 and Mermaid 13 (bundled locally), html-to-image |
 | Sidecar | Rust, `dbx-plugin-sdk` v0.1 |
 | Packaging | `@dbx-app/plugin-cli` |
 
@@ -85,7 +85,7 @@ bun run build
 npx @dbx-app/plugin-cli package .
 ```
 
-Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.82-linux-x64.dbxp`.
+Native projects produce a target-specific package, for example `dist/io.github.wildan14ar.bitools-0.20.83-linux-x64.dbxp`.
 
 To install a downloaded or self-built package:
 
@@ -157,11 +157,12 @@ Enable **Plugin Center → Installed → Built-in AI tools**, create and open a 
 
 **Seeing the result:** the sidecar cannot query DBX, so the workbench reports how each panel's last run went (error, row count, column names, cut off or not; never the rows) and `bitools_get_panel_status` reads it. The dashboard has to be open in BITools. Panels an AI tool just wrote are loaded even when they are off screen. The reports are in `panel-status.json` in the plugin data folder.
 
-Agents should read `bitools://layout-guide` before building a dashboard: it defines the 12-column grid, a practical panel recipe, and the requirement to call `add_panel` sequentially. The first row should be a `text` panel describing the dashboard's purpose, data source, refresh cadence and filters — text panels need no SQL or connection. Full context is also available through the `layout-guide` prompt, and chart-specific keys, with the type, allowed values, default and meaning of each, through `bitools://chart-config`.
+Agents should read `bitools://layout-guide` before building a dashboard: it defines the 12-column grid, a practical panel recipe, and the requirement to call `add_panel` sequentially. The first row should be a `text` panel describing the dashboard's purpose, data source, refresh cadence and filters — text panels, and mermaid diagrams without placeholders, need no SQL or connection. Full context is also available through the `layout-guide` prompt, and chart-specific keys, with the type, allowed values, default and meaning of each, through `bitools://chart-config`.
 
 **Map charts** (5 variants) and **Mixed charts** have comprehensive MCP documentation:
 - Use `mapNote` in `bitools://chart-config` for detailed map usage (choropleth, bubble, effect, flow, heatmap)
 - Use `mixedNote` in `bitools://chart-config` for mixed chart configuration (combining bar/line/area with dual axes)
+- Mermaid diagrams: `mermaidNote` in `bitools://chart-config` and the examples in `bitools://skills/mermaid`; a mistake shows up in `bitools_get_panel_status` with its line
 - Skills documentation (`bitools://skills/data-analyst` and `bitools://skills/business-analyst`) includes when to use these chart types
 - Maps are bundled and work offline: Indonesia by its 38 provinces or 514 regencies and cities, and the world or a part of it by country
 - Bubble, effect, heatmap and flow maps take latitude/longitude (WGS84 decimal degrees) or region names (`placeBy`)
@@ -228,7 +229,7 @@ Outside Edit mode, clicking a bar, slice, point or table cell sets the dashboard
 
 DBX's plugin MCP bridge currently exposes only tools (`mcp/tools` + `mcp/call`), so resources and prompts are provided as read-only tools rather than MCP `resources/*` / `prompts/*` methods:
 
-- `bitools_list_resources` / `bitools_read_resource` — saved dashboards as `bitools://dashboard/<id>`, plus `bitools://settings` (including the BITools connections), `bitools://chart-config` (including the palettes), `bitools://layout-guide`, `bitools://metrics` and two skills: `bitools://skills/data-analyst` (explore, query, check, chart, report) and `bitools://skills/business-analyst` (metrics, drivers, variance, recommendations).
+- `bitools_list_resources` / `bitools_read_resource` — saved dashboards as `bitools://dashboard/<id>`, plus `bitools://settings` (including the BITools connections), `bitools://chart-config` (including the palettes), `bitools://layout-guide`, `bitools://metrics` and three skills: `bitools://skills/data-analyst` (explore, query, check, chart, report) `bitools://skills/business-analyst` (metrics, drivers, variance, recommendations) and `bitools://skills/mermaid` (diagrams, with examples).
 - `bitools_list_prompts` / `bitools_get_prompt` — reusable templates: `dashboard-summary`, `panel-insight`, `build-dashboard`, `analyze-data`, `business-review`, `check-dashboard`, `draft-metrics`, `filter-guide`, `layout-guide`.
 
 The skills live in `engine/src/skills/*.md`; your company's own metric definitions belong on the Metrics page. They were written for BITools, drawing on the `data` and `finance` plugins in [anthropics/knowledge-work-plugins](https://github.com/anthropics/knowledge-work-plugins).

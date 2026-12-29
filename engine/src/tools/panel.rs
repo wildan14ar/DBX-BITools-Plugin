@@ -1,6 +1,6 @@
 use serde_json::{json, Map, Value};
 
-use crate::core::status::has_placeholders;
+use crate::core::status::{fills_diagram, has_placeholders};
 use crate::core::storage::{find_dashboard_mut, mutate_state, uid};
 use crate::core::util::{arg_i64, optional_str, required_str, tool_text, tool_value};
 use crate::tools::build::{dashboard_tabs, linked_config, tab_id};
@@ -12,8 +12,10 @@ pub const CHART_TYPES: &[&str] = &[
     "heatmap", "histogram", "progress", "filter",
     "sunburst", "radar", "boxplot", "bullet", "sankey", "calendar",
     "wordcloud", "gantt", "packedbubble", "sparkline", "map", "mixed",
-    "pareto", "cohort", "tree",
+    "pareto", "cohort", "tree", "mermaid",
 ];
+
+pub const DEFAULT_DIAGRAM: &str = "flowchart LR\n  A[\"Order\"] --> B{\"Paid?\"}\n  B -->|Yes| C[\"Ship\"]\n  B -->|No| D[\"Remind\"]";
 
 pub fn default_config(chart_type: &str) -> Value {
     match chart_type {
@@ -50,6 +52,7 @@ pub fn default_config(chart_type: &str) -> Value {
         "pareto" => json!({ "xColumn": 0, "yColumn": 1, "yAgg": "sum", "padding": 4, "titlePosition": "top" }),
         "cohort" => json!({ "categoryColumn": 0, "periodColumn": 1, "valueColumn": 2, "padding": 4, "titlePosition": "top" }),
         "tree" => json!({ "nodeColumn": 0, "parentColumn": 1, "nameColumn": 2, "detailColumn": 3, "padding": 4, "titlePosition": "top" }),
+        "mermaid" => json!({ "diagram": DEFAULT_DIAGRAM, "padding": 4, "titlePosition": "top" }),
         "mixed" => json!({
             "xColumn": 0,
             "mixedConfig": [
@@ -88,11 +91,19 @@ pub fn new_panel(chart_type: &str, title: &str, sql: Option<&str>, index: usize,
     })
 }
 
-pub const TEXT_NEEDS_SQL: &str = "sql is missing: the {column} placeholders in content are filled by the first row of a query.";
+/// Text and diagrams show what was written, without a query or a connection, unless they have placeholders.
+pub fn is_written(chart_type: &str) -> bool {
+    ["text", "mermaid"].contains(&chart_type)
+}
 
-/// Whether the content of a text panel has placeholders that a query must fill.
-pub fn fills_text(config: Option<&Map<String, Value>>) -> bool {
-    config.and_then(|config| config.get("content")).and_then(Value::as_str).is_some_and(has_placeholders)
+/// Why a text or diagram needs a query: it has placeholders to fill.
+pub fn needs_sql(chart_type: &str, config: Option<&Map<String, Value>>) -> Option<&'static str> {
+    let has = |key: &str, test: fn(&str) -> bool| config.and_then(|config| config.get(key)).and_then(Value::as_str).is_some_and(test);
+    match chart_type {
+        "text" if has("content", has_placeholders) => Some("sql is missing: the {column} placeholders in content are filled by the first row of a query."),
+        "mermaid" if has("diagram", fills_diagram) => Some("sql is missing: the ${column} placeholders in diagram are filled by the rows of a query."),
+        _ => None,
+    }
 }
 
 pub fn add_panel(args: &Value) -> Value {
@@ -108,21 +119,21 @@ pub fn add_panel(args: &Value) -> Value {
     let mut problems = patch.map(|patch| check_config(&chart_type, patch, None)).unwrap_or_default();
     match sql.as_deref() {
         Some(sql) => problems.extend(check_sql(sql).err()),
-        None if !["text", "filter"].contains(&chart_type.as_str()) => problems.push("sql is missing.".into()),
+        None if !is_written(&chart_type) && chart_type != "filter" => problems.push("sql is missing.".into()),
         _ => {}
     }
     if chart_type == "filter" && patch.and_then(|patch| patch.get("filters")).and_then(Value::as_array).is_none_or(Vec::is_empty) {
         problems.push("a filter panel needs config.filters.".into());
     }
-    let live_text = chart_type == "text" && fills_text(patch);
-    if live_text && sql.is_none() { problems.push(TEXT_NEEDS_SQL.into()); }
+    let live = needs_sql(&chart_type, patch);
+    if sql.is_none() { problems.extend(live.map(str::to_string)); }
     if !problems.is_empty() { return tool_text(&format!("Nothing was saved. {}", problems.join(" ")), true); }
     let mut config = starting_config(&chart_type, patch);
     for (key, value) in patch.into_iter().flatten().filter(|(_, value)| !value.is_null()) { config.insert(key.clone(), value.clone()); }
     match mutate_state(|state| {
         let config = Value::Object(linked_config(state, &dashboard_id, &config)?);
         let target = bi_connection(state, args)?;
-        if target.is_none() && (chart_type != "text" || live_text) {
+        if target.is_none() && (!is_written(&chart_type) || live.is_some()) {
             return Err("Missing targetConnection: the name of a BITools connection. See bitools_get_settings, or create one with bitools_save_connection.".to_string());
         }
         let target = target.unwrap_or_default();
@@ -327,6 +338,17 @@ pub fn reorder_panels(args: &Value) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_placeholders_make_a_diagram_or_text_need_sql() {
+        let needs = |chart_type: &str, config: Value| needs_sql(chart_type, config.as_object()).is_some();
+        assert!(!needs("mermaid", json!({ "diagram": "flowchart LR\n a{x} --> b{{y}}" })));
+        assert!(needs("mermaid", json!({ "diagram": "flowchart LR\n a[\"${name}\"]" })));
+        assert!(!needs("mermaid", json!({})));
+        assert!(needs("text", json!({ "content": "Total {total}" })));
+        assert!(!needs("bar", json!({ "content": "{x}" })));
+        assert!(!needs_sql("mermaid", default_config("mermaid").as_object()).is_some());
+    }
 
     #[test]
     fn charts_only_use_bitools_connections() {

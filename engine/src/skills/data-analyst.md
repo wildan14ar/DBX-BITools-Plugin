@@ -64,6 +64,7 @@ Do not present a number that fails a check. Fix it, or show it with the problem 
 | How many of a group stay over time (employees, customers) | cohort (see cohortNote) |
 | Who reports to whom, or another hierarchy of records | tree (see treeNote) |
 | Flow between stages | sankey |
+| How a process works, or how tables relate | mermaid (see bitools://skills/mermaid) |
 | Project timeline | gantt |
 | Size comparison without axes | packedbubble |
 | Quick trend at a glance | sparkline |

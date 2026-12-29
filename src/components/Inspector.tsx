@@ -17,7 +17,7 @@ import type {
 import ChartVisual from "./charts/chart-visual";
 import EmptyState from "./charts/empty-state";
 import PanelTitle from "./charts/panel-title";
-import { ColorField, ColorListField, Field, NumberField, PaletteField, RangeField, Segmented, TextField, ThresholdField } from "./editor/controls";
+import { ColorField, ColorListField, Field, NumberField, PaletteField, RangeField, Segmented, Toggle, TextField, ThresholdField } from "./editor/controls";
 import { ClickFilterField, ColorRulesField, ColumnFormatsField, CompareField, DrillField, FormatField, LocaleSelect, MetricField, TabField } from "./editor/data-fields";
 import { cellClickFilter, chartClickFilter } from "../lib/click-filter";
 import { DEFAULT_PALETTE, paletteColors } from "../lib/chart-colors";
@@ -29,6 +29,7 @@ import { MAP_REGIONS, mapRegionOf, PROVINCES } from "../lib/bundled-maps";
 import { drillsDown, mapColumns, placedByRegion } from "../lib/map-option";
 import { defaultLimit, limitChoices } from "../lib/top-items";
 import { dashboardFilters, filterKey } from "../lib/filters";
+import { DiagramFields } from "./editor/diagram-fields";
 import { TextFields } from "./editor/text-fields";
 import { ChartFiltersField, FilterFields } from "./editor/filter-fields";
 
@@ -42,7 +43,7 @@ const CHART_LABELS: Record<ChartType, string> = {
   bullet: "Bullet", sankey: "Sankey", calendar: "Calendar",
   wordcloud: "Word Cloud", gantt: "Gantt", packedbubble: "Bubbles",
   sparkline: "Sparkline", map: "Map", mixed: "Mixed",
-  pareto: "Pareto", cohort: "Cohort", tree: "Org Chart",
+  pareto: "Pareto", cohort: "Cohort", tree: "Org Chart", mermaid: "Diagram",
 };
 const ALIGNMENTS = [
   { value: "left", label: "Left" }, { value: "center", label: "Center" }, { value: "right", label: "Right" },
@@ -90,12 +91,6 @@ function ColumnSelect({
         {columns.map((name, index) => <option key={`${name}-${index}`} value={index}>{name || `Column ${index + 1}`}</option>)}
       </select>
     </Field>
-  );
-}
-
-function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }) {
-  return (
-    <button type="button" className={`ed-option${value ? " active" : ""}`} onClick={() => onChange(!value)}>{label}</button>
   );
 }
 
@@ -156,7 +151,7 @@ export default function Inspector({
 
       {!isFilter && (<div className="config-preview">
         {current.chartType !== "text" && <PanelTitle title={current.title} config={current.config} metric={metrics.find((metric) => metric.id === current.config.metric)} />}
-        {current.chartType !== "text" && !result?.rows?.length ? (
+        {current.chartType !== "text" && needsQuery(current) && !result?.rows?.length ? (
           <div className="preview-empty">
             <EmptyState label="No data — run the query to preview" />
             <button type="button" className="btn subtle small" onClick={() => onRunPreview(current)}>Run query</button>
@@ -424,6 +419,8 @@ function ConfigFields({
           )}
         </>
       )}
+
+      {chartType === "mermaid" && <DiagramFields panel={panel} columns={columns} onPatch={onPatch} />}
 
       {chartType === "text" && <TextFields config={config} onChange={patchConfig} />}
 
@@ -1224,7 +1221,7 @@ function ConfigFields({
         />
       )}
 
-      {chartType !== "text" && chartType !== "filter" && (
+      {chartType !== "text" && chartType !== "filter" && needsQuery(panel) && (
         <ChartFiltersField
           panel={panel}
           bar={dashboardFilters(dashboard.panels.filter((item) => item.chartType === "filter"))}

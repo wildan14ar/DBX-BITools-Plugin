@@ -1,3 +1,4 @@
+import { fillsDiagram } from "./diagram-default";
 import { hasPlaceholders } from "./template";
 import { presetLabel, presetOf, presetRange, resolveDates } from "./dates";
 import { defaultValues, filterKey, isIsoDate, parseList, valueKeys } from "./filters";
@@ -65,16 +66,17 @@ export function toDefault(filter: PanelFilterDef, values: Record<string, string>
 export const listsFromQuery = (filter: PanelFilterDef) => filter.type.endsWith("enum") && !filter.options?.length;
 
 /**
- * Text without `{column}` placeholders has nothing to query, and neither has a
+ * Text without `{column}` placeholders and a diagram without `${column}` have nothing to query, and neither has a
  * filter panel with only dates, numbers, text or fixed options.
  */
 export function needsQuery(panel: Panel): boolean {
   if (panel.chartType === "text") return hasPlaceholders(panel.config.content);
+  if (panel.chartType === "mermaid") return fillsDiagram(panel.config.diagram);
   return panel.chartType !== "filter" || (panel.config.filters ?? []).some(listsFromQuery);
 }
 
-/** Text that only shows what was typed: it has no connection and waits for no filter. */
-export const isPlainText = (panel: Panel) => panel.chartType === "text" && !needsQuery(panel);
+/** Text or a diagram that only shows what was typed: it has no connection and waits for no filter. */
+export const isPlainText = (panel: Panel) => (panel.chartType === "text" || panel.chartType === "mermaid") && !needsQuery(panel);
 
 /** Filter panels in the order of the bar. */
 export const inBarOrder = (panels: Panel[]) =>

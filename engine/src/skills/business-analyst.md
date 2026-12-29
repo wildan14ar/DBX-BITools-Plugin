@@ -85,6 +85,11 @@ Usual definitions; the company's own in bitools://metrics always win.
 - Readers zoom with the buttons on the map; scrolling moves the dashboard.
 - When one region dwarfs the rest, use `mapScale: "steps"`.
 
+**When to use a Mermaid diagram**
+- To show how a process works before showing how it performs: the steps of an order, an approval, the handover between teams.
+- With `${column}` placeholders the counts of each step come from a query, so the picture stays true. For the size of flows alone use a sankey, for drop-off between steps a funnel.
+- Examples and rules: bitools://skills/mermaid.
+
 **When to use mixed charts**
 - Comparing metrics with different scales: Volume (bars, left axis) + Rate (line, right axis). Never force different scales onto one axis.
 - Budget vs Actual with trend: Budget (bar) + Actual (bar) + Trend (line). Shows variance and direction.

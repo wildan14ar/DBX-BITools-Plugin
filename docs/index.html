@@ -204,7 +204,7 @@ npx @dbx-app/plugin-cli package .</code></pre>
 
 <section id="charts"><div class="in">
   <h2>Pick the chart that answers the question</h2>
-  <p class="lead">Thirty-two chart types are available, from simple bars to geographic maps and multi-series combinations. Fifteen are shown here.</p>
+  <p class="lead">Thirty-three chart types are available, from simple bars to geographic maps, multi-series combinations and diagrams. Fifteen are shown here.</p>
   <figure><img src="images/chart-gallery.webp" width="1600" height="1427" loading="lazy" alt="Fifteen charts: line, stacked area, bar, pie, combo, scatter, funnel, treemap, waterfall, heatmap, histogram, gauge, KPI, progress and table"></figure>
   <p>Heatmaps, pivot tables and stacked charts put hours, weekdays and months in their usual order, in English and Indonesian, whatever order the query returns. Weeks start on Monday.</p>
   <div class="two wide">
@@ -243,6 +243,20 @@ npx @dbx-app/plugin-cli package .</code></pre>
     <div>
       <h3>Org chart</h3>
       <p>Draws who reports to whom from two columns: an id and the id of the manager. A name and a job title are optional. Click a dot to open or fold what is below it. People whose manager is not in the result start a branch of their own.</p>
+    </div>
+  </div>
+  <div class="two wide">
+    <div>
+      <h3>Diagrams with Mermaid</h3>
+      <p>Choose <strong>Diagram</strong> to show how something works: a process, a handover between teams, tables and their relations, a plan or a mind map. Type it in Mermaid, or start from one of the examples. It needs no query, and it works offline.</p>
+      <p>Zoom with the buttons and drag to move. Colors follow your palette and the DBX theme. Links and scripts in a diagram do nothing. A mistake is shown with its line.</p>
+    </div>
+    <div>
+      <h3>Diagrams that follow the data</h3>
+      <p>Write <code>${column}</code> to fill in values of a query. A line with a placeholder is written once for every row, and equal lines only once:</p>
+      <pre><code>flowchart LR
+  ${source:id}["${source}"] --&gt;|"${orders}"| ${target:id}["${target}"]</code></pre>
+      <p>Put text in quotes, and use <code>${name:id}</code> where a box needs an id. More examples are in the <a href="https://github.com/wildan14ar/DBX-BITools-Plugin/blob/master/docs/mermaid.md">Mermaid guide</a>.</p>
     </div>
   </div>
   <div class="two wide">

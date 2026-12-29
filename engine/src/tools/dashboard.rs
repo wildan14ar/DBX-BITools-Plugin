@@ -102,7 +102,7 @@ pub fn panel_status(args: &Value) -> Value {
     if panel_id.is_some() && result["panels"].as_array().is_some_and(Vec::is_empty) {
         return tool_text(&format!("Panel not found: {}", panel_id.unwrap_or("")), true);
     }
-    result["note"] = json!("States: ok, empty (no rows), error, changed_since_last_run, not_loaded, no_query (text without {column} placeholders, filters with fixed options). The workbench runs the queries, with the filter values set there, and only for panels on screen or just written by a tool: for not_loaded or changed_since_last_run ask the user to open the dashboard and scroll to the panel, then call this again. truncated means rows are missing, so totals are too low. at is in ms.");
+    result["note"] = json!("States: ok, empty (no rows), error, changed_since_last_run, not_loaded, no_query (text without {column} placeholders, filters with fixed options). A mermaid panel is ok only when the diagram was drawn; its error names the line of the diagram, after the rows were filled in. The workbench runs the queries, with the filter values set there, and only for panels on screen or just written by a tool: for not_loaded or changed_since_last_run ask the user to open the dashboard and scroll to the panel, then call this again. truncated means rows are missing, so totals are too low. at is in ms.");
     tool_value(&result)
 }
 

@@ -200,6 +200,11 @@ export function usePanelQueries({
     await Promise.all(ids.map((id) => inFlight.current[id]));
   }
 
+  /** A diagram can fail after its query went well, or without having one. */
+  function reportDrawn(panel: Panel, error: string | null) {
+    reportRun(panelRun(activeDashboardId, panel, error ?? (needsQuery(panel) ? results[panel.id] : undefined) ?? null));
+  }
+
   function setPanelsOnScreen(changes: Array<{ id: string; visible: boolean }>) {
     for (const { id, visible } of changes) {
       if (visible) onScreen.current.add(id);
@@ -271,5 +276,5 @@ export function usePanelQueries({
     return () => window.clearInterval(timer);
   }, [ready, activeDashboardId, refreshIntervalMs]);
 
-  return { results, errors, busy, databaseOptions, loadDatabases, runPanel, runAll, loadPanels, setPanelsOnScreen, expectPanels };
+  return { results, errors, busy, databaseOptions, loadDatabases, runPanel, runAll, loadPanels, setPanelsOnScreen, expectPanels, reportDrawn };
 }

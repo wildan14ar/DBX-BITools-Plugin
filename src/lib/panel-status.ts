@@ -7,6 +7,8 @@ export interface PanelRun {
   /** What ran, so the sidecar can tell when the panel has changed since. */
   sql: string;
   connection: string;
+  /** The text of a Mermaid diagram. */
+  diagram?: string;
   at: number;
   error?: string;
   /** The required filters nobody has chosen yet; nothing ran. */
@@ -21,8 +23,10 @@ const SEND_AFTER_MS = 1500;
 const waiting = new Map<string, PanelRun>();
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-export function panelRun(dashboardId: string, panel: Panel, outcome: QueryResult | string | { waitingFor: string }): PanelRun {
-  const run = { dashboardId, panelId: panel.id, sql: panel.sql, connection: panel.targetConnection ?? "", at: Date.now() };
+export function panelRun(dashboardId: string, panel: Panel, outcome: QueryResult | string | { waitingFor: string } | null): PanelRun {
+  const run = { dashboardId, panelId: panel.id, sql: panel.sql, connection: panel.targetConnection ?? "", at: Date.now(), ...(panel.chartType === "mermaid" ? { diagram: panel.config.diagram ?? "" } : {}) };
+  // Drawn without a query.
+  if (!outcome) return run;
   if (typeof outcome === "string") return { ...run, error: outcome.slice(0, 1000) };
   if ("waitingFor" in outcome) return { ...run, ...outcome };
   return {

@@ -42,7 +42,7 @@ pub fn mcp_tools() -> Value {
             read("bitools_export_dashboard", "Export one dashboard as an importable backup JSON.",
                 json!({ "dashboardId": { "type": "string" } }), json!(["dashboardId"])),
             write("bitools_export_workspace", "Write a backup of all dashboards, folders, connections (names only, never passwords) and metrics to a file on this computer, and get its path.", json!({}), json!([])),
-            read("bitools_get_panel_status", "See how each panel of a dashboard turned out: error, empty, waiting_for_filter (a required filter has no value yet, which is not a fault), row count, result columns, and whether rows were cut off. Call it after creating or changing panels; needs BITools to be open.",
+            read("bitools_get_panel_status", "See how each panel of a dashboard turned out: error (also a mermaid diagram with a mistake, with its line), empty, waiting_for_filter (a required filter has no value yet, which is not a fault), row count, result columns, and whether rows were cut off. Call it after creating or changing panels; needs BITools to be open.",
                 json!({ "dashboardId": { "type": "string" }, "panelId": { "type": "string", "description": "Only this panel." } }), json!(["dashboardId"])),
             write("bitools_build_dashboard", "Create a complete dashboard with all its panels in one call; the best way to make a new one. Everything is checked first: with any problem nothing is saved and all problems are listed. Read bitools://layout-guide and bitools://chart-config first.",
                 json!({
@@ -95,7 +95,7 @@ pub fn mcp_tools() -> Value {
                 json!({ "dashboardId": { "type": "string" }, "title": { "type": "string" } }), json!(["dashboardId", "title"])),
             write("bitools_delete_dashboard", "Delete a dashboard and all its panels.",
                 json!({ "dashboardId": { "type": "string" } }), json!(["dashboardId"])),
-            write("bitools_add_panel", "Add a chart panel to a dashboard. Mistakes in sql or config are listed and nothing is saved. Every chart except text needs sql and targetConnection, a BITools connection. Call sequentially, then set layout via bitools_set_panel_layout; see bitools://layout-guide.",
+            write("bitools_add_panel", "Add a chart panel to a dashboard. Mistakes in sql or config are listed and nothing is saved. Every chart needs sql and targetConnection, a BITools connection, except text and mermaid diagrams without placeholders. Call sequentially, then set layout via bitools_set_panel_layout; see bitools://layout-guide.",
                 json!({
                     "dashboardId": { "type": "string" },
                     "chartType": { "type": "string", "enum": CHART_TYPES },
@@ -174,8 +174,8 @@ pub fn mcp_tools() -> Value {
             write("bitools_set_folder_collapsed", "Expand or collapse a folder in the sidebar.",
                 json!({ "folderId": { "type": "string" }, "collapsed": { "type": "boolean" } }),
                 json!(["folderId", "collapsed"])),
-            read("bitools_list_resources", "List BITools resources: dashboards, settings, chart config, layout guide, and the data analyst and business analyst skills.", json!({}), json!([])),
-            read("bitools_read_resource", "Read one BITools resource by URI. Read bitools://skills/data-analyst before answering a data question or writing panel SQL, and bitools://skills/business-analyst before choosing KPIs, explaining a change or recommending actions.",
+            read("bitools_list_resources", "List BITools resources: dashboards, settings, chart config, layout guide, and the data analyst, business analyst and Mermaid diagram skills.", json!({}), json!([])),
+            read("bitools_read_resource", "Read one BITools resource by URI. Read bitools://skills/data-analyst before answering a data question or writing panel SQL, and bitools://skills/business-analyst before choosing KPIs, explaining a change or recommending actions. Read bitools://skills/mermaid before writing a mermaid diagram.",
                 json!({ "uri": { "type": "string" } }), json!(["uri"])),
             read("bitools_list_prompts", "List reusable BITools prompt templates, such as analyze-data, business-review and check-dashboard.", json!({}), json!([])),
             read("bitools_get_prompt", "Render a BITools prompt template with arguments.",

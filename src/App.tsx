@@ -95,6 +95,7 @@ export default function App() {
     setFilterValues: w.setActiveFilters,
     duplicate: (panel: Panel) => w.copyPanel(panel.id),
     drill: w.drill,
+    drawn: w.reportDrawn,
   };
   const latestHandlers = useRef<PanelActions>(handlers);
   useLayoutEffect(() => { latestHandlers.current = handlers; });
@@ -106,6 +107,7 @@ export default function App() {
     setFilterValues: (values) => latestHandlers.current.setFilterValues(values),
     duplicate: (panel) => latestHandlers.current.duplicate(panel),
     drill: (panel, row) => latestHandlers.current.drill(panel, row),
+    drawn: (panel, error) => latestHandlers.current.drawn(panel, error),
   }), []);
 
   function renderPanel(panel: Panel) {

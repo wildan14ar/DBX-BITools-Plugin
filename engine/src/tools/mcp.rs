@@ -13,6 +13,7 @@ const LAYOUT_URI: &str = "bitools://layout-guide";
 const METRICS_URI: &str = "bitools://metrics";
 const ANALYST_URI: &str = "bitools://skills/data-analyst";
 const BUSINESS_URI: &str = "bitools://skills/business-analyst";
+const MERMAID_URI: &str = "bitools://skills/mermaid";
 const DASHBOARD_PREFIX: &str = "bitools://dashboard/";
 
 /// Config keys per chart type, shared with the workbench Inspector.
@@ -58,6 +59,12 @@ pub fn list_resources() -> Value {
             "uri": BUSINESS_URI,
             "name": "Business analyst skill",
             "description": "How to choose metrics, explain why a result moved and recommend actions, with formulas for sales, stock, marketplace, people and finance.",
+            "mimeType": "text/markdown"
+        }),
+        json!({
+            "uri": MERMAID_URI,
+            "name": "Mermaid diagram skill",
+            "description": "How to draw processes, tables, timelines and hierarchies with chartType mermaid, written by hand or filled with the rows of a query, with tested examples.",
             "mimeType": "text/markdown"
         }),
     ];
@@ -122,6 +129,7 @@ pub fn read_resource(args: &Value) -> Value {
             "paretoNote": "chartType 'pareto' answers which few items make up most of a total: bars from large to small and a line with their cumulative share. xColumn category, yColumn value; the items that reach cutoff (default 80 percent) together stand out. Return every category without LIMIT, or the shares are wrong. Amounts of zero or less are left out.",
             "cohortNote": "chartType 'cohort' shows retention: rows are groups, columns the periods since they started. Return one row per group and period: categoryColumn group such as '2026-01', periodColumn 0, 1, 2 and so on, valueColumn how many are still there. Period 0 must be present, because it is the size of the group. Leave out periods that have not happened yet, or they look like a loss. cohortMode value shows numbers instead of shares.",
             "treeNote": "chartType 'tree' draws an org chart or other hierarchy: nodeColumn id, parentColumn id of the row above, nameColumn and detailColumn (such as the job title) as text. A row whose parent is empty or not in the result is at the top, so filter with care and raise maxRows for more than 1000 rows. For large organisations select one division. It shows people by name: check that the readers may see them.",
+            "mermaidNote": "chartType 'mermaid' draws config.diagram, written in Mermaid: flowchart, sequenceDiagram, erDiagram, gantt, stateDiagram-v2, mindmap, timeline and more. Use it for structure, such as a process, a data flow or tables and their relations; numbers belong in the other charts. Without placeholders it needs no SQL or connection. ${column} fills in values of the query: lines with a placeholder are written once per row, consecutive ones together as a block, and equal lines once (indent a line to repeat it within the group above it). Write ${name:id} where a box needs an id and \"${name}\" in quotes where text is shown; outside quotes an empty value leaves the line out. Note the dollar sign: {x} and {{x}} are shapes in Mermaid. Leave out colors and themes: palette and the DBX theme decide them. Links, clicks and HTML in a diagram do nothing. Check it with bitools_get_panel_status, which gives the line of a mistake. Read bitools://skills/mermaid for examples.",
             "mixedNote": "chartType 'mixed' combines multiple series (bar/line/area) in one chart with dual Y-axis support. Use mixedConfig array where each series has: column (data column index), type ('bar'|'line'|'area'), axis ('primary'|'secondary'), plus optional: showLabels, smooth (line/area), opacity (area), barWidth (bar), color. The legend shows the column names, so give columns readable aliases. Primary axis on left, secondary on right — use dual axes when comparing metrics with different scales (e.g., volume vs rate). Common patterns: Budget vs Actual (bars) with trend (line), Volume (bars) + Rate (line on secondary axis), Cumulative (area) + Daily (line). Limit to 3-5 series to avoid clutter. Each series can have custom color or use palette."
         }));
     }
@@ -140,7 +148,8 @@ pub fn read_resource(args: &Value) -> Value {
                 "Do NOT call add_panel in parallel: concurrent writes to ui-storage.json corrupt the file. Call tools sequentially and verify with get_dashboard.",
                 "Every chart reads through a BITools connection, which holds the DBX connection and the database: call bitools_get_settings and pass a name from biConnections as targetConnection. A DBX connection name or a database is refused.",
                 "If none fits, create one with bitools_save_connection (name, dbxConnection = DBX connection name, database). To move a dashboard to another database, change the BITools connection, not the panels.",
-                "Add a text panel as the first row to explain the dashboard: its purpose, data source, refresh cadence and how to read the filters. Use chartType 'text' with config.content and config.textStyle: note for the explanation, section for a title above a group of charts, callout for the one conclusion or warning a reader must not miss. Text panels need no SQL or connection; see textNote in bitools://chart-config. To show live numbers in text, give the panel a SQL and use {column_name} placeholders in the content — the first row's values fill them."
+                "Add a text panel as the first row to explain the dashboard: its purpose, data source, refresh cadence and how to read the filters. Use chartType 'text' with config.content and config.textStyle: note for the explanation, section for a title above a group of charts, callout for the one conclusion or warning a reader must not miss. Text panels need no SQL or connection; see textNote in bitools://chart-config. To show live numbers in text, give the panel a SQL and use {column_name} placeholders in the content — the first row's values fill them.",
+                "To explain a process, a data flow or how tables relate, use chartType 'mermaid' (w=6 to 12, h=5 or more) instead of a long text; see bitools://skills/mermaid."
             ],
             "recipe": [
                 { "row": 0, "panels": "1 full-width text panel (w=12, h=2) with the dashboard explanation" },
@@ -158,6 +167,9 @@ pub fn read_resource(args: &Value) -> Value {
     }
     if uri == BUSINESS_URI {
         return tool_text(include_str!("../skills/business-analyst.md"), false);
+    }
+    if uri == MERMAID_URI {
+        return tool_text(include_str!("../skills/mermaid.md"), false);
     }
     if let Some(id) = uri.strip_prefix(DASHBOARD_PREFIX) {
         let state = read_raw();
@@ -225,7 +237,7 @@ pub fn get_prompt(args: &Value) -> Value {
         "dashboard-summary" => {
             let id = arguments.get("dashboardId").and_then(Value::as_str).unwrap_or("");
             format!(
-                "Read the BITools resource bitools://dashboard/{id} and summarize: the dashboard goal, each panel's chart type and SQL, and any suspicious configuration. Compare each panel's targetConnection with biConnections in bitools_get_settings, and list the panels that are still linked directly to DBX (text panels need no connection); the user can move them with Convert on the Connections page. Point out charts whose palette differs from the rest. Suggest concrete improvements."
+                "Read the BITools resource bitools://dashboard/{id} and summarize: the dashboard goal, each panel's chart type and SQL, and any suspicious configuration. Compare each panel's targetConnection with biConnections in bitools_get_settings, and list the panels that are still linked directly to DBX (text and mermaid panels without placeholders need no connection); the user can move them with Convert on the Connections page. Point out charts whose palette differs from the rest. Suggest concrete improvements."
             )
         }
         "panel-insight" => {
@@ -352,7 +364,7 @@ mod tests {
     #[test]
     fn skills_are_listed_and_readable() {
         let resources = payload(&list_resources());
-        for uri in [ANALYST_URI, BUSINESS_URI] {
+        for uri in [ANALYST_URI, BUSINESS_URI, MERMAID_URI] {
             assert!(resources["resources"].as_array().unwrap().iter().any(|item| item["uri"] == json!(uri)), "{uri}");
             let result = read_resource(&json!({ "uri": uri }));
             assert_eq!(result["isError"], json!(false));

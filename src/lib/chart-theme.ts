@@ -43,6 +43,15 @@ export function useChartColors(): ChartColors {
   return colors;
 }
 
+const readText = () => css(resolveColor("var(--color-foreground, #262d3d)"));
+
+/** The color of text in the active DBX theme. */
+export function useTextColor(): string {
+  const [color, setColor] = useState(readText);
+  useEffect(() => onThemeChange(() => setColor(readText())), []);
+  return color;
+}
+
 /** ECharts theme built from the DBX design tokens that are active right now. */
 export function chartTheme(): Record<string, unknown> {
   const text = css(resolveColor("var(--color-foreground, #262d3d)"));

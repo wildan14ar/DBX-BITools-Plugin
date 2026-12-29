@@ -14,6 +14,7 @@ BITools depends on the following open-source packages. Licenses below were read 
 | ECharts | 6.1.0 | Apache-2.0 |
 | echarts-gl | 2.1.0 | BSD-3-Clause |
 | claygl | 1.3.0 | BSD-2-Clause |
+| Mermaid (mermaid and @mermaid-js/*) | 13.0.0 | MIT |
 | react-grid-layout | 2.4.0 | MIT |
 | Sonner | 2.0.8 | MIT |
 | html-to-image | 1.11.13 | MIT |
@@ -49,6 +50,8 @@ The MIT-licensed components above are distributed under the following terms:
 > LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 > OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 > SOFTWARE.
+
+Mermaid: Copyright (c) 2014 - 2026 Knut Sveidqvist.
 
 Each MIT-licensed package retains its own copyright notice in its distribution.
 

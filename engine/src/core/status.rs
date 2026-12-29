@@ -22,9 +22,10 @@ fn read() -> Map<String, Value> {
 }
 
 /// Changes when the panel asks something else than it did in the reported run.
-fn fingerprint(sql: &str, connection: &str) -> String {
+fn fingerprint(sql: &str, connection: &str, diagram: &str) -> String {
     let mut hasher = DefaultHasher::new();
     (sql, connection.to_lowercase()).hash(&mut hasher);
+    if !diagram.is_empty() { diagram.hash(&mut hasher); }
     format!("{:016x}", hasher.finish())
 }
 
@@ -36,7 +37,7 @@ fn add(runs: &mut Map<String, Value>, reported: &[Value]) {
     for run in reported {
         let (dashboard, panel) = (text(run, "dashboardId"), text(run, "panelId"));
         if dashboard.is_empty() || panel.is_empty() { continue; }
-        let mut kept = json!({ "asked": fingerprint(text(run, "sql"), text(run, "connection")) });
+        let mut kept = json!({ "asked": fingerprint(text(run, "sql"), text(run, "connection"), text(run, "diagram")) });
         for key in ["at", "error", "rows", "columns", "truncated", "elapsedMs"] {
             if let Some(value) = run.get(key).filter(|value| !value.is_null()) { kept[key] = value.clone(); }
         }
@@ -63,6 +64,11 @@ pub fn has_placeholders(content: &str) -> bool {
     content.split('{').skip(1).any(|rest| rest.find(['{', '}']).is_some_and(|end| end > 0 && rest[end..].starts_with('}')))
 }
 
+/// Whether a Mermaid diagram has a `${column}` placeholder.
+pub fn fills_diagram(diagram: &str) -> bool {
+    diagram.split("${").skip(1).any(|rest| rest.find(['{', '}']).is_some_and(|end| end > 0 && rest[end..].starts_with('}')))
+}
+
 /// Text without placeholders has no query, and neither has a filter with only dates, numbers, text or fixed options.
 fn has_query(panel: &Value) -> bool {
     match text(panel, "chartType") {
@@ -85,7 +91,9 @@ fn describe(panel: &Value, run: Option<&Value>) -> Value {
         status["state"] = json!("not_loaded");
         return status;
     };
-    if run["asked"] != json!(fingerprint(text(panel, "sql"), text(panel, "targetConnection"))) {
+    // A diagram can fail by itself, so a change to its text counts as well.
+    let diagram = panel.pointer("/config/diagram").and_then(Value::as_str).filter(|_| text(panel, "chartType") == "mermaid").unwrap_or("");
+    if run["asked"] != json!(fingerprint(text(panel, "sql"), text(panel, "targetConnection"), diagram)) {
         status["state"] = json!("changed_since_last_run");
         return status;
     }
@@ -130,6 +138,21 @@ mod tests {
         assert!(filter(json!({ "type": "enum", "options": [] })));
         assert!(!filter(json!({ "type": "enum", "options": ["a"] })));
         assert!(!filter(json!({ "type": "date_range" })));
+    }
+
+    #[test]
+    fn a_diagram_reports_how_drawing_went_and_when_its_text_changed() {
+        assert!(fills_diagram("a[\"${name}\"]"));
+        assert!(!fills_diagram("a{x} --> b{{y}} ${"));
+        let panel = |diagram: &str| json!({ "id": "m", "chartType": "mermaid", "sql": "", "config": { "diagram": diagram } });
+        let mut runs = Map::new();
+        assert_eq!(describe(&panel("pie"), None)["state"], json!("not_loaded"));
+        add(&mut runs, &[json!({ "dashboardId": "d", "panelId": "m", "sql": "", "connection": "", "diagram": "pie", "at": 1 })]);
+        assert_eq!(describe(&panel("pie"), runs.get("d/m"))["state"], json!("ok"));
+        assert_eq!(describe(&panel("gantt"), runs.get("d/m"))["state"], json!("changed_since_last_run"));
+        add(&mut runs, &[json!({ "dashboardId": "d", "panelId": "m", "sql": "", "connection": "", "diagram": "gantt", "at": 2, "error": "Error at line 2" })]);
+        let failed = describe(&panel("gantt"), runs.get("d/m"));
+        assert_eq!((&failed["state"], &failed["error"]), (&json!("error"), &json!("Error at line 2")));
     }
 
     #[test]

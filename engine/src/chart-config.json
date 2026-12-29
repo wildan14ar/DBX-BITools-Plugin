@@ -32,6 +32,7 @@
     "map": ["palette", "colorRange", "regionColumn", "yColumn", "latitudeColumn", "longitudeColumn", "sizeColumn", "mapType", "mapRegion", "mapProvince", "mapDrill", "yAgg", "placeBy", "mapZoom", "minZoom", "maxZoom", "mapCenter", "mapRoam", "mapControls", "mapScale", "symbolSizeRange", "legend", "clickFilter", "drill", "showLabels", "fromLatColumn", "fromLonColumn", "toLatColumn", "toLonColumn", "toNameColumn", "pointSize", "blurSize", "min", "max", "format"],
     "mixed": ["palette", "colors", "legend", "showLabels", "sort", "limit", "axisTitleX", "axisTitleY", "opacity", "xColumn", "mixedConfig", "format", "clickFilter", "drill"],
     "pareto": ["palette", "legend", "showLabels", "limit", "groupOther", "axisTitleX", "axisTitleY", "xColumn", "yColumn", "yAgg", "cutoff", "barColor", "lineColor", "format", "clickFilter", "drill"],
+    "mermaid": ["diagram", "palette", "roam"],
     "cohort": ["palette", "colorRange", "showLabels", "axisTitleX", "categoryColumn", "periodColumn", "valueColumn", "cohortMode", "min", "max", "format"],
     "tree": ["palette", "nodeColumn", "parentColumn", "nameColumn", "detailColumn", "treeLayout", "treeDepth", "roam"],
     "filter": []

@@ -30,6 +30,7 @@ export type ChartType =
   | "pareto"
   | "cohort"
   | "tree"
+  | "mermaid"
   | "filter";
 
 export type Aggregation = "sum" | "avg" | "count" | "min" | "max" | "last";
@@ -89,6 +90,8 @@ export interface PanelFilterDef {
 
 export interface PanelConfig {
   content?: string;
+  /** Mermaid text of a diagram, with `${column}` for values of the query. */
+  diagram?: string;
   /** Look of a text panel; without it the whole text has one heading level. */
   textStyle?: "section" | "note" | "callout";
   textSize?: "small" | "medium" | "large";

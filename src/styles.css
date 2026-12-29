@@ -378,6 +378,8 @@ body {
   .field input, .field select, .ed-field input, .ed-field select { @apply h-8 w-full rounded border px-2 py-0 text-xs; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
   .field textarea, .ed-field textarea { @apply w-full rounded border px-2 py-1.5 text-xs; border-color: var(--color-input, #d9dee8); background: var(--color-background, #fff); color: var(--color-foreground); }
   .field textarea, .ed-field textarea { @apply resize-y; font-family: var(--font-mono, ui-monospace, monospace); }
+  .ed-field textarea.diagram-text { @apply whitespace-pre; }
+  .diagram-columns { @apply flex flex-wrap gap-1; }
   .ed-field textarea.text-content { font-family: inherit; line-height: 1.5; }
   .text-tools { @apply flex flex-wrap gap-1; }
   .text-tools .bold { @apply min-w-[26px] font-bold; }
@@ -496,6 +498,12 @@ body {
   .bi-map-path button { @apply rounded px-1; color: var(--bi-muted-foreground); cursor: pointer; }
   .bi-map-path button:hover { background: var(--dbx-bi-hover); color: var(--color-foreground); }
   .bi-map-path span { @apply font-medium; }
+  .bi-diagram { @apply absolute inset-0 overflow-hidden; }
+  .bi-diagram img { @apply absolute max-w-none select-none; }
+  .bi-diagram.movable { cursor: grab; touch-action: none; }
+  .bi-diagram.movable:active { cursor: grabbing; }
+  .bi-diagram-error { @apply h-full overflow-auto p-2 text-xs; }
+  .bi-diagram-error pre { @apply mt-1.5 text-[11px] leading-relaxed; color: var(--bi-muted-foreground); font-family: var(--font-mono, monospace); }
   .bi-map-message { @apply flex h-full items-center justify-center p-3 text-center text-xs; color: var(--bi-muted-foreground); }
   .bi-map-note { @apply absolute bottom-1 right-1 max-w-[70%] truncate rounded px-1.5 py-0.5 text-[10px]; background: var(--color-muted, #f6f8fa); color: var(--bi-muted-foreground); }
   .bi-pager { @apply flex shrink-0 items-center justify-between gap-2 border-t px-2 py-1 text-[11px]; border-color: var(--color-border, #eef1f5); color: var(--bi-muted-foreground); }

@@ -97,7 +97,7 @@ export function useDashboardWorkspace() {
   );
   const selectedPanel = activeDashboard?.panels.find((panel) => panel.id === selectedPanelId) ?? null;
   const dashboardRefreshMs = activeDashboard?.refreshIntervalMs ?? refreshIntervalMs;
-  const { results, errors, busy, databaseOptions, loadDatabases, runPanel, runAll, loadPanels, setPanelsOnScreen, expectPanels } = usePanelQueries({
+  const { results, errors, busy, databaseOptions, loadDatabases, runPanel, runAll, loadPanels, setPanelsOnScreen, expectPanels, reportDrawn } = usePanelQueries({
     ready, editing, activeDashboard, selectedPanel, connections, biConnections,
     dashboardFilters, filterValues: activeFilterValues, waiting, refreshIntervalMs: dashboardRefreshMs,
   });
@@ -712,7 +712,7 @@ export function useDashboardWorkspace() {
     renameFolder, deleteFolder, toggleFolder,
     add, addPanelFromMenu, createPanelFrom, removeSelected, removePanelById, resetFilters, addFilter, moveFilter, patchActive,
     patchSelected, setPaletteForAll, updateLayout,
-    runPanel, runAll, loadPanels, setPanelsOnScreen,
+    runPanel, runAll, loadPanels, setPanelsOnScreen, reportDrawn,
     activeTabId, shownPanels, openTab, editTabs,
     drill, drillBack: trail.length ? drillBack : undefined, drillFrom: dashboards.find((item) => item.id === trail.at(-1)?.dashboardId),
     presenting: presentedFrom !== null, startPresenting, presentSlide, stopPresenting,

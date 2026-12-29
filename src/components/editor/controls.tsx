@@ -222,3 +222,9 @@ export function ColorField({ value, fallback, onChange }: {
     </div>
   );
 }
+
+export function Toggle({ label, value, onChange }: { label: string; value: boolean; onChange: (value: boolean) => void }) {
+  return (
+    <button type="button" className={`ed-option${value ? " active" : ""}`} onClick={() => onChange(!value)}>{label}</button>
+  );
+}

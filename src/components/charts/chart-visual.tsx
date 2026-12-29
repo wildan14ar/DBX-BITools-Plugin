@@ -4,6 +4,7 @@ import { chartClickFilter, clickValues, markColumn } from "../../lib/click-filte
 import { useChartColors } from "../../lib/chart-theme";
 import { drillsDown, openProvince, rowOfMark } from "../../lib/map-option";
 import type { Panel, PanelFilterDef, QueryResult } from "../../types";
+import DiagramChart from "./diagram-chart";
 import EChart from "./echart";
 import EmptyState from "./empty-state";
 import FilterPicker from "../FilterPicker";
@@ -38,6 +39,7 @@ export default function ChartVisual({
   filters = NO_FILTERS,
   onFilter,
   onDrill,
+  onDrawn,
 }: {
   panel: Panel;
   result?: QueryResult;
@@ -45,6 +47,8 @@ export default function ChartVisual({
   onFilterValues: (values: Record<string, string>) => void;
   /** Opens what the panel leads to, with the clicked row; replaces click-to-filter. */
   onDrill?: (row?: unknown[]) => void;
+  /** Tells whether a diagram could be drawn: the error, or null. */
+  onDrawn?: (error: string | null) => void;
 } & Omit<ClickFilterProps, "filterValues">) {
   const colors = useChartColors();
   const result = useSteadyResult(latest, panel.chartType === "tree");
@@ -79,6 +83,7 @@ export default function ChartVisual({
 
   switch (panel.chartType) {
     case "text": return <TextChart config={panel.config} result={result} />;
+    case "mermaid": return <DiagramChart config={panel.config} result={result} onDrawn={onDrawn} />;
     case "kpi": return <KpiChart config={panel.config} result={result} onDrill={onDrill && (() => onDrill())} />;
     case "table": return <TableChart config={panel.config} result={result} filters={filters} filterValues={filterValues} onFilter={onFilter} onDrill={onDrill} />;
     case "map": return option ? <MapChart config={config} option={option} result={result} onBack={drillsMap && province ? () => setProvince("") : undefined} onSelect={(clickFilter || onDrill || (drillsMap && !province)) && panel.config.mapType !== "flow" ? selectCategory : undefined} /> : <EmptyState />;

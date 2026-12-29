@@ -18,6 +18,8 @@ export interface PanelActions {
   setFilterValues: (values: Record<string, string>) => void;
   duplicate: (panel: Panel) => void;
   drill: (panel: Panel, row?: unknown[]) => void;
+  /** Reports whether a diagram could be drawn, so that AI tools can see it. */
+  drawn: (panel: Panel, error: string | null) => void;
 }
 
 interface PanelCardProps {
@@ -112,6 +114,7 @@ export default memo(function PanelCard({
           filters={filters}
           onFilter={editable ? undefined : actions.setFilterValues}
           onDrill={drills && !editable ? (row) => actions.drill(panel, row) : undefined}
+          onDrawn={panel.chartType === "mermaid" ? (error) => actions.drawn(panel, error) : undefined}
         />}
       </div>
 

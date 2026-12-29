@@ -12,6 +12,7 @@ import type {
   PluginState,
   QueryResult,
 } from "./types";
+import { DEFAULT_DIAGRAM } from "./lib/diagram-default";
 
 export const CHART_TYPES: ChartType[] = [
   "text",
@@ -45,6 +46,7 @@ export const CHART_TYPES: ChartType[] = [
   "pareto",
   "cohort",
   "tree",
+  "mermaid",
   "filter",
 ];
 const FILTER_TYPES: PanelFilterDef["type"][] = ["enum", "multi_enum", "date_range", "number_range", "text_contains"];
@@ -86,6 +88,7 @@ const SAMPLE_SQL: Record<ChartType, string> = {
   pareto: "SELECT 'Late' AS cause, 120 AS n UNION ALL SELECT 'Damaged', 60 UNION ALL SELECT 'Lost', 20",
   cohort: "SELECT '2026-01' AS cohort, 0 AS month, 40 AS active UNION ALL SELECT '2026-01', 1, 36 UNION ALL SELECT '2026-02', 0, 25",
   tree: "SELECT 1 AS id, NULL AS manager_id, 'Ani' AS name, 'Director' AS title UNION ALL SELECT 2, 1, 'Budi', 'Manager'",
+  mermaid: "SELECT 'Cart' AS source, 'Paid' AS target, 420 AS orders",
   filter: "SELECT 1 AS value",
 };
 
@@ -174,6 +177,8 @@ export function defaultConfig(chartType: ChartType): PanelConfig {
       return { categoryColumn: 0, periodColumn: 1, valueColumn: 2, padding: 4, titlePosition: "top" };
     case "tree":
       return { nodeColumn: 0, parentColumn: 1, nameColumn: 2, detailColumn: 3, padding: 4, titlePosition: "top" };
+    case "mermaid":
+      return { diagram: DEFAULT_DIAGRAM, padding: 4, titlePosition: "top" };
     case "mixed":
       return {
         xColumn: 0,
