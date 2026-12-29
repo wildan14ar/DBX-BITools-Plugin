@@ -58,8 +58,6 @@ export function useDashboardWorkspace() {
   const [metrics, setMetrics] = useState<Metric[]>([]);
   /** The open tab of each dashboard, until the workbench closes. */
   const [openTabs, setOpenTabs] = useState<Record<string, string>>({});
-  /** Where a drill-down came from, last one first to return to. */
-  const [trail, setTrail] = useState<Array<{ dashboardId: string; tabId: string; filters: Record<string, string> }>>([]);
   /** While presenting, the dashboard that was open before; it stays the saved one. */
   const [presentedFrom, setPresentedFrom] = useState<string | null>(null);
   const [filterValues, setFilterValues] = useState<Record<string, Record<string, string>>>({});
@@ -305,28 +303,15 @@ export function useDashboardWorkspace() {
     const { dashboard, tabId } = target;
     const stored = withDefaults(filtersOf(dashboard.panels), filterValues[dashboard.id]);
     const values = drillValues(panel, dashboard, activeDashboard, activeFilterValues, stored, resultColumns(results[panel.id]), row);
-    setTrail((prev) => [...prev.slice(-19), { dashboardId: activeDashboard.id, tabId: activeTabId, filters: filterValues[activeDashboard.id] ?? {} }]);
     if (filterValuesSchema.safeParse(values).success) {
       setFilterValues((prev) => ({ ...prev, [dashboard.id]: { ...prev[dashboard.id], ...values } }));
     }
     if (tabId) openTab(tabId, dashboard.id);
-    showDashboard(dashboard.id);
-  }
-
-  /** Back to where the last drill-down started, filtered as it was. */
-  function drillBack() {
-    const from = trail.at(-1);
-    if (!from) return;
-    setTrail((prev) => prev.slice(0, -1));
-    if (!dashboards.some((item) => item.id === from.dashboardId)) return;
-    setFilterValues((prev) => ({ ...prev, [from.dashboardId]: from.filters }));
-    if (from.tabId) openTab(from.tabId, from.dashboardId);
-    showDashboard(from.dashboardId);
+    focusDashboard(dashboard.id);
   }
 
   function startPresenting() {
     closePages();
-    setTrail([]);
     setPresentedFrom(activeDashboardId);
   }
 
@@ -522,12 +507,6 @@ export function useDashboardWorkspace() {
   }
 
   function focusDashboard(id: string, panelId?: string) {
-    // Choosing a dashboard yourself ends the way back of a drill-down.
-    setTrail([]);
-    showDashboard(id, panelId);
-  }
-
-  function showDashboard(id: string, panelId?: string) {
     closePages();
     if (id !== activeDashboardId) {
       setEditing(false);
@@ -714,7 +693,7 @@ export function useDashboardWorkspace() {
     patchSelected, setPaletteForAll, updateLayout,
     runPanel, runAll, loadPanels, setPanelsOnScreen, reportDrawn,
     activeTabId, shownPanels, openTab, editTabs,
-    drill, drillBack: trail.length ? drillBack : undefined, drillFrom: dashboards.find((item) => item.id === trail.at(-1)?.dashboardId),
+    drill,
     presenting: presentedFrom !== null, startPresenting, presentSlide, stopPresenting,
     metrics, metricsPage, openMetrics, saveMetric, removeMetric,
   };
