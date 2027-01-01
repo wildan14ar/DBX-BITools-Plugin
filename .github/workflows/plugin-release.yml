@@ -3,15 +3,22 @@ name: Release DBX plugin
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to receive rebuilt plugin assets
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 jobs:
   release:
-    uses: t8y2/dbx/.github/workflows/plugin-release-reusable.yml@plugin-cli-v0.1.11
+    # Local copy lets this plugin keep artifact actions on the Node 24 runtime.
+    uses: ./.github/workflows/plugin-release-reusable.yml
     with:
-      release-tag: ${{ github.event.release.tag_name }}
+      release-tag: ${{ github.event.release.tag_name || inputs.release_tag }}
       # GitHub runners do not come with bun.
       package-command: |
         if [ "$DBX_PLUGIN_TARGET" = "windows-x64" ]; then
