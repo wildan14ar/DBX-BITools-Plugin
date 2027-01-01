@@ -13,7 +13,11 @@ jobs:
     with:
       release-tag: ${{ github.event.release.tag_name }}
       # GitHub runners do not come with bun.
-      package-command: npm install --global bun@1.4.2 && bun install --frozen-lockfile && bun run build && npx -y @dbx-app/plugin-cli package .
+      package-command: >-
+        if [ "$DBX_PLUGIN_TARGET" = "windows-x64" ]; then
+          export CC_PREFER_CLANG_CL_OVER_MSVC=1
+        fi
+        npm install --global bun@1.4.2 && bun install --frozen-lockfile && bun run build && npx -y @dbx-app/plugin-cli package .
       package-path: dist/*.dbxp
       metadata-path: dist/*.artifact.json
       plugin-cli-version: 0.1.11
