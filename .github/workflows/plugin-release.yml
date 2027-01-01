@@ -13,7 +13,7 @@ jobs:
     with:
       release-tag: ${{ github.event.release.tag_name }}
       # GitHub runners do not come with bun.
-      package-command: >-
+      package-command: |
         if [ "$DBX_PLUGIN_TARGET" = "windows-x64" ]; then
           export CC_PREFER_CLANG_CL_OVER_MSVC=1
         fi
