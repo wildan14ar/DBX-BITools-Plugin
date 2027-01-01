@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { flushSync } from "react-dom";
-import { GridLayout, useContainerWidth } from "react-grid-layout";
+import { GridLayout, noCompactor, useContainerWidth } from "react-grid-layout";
 import { Toaster } from "sonner";
 import { errorText, notify } from "./lib/notify";
 import "react-grid-layout/css/styles.css";
@@ -400,6 +400,7 @@ export default function App() {
                       key={canvasKey}
                       className="layout"
                       layout={gridLayout}
+                      compactor={noCompactor}
                       gridConfig={{ cols: 12, rowHeight: 56, margin: [12, 12] }}
                       width={gridWidth}
                       dragConfig={{

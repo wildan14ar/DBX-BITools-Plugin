@@ -131,7 +131,8 @@ body {
 
   /* Tabs, drill-down and presentation */
   .tab-bar { @apply flex h-9 shrink-0 items-stretch gap-1 border-b px-6; background: var(--color-card, #fff); border-color: var(--color-border, #e4e8ee); }
-  .tab-list { @apply flex min-w-0 items-stretch gap-1 overflow-x-auto overflow-y-hidden; scrollbar-width: thin; }
+  .tab-list { @apply flex min-w-0 items-stretch gap-1 overflow-x-auto overflow-y-hidden; scrollbar-width: none; }
+  .tab-list::-webkit-scrollbar { display: none; }
   .tab { @apply inline-flex shrink-0 items-center whitespace-nowrap border-0 bg-transparent px-3 text-xs; border-bottom: 2px solid transparent; color: var(--bi-muted-foreground); cursor: pointer; }
   .tab:hover { color: var(--color-foreground); }
   .tab.active { border-bottom-color: var(--color-primary, #2b6ef2); color: var(--color-foreground); font-weight: 600; }
